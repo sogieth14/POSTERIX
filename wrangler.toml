@@ -1,0 +1,18 @@
+# Posterix - Cloudflare Workers / Pages configuration
+#
+# Pages projects ignore this file and use _worker.js automatically.
+# Workers Builds and `npx wrangler deploy` use it to deploy the app + API.
+#
+# If the name "posterix" is already taken in your account, change it below.
+name = "posterix"
+main = "_worker.js"
+compatibility_date = "2026-12-09"
+workers_dev = true
+
+[assets]
+directory = "."
+binding = "ASSETS"
+
+# Add the KV binding in the Cloudflare dashboard instead of pasting a secret id:
+#   Worker > Settings > Bindings > Add > KV Namespace
+#   Variable name: POSTERIX_KV

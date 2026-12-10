@@ -1,0 +1,426 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Posterix Sender</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* Sender page: shares the Posterix interface language. */
+    html { scroll-behavior: smooth; }
+    body { background-attachment: fixed; }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(var(--canvas-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--canvas-grid) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: linear-gradient(180deg, var(--black-18), transparent 58%);
+      -webkit-mask-image: linear-gradient(180deg, var(--black-18), transparent 58%);
+    }
+    .sender-wrap { position: relative; max-width: 1120px; margin: 0 auto; padding: 18px 22px 64px; }
+    .sender-top {
+      position: sticky;
+      top: 12px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 9px 10px 9px 18px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 28px;
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(22px) saturate(1.35);
+      -webkit-backdrop-filter: blur(22px) saturate(1.35);
+      flex-wrap: wrap;
+    }
+    .sender-brand-logo { height: 40px; width: auto; max-width: 190px; object-fit: contain; display: block; }
+    .sender-brand-meta {
+      padding-left: 13px;
+      border-left: 1px solid var(--line);
+      color: var(--ink-dim);
+      font-size: 8px;
+      line-height: 1.25;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .sender-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+    .sender-key { min-width: 230px; min-height: 40px; padding: 9px 14px; border-radius: 999px; background: var(--surface-alt); border-color: var(--line); font-size: 12px; }
+    .sender-actions .btn { min-height: 40px; padding: 9px 14px; font-size: 12px; }
+    .sender-heading { margin: 38px 2px 24px; }
+    .sender-heading .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 14px;
+      padding: 6px 10px 6px 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--ink-muted);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      box-shadow: var(--shadow-soft);
+    }
+    .sender-heading .eyebrow::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+    .sender-heading h1 {
+      margin: 0;
+      font-size: clamp(44px, 6vw, 66px);
+      line-height: 0.98;
+      letter-spacing: -0.05em;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .title-dot { color: var(--accent); }
+    .sender-heading .panel-sub { margin-top: 12px; font-size: 14px; line-height: 1.7; }
+    .notice-banner {
+      padding: 18px 20px;
+      border-radius: 22px;
+      background:
+        radial-gradient(ellipse 320px 170px at 0% 0%, var(--hero-glow-b), transparent 72%),
+        var(--notice-bg);
+      box-shadow: var(--shadow-soft);
+    }
+    .sender-status-row { display: flex; align-items: center; gap: 10px; margin: 20px 2px 16px; }
+    .sender-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-12);
+      flex: 0 0 auto;
+    }
+    #statusLine { margin: 0; font-size: 12px; font-weight: 600; }
+    .queue-list { display: flex; flex-direction: column; gap: 12px; }
+    .queue-item {
+      position: relative;
+      padding: 22px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: var(--shadow-soft);
+      transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+      animation: senderRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--i, 0) * 40ms);
+      overflow: hidden;
+    }
+    .queue-item::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--accent);
+    }
+    .queue-item.status-sending::before { background: var(--accent-2); }
+    .queue-item.status-failed::before { background: var(--danger); }
+    .queue-item:hover { border-color: var(--accent-line); box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+    .queue-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
+    .queue-recipient { font-size: 16px; font-weight: 800; color: var(--ink); margin: 0; letter-spacing: -0.015em; }
+    .queue-meta { color: var(--ink-muted); font-size: 11px; margin-top: 4px; font-weight: 600; }
+    .queue-msg {
+      white-space: pre-wrap;
+      line-height: 1.75;
+      color: var(--draft-text);
+      font-size: 13.5px;
+      margin: 14px 0 0;
+      padding: 15px 16px;
+      background: var(--surface-alt);
+      border: 1px solid var(--line-light);
+      border-radius: 14px;
+    }
+    .queue-actions { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-light); }
+    .queue-actions .btn { min-height: 38px; padding: 8px 12px; font-size: 12px; }
+    .queue-error { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--failed-soft); border: 1px solid var(--failed-line); color: var(--failed-text); font-size: 13px; line-height: 1.6; }
+    .muted-note { color: var(--ink-muted); font-size: 12px; line-height: 1.7; }
+    .warn-box { padding: 14px 16px; border-radius: 14px; background: var(--warn-soft); border: 1px solid var(--badge-edit-border); color: var(--badge-edit-text); font-size: 13px; line-height: 1.7; }
+    .skeleton-card { min-height: 132px; border-radius: 22px; background: var(--skeleton-base); position: relative; overflow: hidden; }
+    .skeleton-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+      animation: senderShimmer 1.2s infinite;
+    }
+    @keyframes senderRise {
+      from { opacity: 0; transform: translateY(12px) scale(0.995); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes senderShimmer { to { transform: translateX(100%); } }
+    @media (max-width: 720px) {
+      .sender-wrap { padding: 12px 14px 48px; }
+      .sender-top { top: 8px; padding: 8px 9px 8px 14px; border-radius: 24px; }
+      .sender-brand-meta { display: none; }
+      .sender-brand-logo { height: 34px; max-width: 150px; }
+      .sender-actions { width: 100%; margin-left: 0; }
+      .sender-key { flex: 1 1 100%; min-width: 0; }
+      .sender-heading { margin-top: 30px; }
+      .sender-heading h1 { font-size: clamp(40px, 12vw, 52px); }
+      .sender-heading .panel-sub { font-size: 13px; }
+      .queue-item { padding: 18px; border-radius: 20px; }
+      .queue-actions .btn { flex: 1 1 auto; justify-content: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sender-wrap">
+    <header class="sender-top">
+      <div class="brand" aria-label="Posterix">
+        <img src="logo.png" alt="Posterix" class="sender-brand-logo">
+        <span class="sender-brand-meta" aria-hidden="true">Marketing<br>Agent</span>
+      </div>
+      <div class="sender-actions">
+        <label class="visually-hidden" for="keyInput">Workspace key</label>
+        <input class="input sender-key" id="keyInput" type="text" placeholder="Workspace key">
+        <button class="btn btn-secondary" id="refreshBtn" type="button">Refresh</button>
+        <a class="btn btn-secondary" href="./posterix.html">Open Posterix</a>
+      </div>
+    </header>
+
+    <div class="sender-heading">
+      <p class="eyebrow">Send queue</p>
+      <h1>Sender<span class="title-dot">.</span></h1>
+      <p class="panel-sub">Approved messages waiting for your final confirmation.</p>
+    </div>
+
+    <div class="notice-banner">
+      <div class="notice-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+      </div>
+      <div>
+        <p class="notice-title">You are still in control</p>
+        <p class="notice-text">This queue only shows approved, sending, and failed messages. Copy the message, open the destination, send it yourself, then mark it sent. Nothing is auto-sent.</p>
+      </div>
+    </div>
+
+    <div class="sender-status-row">
+      <span class="sender-live-dot" aria-hidden="true"></span>
+      <div id="statusLine" class="muted-note" role="status" aria-live="polite">Loading...</div>
+    </div>
+    <div id="queueList" class="queue-list"></div>
+  </div>
+
+  <script>
+    (function () {
+      const keyInput = document.getElementById('keyInput');
+      const refreshBtn = document.getElementById('refreshBtn');
+      const listEl = document.getElementById('queueList');
+      const statusLine = document.getElementById('statusLine');
+      const params = new URLSearchParams(location.search);
+      keyInput.value = params.get('key') || localStorage.getItem('posterix_sender_key') || '';
+      if (keyInput.value) localStorage.setItem('posterix_sender_key', keyInput.value);
+
+      function getKey() {
+        const k = keyInput.value.trim();
+        if (k) localStorage.setItem('posterix_sender_key', k);
+        return k;
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function statusMeta(status) {
+        return {
+          approved: { label: 'Approved', className: 'status-approved' },
+          sending: { label: 'Sending', className: 'status-sending' },
+          failed: { label: 'Failed', className: 'status-failed' }
+        }[status] || { label: 'Approved', className: 'status-approved' };
+      }
+
+      function destinationFor(item) {
+        const channel = String(item.channel || '');
+        const recipient = String(item.recipient || '').trim();
+        if (/x|twitter/i.test(channel)) {
+          const handle = recipient.replace(/^@/, '');
+          return /^[A-Za-z0-9_]{1,30}$/.test(handle) ? 'https://x.com/' + handle : 'https://x.com/messages';
+        }
+        if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
+        if (/email/i.test(channel) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return 'mailto:' + recipient;
+        return '';
+      }
+
+      async function updateMessage(id, status, sendError) {
+        const res = await fetch('/api/outbox/update?key=' + encodeURIComponent(getKey()), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, status, sendError: sendError || '' })
+        });
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          throw new Error(payload.error || 'Could not update message.');
+        }
+      }
+
+      async function loadQueue() {
+        const key = getKey();
+        if (!key) {
+          statusLine.textContent = 'Enter your workspace key to load the queue.';
+          listEl.innerHTML = '<div class="warn-box">Open <strong>Posterix &rarr; Accounts &rarr; Sync &amp; notifications</strong>, copy the workspace key, then paste it above.</div>';
+          return;
+        }
+        statusLine.textContent = 'Loading approved messages...';
+        let skeletonTimer = window.setTimeout(() => {
+          if (!listEl.querySelector('.queue-item')) {
+            listEl.innerHTML = '<div class="skeleton-card" aria-hidden="true"></div><div class="skeleton-card" aria-hidden="true"></div>';
+          }
+        }, 160);
+        try {
+          const res = await fetch('/api/send-queue?key=' + encodeURIComponent(key));
+          if (!res.ok) throw new Error('queue request failed');
+          const payload = await res.json();
+          window.clearTimeout(skeletonTimer);
+          const items = (payload && payload.items) || [];
+          statusLine.textContent = items.length + ' message(s) in the send queue. Workspace: ' + key;
+          if (!items.length) {
+            listEl.innerHTML = '<div class="empty-state"><p class="empty-title">No approved messages</p><p>When you mark a message as Approved in Posterix, it will appear here.</p></div>';
+            return;
+          }
+
+          listEl.innerHTML = items.map((item, index) => {
+            const account = item.account || {};
+            const accountLabel = account.handle ? (account.platform || 'Account') + ' · ' + account.handle : (item.accountId ? 'Selected account' : 'No account selected');
+            const meta = statusMeta(item.status);
+            const destination = destinationFor(item);
+            const openLabel = /linkedin/i.test(item.channel || '') ? 'Open LinkedIn' : (/email/i.test(item.channel || '') ? 'Open email app' : 'Open destination');
+            const openAction = destination
+              ? `<a class="btn btn-secondary btn-sm" href="${esc(destination)}" target="_blank" rel="noopener">${openLabel}</a>`
+              : '';
+            const errorBox = item.sendError ? `<p class="queue-error">${esc(item.sendError)}</p>` : '';
+
+            let actions = `
+              <button class="btn btn-primary btn-sm" data-action="copy" data-id="${esc(item.id)}">Copy message</button>
+              <button class="btn btn-secondary btn-sm" data-action="copy-recipient" data-recipient="${esc(item.recipient || '')}">Copy recipient</button>
+              ${openAction}`;
+
+            if (item.status === 'approved') {
+              actions += `<button class="btn btn-secondary btn-sm" data-action="sending" data-id="${esc(item.id)}">Start sending</button>`;
+              actions += `<button class="btn btn-ghost btn-sm" data-action="draft" data-id="${esc(item.id)}">Move back to draft</button>`;
+            } else if (item.status === 'sending') {
+              actions += `<button class="btn btn-secondary btn-sm" data-action="sent" data-id="${esc(item.id)}">Mark sent</button>`;
+              actions += `<button class="btn btn-ghost btn-sm" data-action="failed" data-id="${esc(item.id)}">Mark failed</button>`;
+              actions += `<button class="btn btn-ghost btn-sm" data-action="draft" data-id="${esc(item.id)}">Move back to draft</button>`;
+            } else if (item.status === 'failed') {
+              actions += `<button class="btn btn-secondary btn-sm" data-action="sending" data-id="${esc(item.id)}">Retry sending</button>`;
+              actions += `<button class="btn btn-ghost btn-sm" data-action="draft" data-id="${esc(item.id)}">Move back to draft</button>`;
+            }
+
+            return `
+              <div class="queue-item status-${esc(item.status)}" style="--i:${Math.min(index, 8)}">
+                <div class="queue-top">
+                  <div>
+                    <p class="queue-recipient">${esc(item.recipient || 'No recipient')}</p>
+                    <div class="queue-meta">${esc(item.channel || 'Message')} · ${esc(accountLabel)}</div>
+                  </div>
+                  <span class="status-badge ${meta.className}">${meta.label}</span>
+                </div>
+                <div class="queue-msg">${esc(item.message || '')}</div>
+                ${errorBox}
+                <div class="queue-actions">${actions}</div>
+                <p class="muted-note" style="margin-top:12px;">Tip: copy the message, open the destination, send it yourself or ask your agent to send it, then click “Mark sent”.</p>
+              </div>`;
+          }).join('');
+
+          listEl.querySelectorAll('[data-action="copy"]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const id = btn.getAttribute('data-id');
+              const item = items.find((x) => x.id === id);
+              if (!item) return;
+              try {
+                await navigator.clipboard.writeText(item.message || '');
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy message', 1200);
+              } catch (e) {
+                window.prompt('Copy this message:', item.message || '');
+              }
+            });
+          });
+
+          listEl.querySelectorAll('[data-action="copy-recipient"]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              try {
+                await navigator.clipboard.writeText(btn.getAttribute('data-recipient') || '');
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy recipient', 1200);
+              } catch (e) {
+                window.prompt('Copy this recipient:', btn.getAttribute('data-recipient') || '');
+              }
+            });
+          });
+
+          listEl.querySelectorAll('[data-action="sending"],[data-action="sent"],[data-action="failed"],[data-action="draft"]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const id = btn.getAttribute('data-id');
+              const action = btn.getAttribute('data-action');
+              const item = items.find((x) => x.id === id);
+              if (!item) return;
+              const status = action === 'sent' ? 'sent' : (action === 'failed' ? 'failed' : (action === 'draft' ? 'draft' : 'sending'));
+              let sendError = '';
+              if (status === 'failed') {
+                const answer = window.prompt('Optional: what went wrong?', item.sendError || '');
+                if (answer === null) return;
+                sendError = answer.trim();
+              }
+              try {
+                if (status === 'sending') {
+                  const destination = destinationFor(item);
+                  if (destination && destination.indexOf('mailto:') !== 0) window.open(destination, '_blank', 'noopener');
+                }
+                await updateMessage(id, status, sendError);
+                await loadQueue();
+              } catch (e) {
+                statusLine.textContent = e.message || 'Could not update the message.';
+              }
+            });
+          });
+        } catch (e) {
+          window.clearTimeout(skeletonTimer);
+          statusLine.textContent = 'Could not load the queue. Check your connection and make sure this page is opened from the Posterix app.';
+          listEl.innerHTML = '<div class="warn-box">The sender queue needs the Posterix sync backend.<br><br>On the hosted app, open <code>/sender.html?key=YOUR_KEY</code>. On your own computer, run <code>node server.js</code> and open <code>http://localhost:8080/sender.html?key=YOUR_KEY</code>.</div>';
+        }
+      }
+
+      refreshBtn.addEventListener('click', loadQueue);
+      keyInput.addEventListener('change', () => {
+        const url = new URL(location.href);
+        url.searchParams.set('key', getKey());
+        history.replaceState({}, '', url);
+        loadQueue();
+      });
+      loadQueue();
+      setInterval(loadQueue, 10000);
+    })();
+  </script>
+</body>
+</html>

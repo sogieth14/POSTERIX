@@ -1,0 +1,115 @@
+﻿How to run Posterix
+
+WHAT YOU HAVE
+- posterix.html: the full app (HTML, CSS, JavaScript, logo, and the Sender tab).
+- _worker.js: the free hosted backend for sync + the sender queue.
+- sender.html: optional standalone sender page for a second device.
+- server.js: the same backend for running on your own computer.
+- wrangler.toml + .assetsignore: for the GitHub / Workers Builds route.
+- The rest: PWA files, icons, and these instructions.
+- posterix-all-files.zip: every file, ready to upload.
+
+THE APP NOW INCLUDES THE SENDER
+- Open Posterix > Sender.
+- It shows Approved, Sending, and Failed messages only.
+- Copy the message, open the destination, send it yourself, then click Mark sent.
+- Mark failed records an error and lets you retry.
+- "Open on another device" opens the standalone sender page.
+- Nothing sends automatically. Every send needs your confirmation.
+
+--------------------------------------------------
+RECOMMENDED: CLOUDFLARE (free HTTPS, sync + sender)
+--------------------------------------------------
+Cloudflare has two dashboards for this. Use whichever one you see.
+The goal is the same: host the files, run _worker.js, and bind KV storage.
+
+ROUTE A - CLOUDFLARE PAGES (if your dashboard shows Pages)
+1. Create a free account: https://dash.cloudflare.com/sign-up
+2. Workers & Pages > Create application > Pages > Upload assets.
+3. Name it (for example: posterix) and upload posterix-all-files.zip.
+4. Deploy. You get a link like https://posterix.pages.dev
+5. Create storage: Storage & Databases > KV > Create namespace > posterix.
+6. Open the project > Settings > Bindings (or Functions > KV namespace bindings).
+7. Add > KV namespace. Variable name: POSTERIX_KV. Namespace: posterix.
+8. Redeploy the zip if Cloudflare asks.
+9. Open the link, then Accounts > Sync & notifications > Copy key.
+10. Paste the same key on your phone and click Save sync settings.
+
+ROUTE B - CLOUDFLARE WORKERS (new dashboard)
+1. Workers & Pages > Create application > Workers > Upload assets
+   (or Create Worker and deploy the default once).
+2. Upload posterix-all-files.zip.
+3. Open the Worker > Edit code.
+4. Delete the editor contents and paste the entire contents of _worker.js.
+5. Click Deploy / Save and deploy.
+6. Go to Settings > Bindings > Add > KV Namespace.
+   Variable name: POSTERIX_KV. Namespace: posterix.
+7. Open your https://NAME.workers.dev link.
+8. Copy the workspace key to your phone as in Route A.
+
+If you do not see "Edit code", use Route C.
+
+ROUTE C - GITHUB + CLOUDFLARE WORKERS BUILDS (best for updates)
+1. Create a free GitHub repository (for example: posterix).
+2. Unzip posterix-all-files.zip and upload all files, keeping them at the root.
+3. In Cloudflare: Workers & Pages > Create > Workers > Connect to Git.
+4. Pick the repository.
+5. Build command: leave blank. Deploy command: npx wrangler deploy.
+6. Deploy, then add the KV binding:
+   Settings > Bindings > KV Namespace > name POSTERIX_KV > namespace posterix.
+7. Open the workers.dev link and copy the workspace key to your phone.
+
+WHY CLOUDFLARE
+- Free HTTPS link, no domain and no card.
+- Phone + laptop sync works.
+- The Sender tab and standalone sender page work everywhere.
+- PWA install and offline use work.
+
+CLOUDFLARE FREE LIMITS
+- KV free plan: about 100,000 reads/day and 1,000 writes/day.
+- Normal personal use stays well under these. Very heavy editing can hit the write limit.
+
+--------------------------------------------------
+GITHUB PAGES (free, but each device is separate)
+--------------------------------------------------
+Use this only if you do not need sync.
+
+1. Create a public GitHub repository.
+2. Upload posterix.html, index.html, manifest.webmanifest, sw.js,
+   icon-192.png, icon-512.png, apple-touch-icon.png.
+3. Settings > Pages > Deploy from a branch > main > / (root) > Save.
+4. Open https://YOUR-USERNAME.github.io/REPO/
+5. On your phone, use Add to Home Screen / Install.
+
+WHAT DOES NOT WORK ON GITHUB PAGES
+- No phone/laptop sync.
+- No sender queue between devices.
+- No reliable background notifications.
+Use Export/Import JSON to move data manually.
+
+--------------------------------------------------
+OPTION: RUN IT ON YOUR OWN COMPUTER
+--------------------------------------------------
+1. Install Node.js if needed: https://nodejs.org
+2. Open PowerShell in this folder.
+3. Run: node server.js
+4. Open: http://localhost:8080/posterix.html
+5. On your phone (same Wi-Fi): http://YOUR-PC-IP:8080/posterix.html
+6. Use the same workspace key on both devices.
+
+--------------------------------------------------
+QUICK LOCAL USE
+--------------------------------------------------
+- Double-click posterix.html to use it in one browser.
+- Everything works on that device, including the Sender tab.
+- Data stays in that browser (no phone sync).
+
+--------------------------------------------------
+NOTES
+--------------------------------------------------
+- The workspace key is your private password. Do not post it.
+- Back up with Export JSON before clearing browser data or switching phones.
+- To change the logo: replace logo.png and rebuild posterix.html if you want
+  the new logo embedded.
+- If an update does not appear, hard-refresh once (Ctrl+F5).
+- Nothing is auto-sent. Posterix never asks for your password.

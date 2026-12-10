@@ -1,0 +1,47 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Posterix</title>
+  <meta http-equiv="refresh" content="0; url=posterix.html">
+  <style>
+    :root {
+      --bg: #f2f5f1;
+      --surface: #ffffff;
+      --ink: #12221a;
+      --line: #e0e8e1;
+      --accent: #10976e;
+      --shadow: 0 16px 44px -28px rgba(18, 34, 26, 0.26);
+      --font: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+    }
+    .box {
+      padding: 28px 32px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    p { margin: 0; }
+    p + p { margin-top: 10px; }
+    a { color: var(--accent); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <p>Opening Posterix...</p>
+    <p><a href="posterix.html">Open Posterix</a></p>
+  </div>
+</body>
+</html>

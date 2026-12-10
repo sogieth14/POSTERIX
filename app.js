@@ -1,0 +1,2498 @@
+/**
+ * Posterix - local-first workspace for posts and outreach.
+ * Plain JavaScript, no dependencies. Data is stored in localStorage.
+ */
+(() => {
+  'use strict';
+
+  // --------------------------------------------------
+  // Constants & storage
+  // --------------------------------------------------
+  const STORAGE_KEY = 'posterix_data';
+  const SETTINGS_KEY = 'posterix_settings';
+  const DATA_VERSION = 2;
+  const SYNC_POLL_MS = 15000;
+
+  function defaultSettings() {
+    return {
+      workspaceKey: '',
+      syncUrl: '',
+      syncEnabled: true,
+      notificationsEnabled: false
+    };
+  }
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return defaultSettings();
+      return { ...defaultSettings(), ...JSON.parse(raw) };
+    } catch (e) {
+      return defaultSettings();
+    }
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  }
+
+  let settings = loadSettings();
+  let data = defaultData();
+  let selectedClientId = '';
+
+  function todayISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function defaultData() {
+    return {
+      version: DATA_VERSION,
+      activeClientId: '',
+      activeAccountId: '',
+      clients: [],
+      leads: [],
+      drafts: [],
+      accounts: [],
+      outbox: [],
+      promptNotes: '',
+      syncRevision: 0,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  function normalizeData(raw) {
+    const base = defaultData();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+
+    const data = { ...base, ...raw };
+    if (typeof data.syncRevision !== 'number') data.syncRevision = 0;
+    if (typeof data.updatedAt !== 'string') data.updatedAt = new Date().toISOString();
+
+    // Migrate old single-voice shape into a client.
+    if ((!Array.isArray(data.clients) || data.clients.length === 0) && typeof raw.voicePosts === 'string' && raw.voicePosts.trim()) {
+      const migratedClient = {
+        id: uid(),
+        name: 'My Voice',
+        voiceProfile: raw.voicePosts,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      data.clients = [migratedClient];
+      data.activeClientId = migratedClient.id;
+    }
+
+    if (!Array.isArray(data.clients)) data.clients = [];
+    if (!Array.isArray(data.leads)) data.leads = [];
+    if (!Array.isArray(data.drafts)) data.drafts = [];
+    if (!Array.isArray(data.accounts)) data.accounts = [];
+    if (!Array.isArray(data.outbox)) data.outbox = [];
+    if (typeof data.promptNotes !== 'string') data.promptNotes = '';
+    if (typeof data.activeClientId !== 'string') data.activeClientId = '';
+    if (typeof data.activeAccountId !== 'string') data.activeAccountId = '';
+
+    // Ensure client objects have required fields.
+    data.clients = data.clients
+      .filter((c) => c && typeof c === 'object')
+      .map((c) => ({
+        id: typeof c.id === 'string' ? c.id : uid(),
+        name: typeof c.name === 'string' ? c.name : 'Untitled client',
+        clientType: typeof c.clientType === 'string' ? c.clientType : '',
+        platform: typeof c.platform === 'string' ? c.platform : '',
+        goal: typeof c.goal === 'string' ? c.goal : '',
+        tone: typeof c.tone === 'string' ? c.tone : '',
+        voiceProfile: typeof c.voiceProfile === 'string' ? c.voiceProfile : '',
+        createdAt: typeof c.createdAt === 'string' ? c.createdAt : new Date().toISOString(),
+        updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString()
+      }));
+
+    // Ensure drafts have required fields.
+    data.drafts = data.drafts
+      .filter((d) => d && typeof d === 'object')
+      .map((d) => ({
+        id: typeof d.id === 'string' ? d.id : uid(),
+        clientId: typeof d.clientId === 'string' ? d.clientId : '',
+        content: typeof d.content === 'string' ? d.content : '',
+        status: ['review', 'keep', 'edit', 'skip'].includes(d.status) ? d.status : 'review',
+        scheduledDate: typeof d.scheduledDate === 'string' ? d.scheduledDate : '',
+        createdAt: typeof d.createdAt === 'string' ? d.createdAt : new Date().toISOString(),
+        updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : new Date().toISOString()
+      }));
+
+    // Ensure leads have required fields.
+    data.leads = data.leads
+      .filter((l) => l && typeof l === 'object')
+      .map((l) => ({
+        id: typeof l.id === 'string' ? l.id : uid(),
+        name: typeof l.name === 'string' ? l.name : 'Untitled lead',
+        handle: typeof l.handle === 'string' ? l.handle : '',
+        platform: typeof l.platform === 'string' ? l.platform : '',
+        stage: ['new', 'warm', 'replied', 'won', 'lost'].includes(l.stage) ? l.stage : 'new',
+        notes: typeof l.notes === 'string' ? l.notes : '',
+        createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
+        updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
+      }));
+
+    // Ensure accounts have required fields.
+    data.accounts = data.accounts
+      .filter((a) => a && typeof a === 'object')
+      .map((a) => ({
+        id: typeof a.id === 'string' ? a.id : uid(),
+        platform: typeof a.platform === 'string' ? a.platform : 'X (Twitter)',
+        handle: typeof a.handle === 'string' ? a.handle : '',
+        status: a.status === 'connected' ? 'connected' : 'not_connected',
+        createdAt: typeof a.createdAt === 'string' ? a.createdAt : new Date().toISOString(),
+        updatedAt: typeof a.updatedAt === 'string' ? a.updatedAt : new Date().toISOString()
+      }));
+
+    // Ensure outbox items have required fields.
+    data.outbox = data.outbox
+      .filter((m) => m && typeof m === 'object')
+      .map((m) => ({
+        id: typeof m.id === 'string' ? m.id : uid(),
+        accountId: typeof m.accountId === 'string' ? m.accountId : '',
+        channel: typeof m.channel === 'string' ? m.channel : 'X DM',
+        recipient: typeof m.recipient === 'string' ? m.recipient : '',
+        message: typeof m.message === 'string' ? m.message : '',
+        status: ['draft', 'approved', 'sending', 'sent', 'failed'].includes(m.status) ? m.status : 'draft',
+        createdAt: typeof m.createdAt === 'string' ? m.createdAt : new Date().toISOString(),
+        updatedAt: typeof m.updatedAt === 'string' ? m.updatedAt : new Date().toISOString(),
+        approvedAt: typeof m.approvedAt === 'string' ? m.approvedAt : '',
+        sentAt: typeof m.sentAt === 'string' ? m.sentAt : '',
+        sendRequestedAt: typeof m.sendRequestedAt === 'string' ? m.sendRequestedAt : '',
+        sendError: typeof m.sendError === 'string' ? m.sendError : ''
+      }));
+
+    if (data.activeAccountId && !data.accounts.some((a) => a.id === data.activeAccountId)) {
+      data.activeAccountId = data.accounts[0] ? data.accounts[0].id : '';
+    }
+    if (!data.activeAccountId && data.accounts.length === 1) {
+      data.activeAccountId = data.accounts[0].id;
+    }
+
+    // Ensure active client exists.
+    if (data.activeClientId && !data.clients.some((c) => c.id === data.activeClientId)) {
+      data.activeClientId = data.clients[0] ? data.clients[0].id : '';
+    }
+    if (!data.activeClientId && data.clients.length === 1) {
+      data.activeClientId = data.clients[0].id;
+    }
+
+    data.version = DATA_VERSION;
+    return data;
+  }
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        data = defaultData();
+        saveData(true);
+        return;
+      }
+      data = normalizeData(JSON.parse(raw));
+    } catch (err) {
+      console.warn('Posterix: could not load saved data, starting fresh.', err);
+      data = defaultData();
+      data.updatedAt = new Date().toISOString();
+    }
+  }
+
+  const PENDING_PUSH_KEY = 'posterix_pending_push';
+
+  let saveTimer = null;
+  let syncTimer = null;
+  let syncInFlight = false;
+  let lastSyncAt = 0;
+  let lastKnownApprovedIds = new Set();
+  let backendAvailable = null; // null = not checked yet, true/false after /api/health
+  let localDirty = loadPendingPush();
+
+  function loadPendingPush() {
+    try { return localStorage.getItem(PENDING_PUSH_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function setPendingPush(value) {
+    localDirty = !!value;
+    try {
+      if (value) localStorage.setItem(PENDING_PUSH_KEY, '1');
+      else localStorage.removeItem(PENDING_PUSH_KEY);
+    } catch (e) { /* ignore */ }
+  }
+
+  function getSyncBase() {
+    const custom = (settings.syncUrl || '').trim().replace(/\/+$/, '');
+    if (custom) return custom;
+    if (location.protocol === 'http:' || location.protocol === 'https:') return location.origin;
+    return '';
+  }
+
+  function sanitizeWorkspaceKey(value) {
+    return String(value == null ? '' : value)
+      .trim()
+      .replace(/[^A-Za-z0-9._-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[.-]+|[.-]+$/g, '')
+      .slice(0, 80);
+  }
+
+  function randomWorkspaceKey() {
+    const bytes = new Uint8Array(8);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return 'posterix-' + Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function hasLocalContent() {
+    return !!(data.clients.length || data.drafts.length || data.leads.length ||
+      data.accounts.length || data.outbox.length || data.promptNotes);
+  }
+
+  async function detectBackend() {
+    const base = getSyncBase();
+    if (!base) { backendAvailable = false; return false; }
+    try {
+      const res = await fetch(base + '/api/health', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
+      });
+      const payload = await res.json().catch(() => null);
+      backendAvailable = !!(res.ok && payload && payload.ok);
+    } catch (err) {
+      backendAvailable = false;
+    }
+    return backendAvailable;
+  }
+
+  function syncEnabled() {
+    return !!(settings.syncEnabled && settings.workspaceKey && getSyncBase() && backendAvailable !== false);
+  }
+
+  function setSyncMeta(text, tone) {
+    const el = document.getElementById('syncMeta');
+    const pill = document.getElementById('syncStatusPill');
+    const available = !!getSyncBase() && backendAvailable !== false;
+    if (el) {
+      el.textContent = text;
+      el.className = 'meta' + (tone ? ' sync-' + tone : '');
+    }
+    if (pill) {
+      pill.textContent = !settings.syncEnabled ? 'Sync off' : (available ? (tone === 'error' ? 'Sync issue' : 'Sync on') : 'Local only');
+      pill.className = 'sync-pill' + (available && settings.syncEnabled && tone !== 'error' ? ' on' : '') + (tone === 'error' ? ' err' : '');
+    }
+  }
+
+  function markLocalChange() {
+    data.syncRevision = (Number(data.syncRevision) || 0) + 1;
+    data.updatedAt = new Date().toISOString();
+    setPendingPush(true);
+  }
+
+  async function pullFromServer(silent) {
+    if (!syncEnabled() || syncInFlight) return false;
+    syncInFlight = true;
+    try {
+      const url = getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error('Sync server unavailable');
+      const payload = await res.json();
+      const remote = payload && payload.data ? normalizeData(payload.data) : null;
+
+      if (!remote) {
+        await pushToServer(true);
+      } else {
+        const remoteTime = Date.parse(remote.updatedAt || '') || 0;
+        const localTime = Date.parse(data.updatedAt || '') || 0;
+        const remoteRev = Number(remote.syncRevision) || 0;
+        const localRev = Number(data.syncRevision) || 0;
+        const localAhead = localRev > remoteRev || (localRev === remoteRev && localTime > remoteTime);
+
+        if (localDirty && localAhead) {
+          // This device has edits that are not on the server yet.
+          await pushToServer(true);
+        } else if (!localDirty && remoteRev < localRev) {
+          // KV can lag briefly after a write. Keep the newer local copy and wait.
+        } else {
+          data = remote;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          setPendingPush(false);
+          renderAll();
+          checkApprovedNotifications();
+        }
+      }
+
+      lastSyncAt = Date.now();
+      setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
+      return true;
+    } catch (err) {
+      if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
+      setSyncMeta('Sync unavailable (saved locally).', 'error');
+      return false;
+    } finally {
+      syncInFlight = false;
+    }
+  }
+
+  async function pushToServer(silent) {
+    if (!syncEnabled()) return false;
+    const pushedRev = Number(data.syncRevision) || 0;
+    try {
+      const url = getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: data })
+      });
+      if (!res.ok) throw new Error('push failed');
+      // Only clear the pending flag if nothing changed while the request was running.
+      if ((Number(data.syncRevision) || 0) === pushedRev) setPendingPush(false);
+      lastSyncAt = Date.now();
+      setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
+      return true;
+    } catch (err) {
+      if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
+      setSyncMeta('Sync unavailable (saved locally).', 'error');
+      return false;
+    }
+  }
+
+  function scheduleSyncPush() {
+    if (!syncEnabled()) {
+      setSyncMeta(backendAvailable === false
+        ? 'Local only: no sync backend on this site.'
+        : 'Local only (sync not set up).', '');
+      return;
+    }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { pushToServer(true); }, 900);
+  }
+
+  async function startSyncLoop() {
+    clearInterval(syncTimer);
+    if (!settings.syncEnabled) {
+      setSyncMeta('Sync is off. Data stays on this device.', '');
+      return;
+    }
+    if (!getSyncBase()) {
+      backendAvailable = false;
+      setSyncMeta('Local only. Open Posterix from a hosted link or the local server to sync.', '');
+      return;
+    }
+    if (backendAvailable === null) await detectBackend();
+    if (!backendAvailable) {
+      setSyncMeta('Local only: this site has no sync backend.', '');
+      return;
+    }
+    if (!settings.workspaceKey) {
+      settings.workspaceKey = randomWorkspaceKey();
+      saveSettings();
+      const keyEl = document.getElementById('syncWorkspaceInput');
+      if (keyEl) keyEl.value = settings.workspaceKey;
+    }
+    await pullFromServer(true);
+    syncTimer = setInterval(function () { pullFromServer(true); }, SYNC_POLL_MS);
+  }
+
+  function saveData(skipSync) {
+    try {
+      if (!skipSync) markLocalChange();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      showSaveStatus();
+      if (!skipSync) scheduleSyncPush();
+    } catch (err) {
+      console.error('Posterix: could not save data.', err);
+      showToast('Could not save to this browser. Your changes may be lost.', 'error');
+    }
+  }
+
+  function showSaveStatus(message) {
+    const el = document.getElementById('saveStatus');
+    if (!el) return;
+    el.textContent = message || 'Saved just now.';
+    clearTimeout(showSaveStatus._t);
+    showSaveStatus._t = setTimeout(() => {
+      el.textContent = 'All data is saved in this browser.';
+    }, 2000);
+  }
+
+  // --------------------------------------------------
+  // Utilities
+  // --------------------------------------------------
+  function uid() {
+    return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDisplayDate(isoDate) {
+    if (!isoDate) return '';
+    const parts = String(isoDate).split('-');
+    if (parts.length !== 3) return isoDate;
+    const [y, m, d] = parts.map(Number);
+    const date = new Date(y, m - 1, d);
+    if (Number.isNaN(date.getTime())) return isoDate;
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function relativeSavedLabel(isoDate) {
+    if (!isoDate) return 'Not saved yet';
+    const d = new Date(isoDate);
+    if (Number.isNaN(d.getTime())) return 'Saved';
+    return 'Saved ' + d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  // --------------------------------------------------
+  // Interface motion helpers
+  // --------------------------------------------------
+  const reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  function prefersReducedMotion() {
+    return !!(reduceMotionQuery && reduceMotionQuery.matches);
+  }
+
+  let lastPointer = null;
+  window.addEventListener('pointerdown', (event) => {
+    lastPointer = { x: event.clientX, y: event.clientY };
+  }, { passive: true, capture: true });
+
+  function showToast(message, type) {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.classList.remove('show');
+    void toast.offsetWidth;
+    toast.textContent = message;
+    toast.className = 'toast show' + (type ? ' ' + type : '');
+    if (lastPointer) {
+      const rect = toast.getBoundingClientRect();
+      const originX = Math.min(Math.max(lastPointer.x - rect.left, 10), Math.max(10, rect.width - 10));
+      const originY = Math.min(Math.max(lastPointer.y - rect.top, 10), Math.max(10, rect.height - 10));
+      toast.style.transformOrigin = originX + 'px ' + originY + 'px';
+    }
+    window.clearTimeout(showToast._t);
+    showToast._t = window.setTimeout(() => {
+      toast.classList.remove('show');
+    }, 2600);
+  }
+
+  function animateCount(el, value) {
+    if (!el) return;
+    const target = Math.max(0, Math.round(Number(value) || 0));
+    const hasPrevious = el.dataset.value !== undefined && el.dataset.value !== '';
+    const previous = hasPrevious ? Number(el.dataset.value) || 0 : 0;
+    el.dataset.value = String(target);
+    el.dataset.roll = '1';
+    if (previous !== target) {
+      el.classList.remove('count-bump');
+      void el.offsetWidth;
+      el.classList.add('count-bump');
+    }
+    if (prefersReducedMotion() || previous === target) {
+      el.textContent = String(target);
+      return;
+    }
+    window.cancelAnimationFrame(el._countRaf);
+    const start = window.performance && performance.now ? performance.now() : Date.now();
+    const duration = Math.min(900, 420 + Math.abs(target - previous) * 55);
+    function frame(now) {
+      const elapsed = (now || Date.now()) - start;
+      const progress = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = String(Math.round(previous + (target - previous) * eased));
+      if (progress < 1) {
+        el._countRaf = window.requestAnimationFrame(frame);
+      } else {
+        el.textContent = String(target);
+      }
+    }
+    el._countRaf = window.requestAnimationFrame(frame);
+  }
+
+  function staggerChildren(container, step) {
+    if (!container || prefersReducedMotion()) return;
+    const items = Array.from(container.children).filter((el) => el.nodeType === 1);
+    if (!items.length) return;
+    if (container.dataset.staggerCount === String(items.length) && container.dataset.staggerSeen === '1') return;
+    container.dataset.staggerSeen = '1';
+    container.dataset.staggerCount = String(items.length);
+    items.forEach((el) => el.classList.remove('stagger-in'));
+    void container.offsetWidth;
+    items.forEach((el, index) => {
+      el.style.setProperty('--stagger', Math.min(index, 8) * (step || 45) + 'ms');
+      el.classList.add('stagger-in');
+    });
+  }
+
+  function positionDockIndicator(animate) {
+    const dock = document.getElementById('mainDock');
+    const indicator = document.getElementById('dockIndicator');
+    if (!dock || !indicator) return;
+    const active = dock.querySelector('.tab.active');
+    if (!active) return;
+    if (!animate) dock.classList.add('is-resizing');
+    indicator.style.setProperty('--indicator-x', active.offsetLeft + 'px');
+    indicator.style.setProperty('--indicator-w', active.offsetWidth + 'px');
+    dock.classList.add('is-ready');
+    if (!animate) {
+      void indicator.offsetWidth;
+      window.requestAnimationFrame(() => dock.classList.remove('is-resizing'));
+    }
+  }
+
+  function keepDockTabVisible(tab) {
+    const dock = tab ? tab.closest('.dock') : null;
+    if (!dock || dock.scrollWidth <= dock.clientWidth + 2) return;
+    const target = tab.offsetLeft - (dock.clientWidth - tab.offsetWidth) / 2;
+    dock.scrollTo({
+      left: Math.max(0, target),
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+    });
+  }
+
+  function pulseOutboxCard(id) {
+    if (!id) return;
+    const card = document.querySelector('[data-outbox-id="' + String(id).replace(/"/g, '\\"') + '"]');
+    if (!card) return;
+    card.classList.remove('is-celebrated');
+    void card.offsetWidth;
+    card.classList.add('is-celebrated');
+    window.setTimeout(() => card.classList.remove('is-celebrated'), 1500);
+  }
+
+  function getActiveClient() {
+    return data.clients.find((c) => c.id === data.activeClientId) || null;
+  }
+
+  function getSelectedClient() {
+    return data.clients.find((c) => c.id === selectedClientId) || null;
+  }
+
+  function ensureSelection() {
+    if (selectedClientId && data.clients.some((c) => c.id === selectedClientId)) return;
+    selectedClientId = data.activeClientId || (data.clients[0] ? data.clients[0].id : '');
+  }
+
+  function countWords(text) {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).length;
+  }
+
+  // --------------------------------------------------
+  // Tabs
+  // --------------------------------------------------
+  function initTabs() {
+    const tabs = Array.from(document.querySelectorAll('.tab[data-tab]'));
+    const panels = Array.from(document.querySelectorAll('.panel[data-panel]'));
+    const dock = document.getElementById('mainDock');
+    if (!tabs.length) return;
+
+    let currentTab = '';
+
+    function activateTab(name, options) {
+      const opts = options || {};
+      const nextTab = tabs.find((tab) => tab.dataset.tab === name);
+      if (!nextTab) return;
+      const previousIndex = tabs.findIndex((tab) => tab.dataset.tab === currentTab);
+      const nextIndex = tabs.findIndex((tab) => tab.dataset.tab === name);
+      const direction = previousIndex === -1 || previousIndex === nextIndex
+        ? 0
+        : (nextIndex > previousIndex ? 1 : -1);
+
+      tabs.forEach((tab) => {
+        const isActive = tab === nextTab;
+        tab.classList.toggle('active', isActive);
+        tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        tab.setAttribute('tabindex', isActive ? '0' : '-1');
+      });
+
+      panels.forEach((panel) => {
+        const isActive = panel.dataset.panel === name;
+        panel.classList.toggle('active', isActive);
+        panel.hidden = !isActive;
+        if (!isActive) return;
+
+        panel.classList.remove('reveal');
+        panel.style.setProperty('--reveal-x', direction === 0 ? '0px' : direction > 0 ? '18px' : '-18px');
+        const revealSelector = '.panel-header, .hero-banner, .today-grid, .drafts-layout > .card, .clients-layout > .card, .outreach-layout > .card, .accounts-layout > .card, :scope > .card, .placeholder-card';
+        const revealables = Array.from(new Set(panel.querySelectorAll(revealSelector)));
+        revealables.forEach((el, index) => {
+          el.style.setProperty('--stagger', Math.min(index, 8) * 45 + 'ms');
+        });
+        void panel.offsetWidth;
+        panel.classList.add('reveal');
+      });
+
+      currentTab = name;
+      if (dock) {
+        dock.dataset.activeTab = name;
+        positionDockIndicator(!opts.initial);
+        keepDockTabVisible(nextTab);
+      }
+      if (opts.scroll !== false) {
+        window.scrollTo({ top: 0, behavior: opts.initial || prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+      try { localStorage.setItem('posterix_active_tab', name); } catch (_) { /* ignore */ }
+    }
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => activateTab(tab.dataset.tab)));
+
+    if (dock) {
+      dock.addEventListener('keydown', (event) => {
+        const key = event.key;
+        if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
+        event.preventDefault();
+        const index = tabs.findIndex((tab) => tab.classList.contains('active'));
+        let nextIndex = index;
+        if (key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+        else if (key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+        else if (key === 'Home') nextIndex = 0;
+        else nextIndex = tabs.length - 1;
+        tabs[nextIndex].focus();
+        activateTab(tabs[nextIndex].dataset.tab);
+      });
+    }
+
+    let initial = 'today';
+    try {
+      const saved = localStorage.getItem('posterix_active_tab');
+      if (saved && tabs.some((tab) => tab.dataset.tab === saved)) initial = saved;
+    } catch (_) { /* ignore */ }
+    activateTab(initial, { initial: true });
+
+    // Expose for internal use (e.g. "create client" can jump to clients tab)
+    initTabs.activate = activateTab;
+  }
+
+  // --------------------------------------------------
+  // Clients
+  // --------------------------------------------------
+  function renderClientSelects() {
+    const select = document.getElementById('globalClientSelect');
+    if (!select) return;
+    const clients = data.clients.slice().sort((a, b) => a.name.localeCompare(b.name));
+
+    select.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = clients.length ? 'No client selected' : 'No clients yet';
+    select.appendChild(placeholder);
+
+    clients.forEach((client) => {
+      const opt = document.createElement('option');
+      opt.value = client.id;
+      opt.textContent = client.name + (client.id === data.activeClientId ? ' (active)' : '');
+      select.appendChild(opt);
+    });
+
+    select.value = data.activeClientId && clients.some((c) => c.id === data.activeClientId) ? data.activeClientId : '';
+  }
+
+  function renderClientsList() {
+    const container = document.getElementById('clientsList');
+    if (!container) return;
+
+    ensureSelection();
+    const clients = data.clients.slice().sort((a, b) => a.name.localeCompare(b.name));
+
+    if (clients.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">No clients yet</p>
+          <p>Create a client to save their voice and use it when building drafts.</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = clients.map((client) => {
+      const isSelected = client.id === selectedClientId;
+      const isActive = client.id === data.activeClientId;
+      const voiceLen = String(client.voiceProfile || '').trim().length;
+      const metaParts = [];
+      if (client.clientType) metaParts.push(client.clientType);
+      if (client.platform) metaParts.push(client.platform);
+      const meta = metaParts.length ? metaParts.join(' · ') : (voiceLen ? `${countWords(client.voiceProfile)} words in voice profile` : 'No voice profile yet');
+      return `
+        <button type="button" class="client-card ${isSelected ? 'selected' : ''}" data-client-id="${escapeHtml(client.id)}">
+          <div class="client-card-main">
+            <span class="client-card-name">${escapeHtml(client.name || 'Untitled client')}</span>
+            <span class="client-card-meta">${escapeHtml(meta)}</span>
+          </div>
+          <div class="client-card-badges">
+            ${isActive ? '<span class="active-badge">Active</span>' : ''}
+          </div>
+        </button>`;
+    }).join('');
+
+    container.querySelectorAll('[data-client-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedClientId = btn.getAttribute('data-client-id') || '';
+        renderClients();
+      });
+    });
+
+    staggerChildren(container, 40);
+  }
+
+  function renderClientEditor() {
+    const empty = document.getElementById('clientEditorEmpty');
+    const editor = document.getElementById('clientEditor');
+    const title = document.getElementById('clientDetailTitle');
+    const sub = document.getElementById('clientDetailSub');
+    const actions = document.getElementById('clientDetailActions');
+    const nameInput = document.getElementById('clientNameInput');
+    const typeInput = document.getElementById('clientTypeInput');
+    const platformInput = document.getElementById('clientPlatformInput');
+    const goalInput = document.getElementById('clientGoalInput');
+    const toneInput = document.getElementById('clientToneInput');
+    const voiceInput = document.getElementById('clientVoiceInput');
+    const saveMeta = document.getElementById('clientSaveMeta');
+    const setActiveBtn = document.getElementById('setActiveClientBtn');
+
+    const client = getSelectedClient();
+
+    if (!client) {
+      if (empty) empty.style.display = 'block';
+      if (editor) editor.style.display = 'none';
+      if (actions) actions.style.display = 'none';
+      if (title) title.textContent = 'Client profile';
+      if (sub) sub.textContent = 'Pick a client from the list, or create a new one.';
+      return;
+    }
+
+    if (empty) empty.style.display = 'none';
+    if (editor) editor.style.display = 'block';
+    if (actions) actions.style.display = 'flex';
+    if (title) title.textContent = client.name || 'Untitled client';
+    if (sub) sub.textContent = client.id === data.activeClientId
+      ? 'This is the active client. Drafts will use this profile and voice.'
+      : 'Save this profile, then set it as active to use it in Drafts.';
+    if (nameInput) nameInput.value = client.name || '';
+    if (typeInput) typeInput.value = client.clientType || '';
+    if (platformInput) platformInput.value = client.platform || '';
+    if (goalInput) goalInput.value = client.goal || '';
+    if (toneInput) toneInput.value = client.tone || '';
+    if (voiceInput) voiceInput.value = client.voiceProfile || '';
+    if (saveMeta) saveMeta.textContent = relativeSavedLabel(client.updatedAt);
+    if (setActiveBtn) {
+      setActiveBtn.textContent = client.id === data.activeClientId ? 'Active client' : 'Set as active';
+      setActiveBtn.disabled = client.id === data.activeClientId;
+    }
+  }
+
+  function renderClients() {
+    ensureSelection();
+    renderClientSelects();
+    renderClientsList();
+    renderClientEditor();
+    renderDraftsHeader();
+  }
+
+  function addClient() {
+    const now = new Date().toISOString();
+    const n = data.clients.filter((c) => /^New client\b/i.test(c.name || "")).length + 1;
+    const client = {
+      id: uid(),
+      name: n === 1 ? "New client" : `New client ${n}`,
+      clientType: "",
+      platform: "",
+      goal: "",
+      tone: "",
+      voiceProfile: "",
+      createdAt: now,
+      updatedAt: now
+    };
+    data.clients.push(client);
+    selectedClientId = client.id;
+    if (!data.activeClientId) data.activeClientId = client.id;
+    saveData();
+    renderClients();
+    renderToday();
+    showToast("Client created. Pick a few options and save.", "success");
+    const nameInput = document.getElementById("clientNameInput");
+    if (nameInput) { nameInput.focus(); nameInput.select(); }
+  }
+
+  function saveSelectedClient() {
+    const client = getSelectedClient();
+    if (!client) {
+      showToast('Choose a client first.', 'error');
+      return;
+    }
+    const nameInput = document.getElementById('clientNameInput');
+    const typeInput = document.getElementById('clientTypeInput');
+    const platformInput = document.getElementById('clientPlatformInput');
+    const goalInput = document.getElementById('clientGoalInput');
+    const toneInput = document.getElementById('clientToneInput');
+    const voiceInput = document.getElementById('clientVoiceInput');
+
+    const name = (nameInput ? nameInput.value : '').trim();
+    const clientType = typeInput ? typeInput.value : '';
+    const platform = platformInput ? platformInput.value : '';
+    const goal = goalInput ? goalInput.value : '';
+    const tone = toneInput ? toneInput.value : '';
+    const voiceProfile = (voiceInput ? voiceInput.value : '').trim();
+
+    if (!name) {
+      showToast('Client name is required.', 'error');
+      if (nameInput) nameInput.focus();
+      return;
+    }
+
+    client.name = name;
+    client.clientType = clientType;
+    client.platform = platform;
+    client.goal = goal;
+    client.tone = tone;
+    client.voiceProfile = voiceProfile;
+    client.updatedAt = new Date().toISOString();
+    saveData();
+    renderClients();
+    renderToday();
+    showToast('Client saved.', 'success');
+  }
+
+  function deleteSelectedClient() {
+    const client = getSelectedClient();
+    if (!client) return;
+
+    const confirmed = window.confirm(`Delete "${client.name}"? This removes the client and their voice profile. Drafts you already created will stay.`);
+    if (!confirmed) return;
+
+    data.clients = data.clients.filter((c) => c.id !== client.id);
+    if (data.activeClientId === client.id) {
+      data.activeClientId = data.clients[0] ? data.clients[0].id : '';
+    }
+    if (selectedClientId === client.id) {
+      selectedClientId = data.activeClientId || (data.clients[0] ? data.clients[0].id : '');
+    }
+    saveData();
+    renderClients();
+    renderToday();
+    showToast('Client deleted.', 'success');
+  }
+
+  function setSelectedClientAsActive() {
+    const client = getSelectedClient();
+    if (!client) return;
+    data.activeClientId = client.id;
+    saveData();
+    renderClients();
+    renderToday();
+    showToast(`"${client.name}" is now the active client.`, 'success');
+  }
+
+  function initClients() {
+    const addBtn = document.getElementById('addClientBtn');
+    const emptyAddBtn = document.getElementById('emptyAddClientBtn');
+    const saveBtn = document.getElementById('saveClientBtn');
+    const deleteBtn = document.getElementById('deleteClientBtn');
+    const setActiveBtn = document.getElementById('setActiveClientBtn');
+    const globalSelect = document.getElementById('globalClientSelect');
+
+    if (addBtn) addBtn.addEventListener('click', addClient);
+    if (emptyAddBtn) emptyAddBtn.addEventListener('click', addClient);
+    if (saveBtn) saveBtn.addEventListener('click', saveSelectedClient);
+    if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedClient);
+    if (setActiveBtn) setActiveBtn.addEventListener('click', setSelectedClientAsActive);
+
+    if (globalSelect) {
+      globalSelect.addEventListener('change', (e) => {
+        data.activeClientId = e.target.value || '';
+        selectedClientId = data.activeClientId || selectedClientId;
+        saveData();
+        renderClients();
+        renderDraftsHeader();
+        renderToday();
+        const active = getActiveClient();
+        if (active) {
+          showToast(`Active client: ${active.name}`, 'success');
+        } else {
+          showToast('No active client selected.', 'success');
+        }
+      });
+    }
+  }
+
+  // --------------------------------------------------
+  // Outreach
+  // --------------------------------------------------
+  const LEAD_STAGES = [
+    { id: 'new', label: 'New' },
+    { id: 'warm', label: 'Warm' },
+    { id: 'replied', label: 'Replied' },
+    { id: 'won', label: 'Won' },
+    { id: 'lost', label: 'Lost' }
+  ];
+
+  let selectedLeadId = '';
+  let leadStageFilter = 'all';
+
+  function leadInitials(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    const first = parts[0].charAt(0);
+    const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
+    return (first + last).toUpperCase();
+  }
+
+  function leadStageMeta(stage) {
+    return LEAD_STAGES.find((item) => item.id === stage) || LEAD_STAGES[0];
+  }
+
+  function filteredLeads() {
+    const list = data.leads.slice().sort((a, b) => {
+      const at = Date.parse(a.updatedAt || '') || 0;
+      const bt = Date.parse(b.updatedAt || '') || 0;
+      return bt - at;
+    });
+    if (leadStageFilter === 'all') return list;
+    return list.filter((lead) => lead.stage === leadStageFilter);
+  }
+
+  function ensureLeadSelection() {
+    const visible = filteredLeads();
+    if (selectedLeadId && visible.some((lead) => lead.id === selectedLeadId)) return;
+    selectedLeadId = visible[0] ? visible[0].id : '';
+  }
+
+  function renderOutreachFilters() {
+    const container = document.getElementById('outreachFilters');
+    if (!container) return;
+    const hadFocus = container.contains(document.activeElement);
+    const options = [{ id: 'all', label: 'All' }].concat(LEAD_STAGES);
+    container.innerHTML = options.map((option) => {
+      const count = option.id === 'all'
+        ? data.leads.length
+        : data.leads.filter((lead) => lead.stage === option.id).length;
+      const active = leadStageFilter === option.id;
+      return `<button class="lead-filter ${active ? 'active' : ''}" type="button" data-lead-filter="${option.id}" aria-pressed="${active}">${option.label}<span>${count}</span></button>`;
+    }).join('');
+    container.querySelectorAll('[data-lead-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        leadStageFilter = btn.getAttribute('data-lead-filter') || 'all';
+        ensureLeadSelection();
+        renderOutreach();
+      });
+    });
+    if (hadFocus) {
+      const activeFilter = container.querySelector('.lead-filter.active');
+      if (activeFilter) activeFilter.focus({ preventScroll: true });
+    }
+  }
+
+  function renderLeadsList() {
+    const container = document.getElementById('leadsList');
+    if (!container) return;
+    ensureLeadSelection();
+    const leads = filteredLeads();
+
+    if (!leads.length) {
+      const noLeads = data.leads.length === 0;
+      container.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">${noLeads ? 'No leads yet' : 'No leads in this stage'}</p>
+          <p>${noLeads ? 'Add the first person you want to keep in touch with. Their details stay private in this workspace.' : 'Try another filter, or add a new lead to this stage.'}</p>
+          <button class="btn btn-primary btn-sm mt-16" type="button" data-add-lead>${noLeads ? 'Add your first lead' : 'Add a lead'}</button>
+        </div>`;
+      container.querySelectorAll('[data-add-lead]').forEach((btn) => btn.addEventListener('click', addLead));
+      return;
+    }
+
+    container.innerHTML = leads.map((lead) => {
+      const stage = leadStageMeta(lead.stage);
+      const meta = [lead.handle, lead.platform].filter(Boolean).join(' · ');
+      const stamp = lead.updatedAt
+        ? new Date(lead.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+        : '';
+      return `
+        <button type="button" class="lead-card ${lead.id === selectedLeadId ? 'selected' : ''}" data-lead-id="${escapeHtml(lead.id)}">
+          <span class="lead-avatar" aria-hidden="true">${escapeHtml(leadInitials(lead.name))}</span>
+          <span class="lead-card-main">
+            <span class="lead-card-top">
+              <span class="lead-card-name">${escapeHtml(lead.name || 'Untitled lead')}</span>
+              <span class="lead-stage lead-stage-${stage.id}">${stage.label}</span>
+            </span>
+            <span class="lead-card-meta">${meta ? escapeHtml(meta) : 'No contact details yet'}</span>
+            ${lead.notes ? `<span class="lead-card-notes">${escapeHtml(lead.notes)}</span>` : ''}
+          </span>
+          ${stamp ? `<span class="lead-card-time">${escapeHtml(stamp)}</span>` : ''}
+        </button>`;
+    }).join('');
+
+    container.querySelectorAll('[data-lead-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedLeadId = btn.getAttribute('data-lead-id') || '';
+        container.querySelectorAll('[data-lead-id]').forEach((card) => {
+          card.classList.toggle('selected', card === btn);
+        });
+        renderLeadEditor();
+        revealLeadEditor();
+      });
+    });
+
+    staggerChildren(container, 36);
+  }
+
+  function revealLeadEditor() {
+    if (!window.matchMedia || !window.matchMedia('(max-width: 1100px)').matches) return;
+    const card = document.querySelector('.lead-detail-card');
+    if (!card) return;
+    card.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start'
+    });
+  }
+
+  function renderLeadEditor() {
+    const empty = document.getElementById('leadEditorEmpty');
+    const editor = document.getElementById('leadEditor');
+    const title = document.getElementById('leadDetailTitle');
+    const sub = document.getElementById('leadDetailSub');
+    const actions = document.getElementById('leadDetailActions');
+    const nameInput = document.getElementById('leadNameInput');
+    const handleInput = document.getElementById('leadHandleInput');
+    const platformInput = document.getElementById('leadPlatformInput');
+    const stageInput = document.getElementById('leadStageInput');
+    const notesInput = document.getElementById('leadNotesInput');
+    const saveMeta = document.getElementById('leadSaveMeta');
+    const lead = data.leads.find((item) => item.id === selectedLeadId);
+
+    if (!lead) {
+      if (empty) empty.style.display = 'block';
+      if (editor) editor.style.display = 'none';
+      if (actions) actions.style.display = 'none';
+      if (title) title.textContent = 'Lead profile';
+      if (sub) sub.textContent = 'Pick a lead to see their details and next step.';
+      return;
+    }
+
+    if (empty) empty.style.display = 'none';
+    if (editor) editor.style.display = 'block';
+    if (actions) actions.style.display = 'flex';
+    if (title) title.textContent = lead.name || 'Untitled lead';
+    if (sub) {
+      const parts = [lead.handle, lead.platform].filter(Boolean);
+      sub.textContent = parts.length ? parts.join(' · ') : 'Add a handle or platform so follow-ups have a destination.';
+    }
+    if (nameInput) nameInput.value = lead.name || '';
+    if (handleInput) handleInput.value = lead.handle || '';
+    if (platformInput) platformInput.value = lead.platform || '';
+    if (stageInput) stageInput.value = leadStageMeta(lead.stage).id;
+    if (notesInput) notesInput.value = lead.notes || '';
+    if (saveMeta) saveMeta.textContent = relativeSavedLabel(lead.updatedAt);
+  }
+
+  function renderOutreach() {
+    renderOutreachFilters();
+    renderLeadsList();
+    renderLeadEditor();
+  }
+
+  function addLead() {
+    const now = new Date().toISOString();
+    const count = data.leads.filter((lead) => /^New lead\b/i.test(lead.name || '')).length + 1;
+    const lead = {
+      id: uid(),
+      name: count === 1 ? 'New lead' : `New lead ${count}`,
+      handle: '',
+      platform: '',
+      stage: 'new',
+      notes: '',
+      createdAt: now,
+      updatedAt: now
+    };
+    data.leads.push(lead);
+    selectedLeadId = lead.id;
+    leadStageFilter = 'all';
+    saveData();
+    renderOutreach();
+    renderToday();
+    showToast('Lead created. Add a name and the next step.', 'success');
+    const nameInput = document.getElementById('leadNameInput');
+    if (nameInput) { nameInput.focus(); nameInput.select(); }
+  }
+
+  function saveSelectedLead() {
+    const lead = data.leads.find((item) => item.id === selectedLeadId);
+    if (!lead) {
+      showToast('Choose a lead first.', 'error');
+      return;
+    }
+    const name = (document.getElementById('leadNameInput')?.value || '').trim();
+    const handle = (document.getElementById('leadHandleInput')?.value || '').trim();
+    const platform = document.getElementById('leadPlatformInput')?.value || '';
+    const stage = document.getElementById('leadStageInput')?.value || 'new';
+    const notes = (document.getElementById('leadNotesInput')?.value || '').trim();
+
+    if (!name) {
+      showToast('Lead name is required.', 'error');
+      const nameInput = document.getElementById('leadNameInput');
+      if (nameInput) nameInput.focus();
+      return;
+    }
+
+    lead.name = name;
+    lead.handle = handle;
+    lead.platform = platform;
+    lead.stage = LEAD_STAGES.some((item) => item.id === stage) ? stage : 'new';
+    lead.notes = notes;
+    lead.updatedAt = new Date().toISOString();
+    saveData();
+    renderOutreach();
+    renderToday();
+    showToast('Lead saved.', 'success');
+  }
+
+  function deleteSelectedLead() {
+    const lead = data.leads.find((item) => item.id === selectedLeadId);
+    if (!lead) return;
+    const confirmed = window.confirm(`Delete "${lead.name || 'this lead'}"? This removes their notes from this workspace.`);
+    if (!confirmed) return;
+    data.leads = data.leads.filter((item) => item.id !== lead.id);
+    selectedLeadId = '';
+    ensureLeadSelection();
+    saveData();
+    renderOutreach();
+    renderToday();
+    showToast('Lead deleted.', 'success');
+  }
+
+  function messageSelectedLead() {
+    const lead = data.leads.find((item) => item.id === selectedLeadId);
+    if (!lead) {
+      showToast('Choose a lead first.', 'error');
+      return;
+    }
+    if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
+    openOutboxComposer(null);
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const platform = String(lead.platform || '').toLowerCase();
+    if (recipientEl) recipientEl.value = lead.handle || lead.name || '';
+    if (channelEl) {
+      if (platform.includes('linkedin')) channelEl.value = 'LinkedIn DM';
+      else if (platform.includes('email')) channelEl.value = 'Email';
+      else if (platform.includes('instagram')) channelEl.value = 'Other';
+      else if (!platform || platform.includes('x') || platform.includes('twitter')) channelEl.value = 'X DM';
+      else channelEl.value = 'Other';
+    }
+    showToast('Lead loaded into a new message. Review before approving.', 'success');
+    const messageEl = document.getElementById('outboxMessageInput');
+    if (messageEl) messageEl.focus({ preventScroll: true });
+  }
+
+  function initOutreach() {
+    const addBtn = document.getElementById('addLeadBtn');
+    const emptyAddBtn = document.getElementById('emptyAddLeadBtn');
+    const saveBtn = document.getElementById('saveLeadBtn');
+    const deleteBtn = document.getElementById('deleteLeadBtn');
+    const messageBtn = document.getElementById('leadMessageBtn');
+
+    if (addBtn) addBtn.addEventListener('click', addLead);
+    if (emptyAddBtn) emptyAddBtn.addEventListener('click', addLead);
+    if (saveBtn) saveBtn.addEventListener('click', saveSelectedLead);
+    if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedLead);
+    if (messageBtn) messageBtn.addEventListener('click', messageSelectedLead);
+  }
+
+  // --------------------------------------------------
+  // Drafts
+  // --------------------------------------------------
+  function renderDraftsHeader() {
+    const pill = document.getElementById('draftsClientPill');
+    const hint = document.getElementById('promptVoiceHint');
+    const active = getActiveClient();
+
+    if (pill) {
+      pill.textContent = active ? active.name : 'No client selected';
+      pill.classList.toggle('muted', !active);
+    }
+
+    if (hint) {
+      if (!active) {
+        hint.textContent = 'Select a client to include their voice profile.';
+      } else if (active.voiceProfile && active.voiceProfile.trim()) {
+        hint.textContent = `Using "${active.name}" voice profile (${countWords(active.voiceProfile)} words).`;
+      } else {
+        hint.textContent = `"${active.name}" has no voice profile yet. Add one in the Clients tab for better results.`;
+      }
+    }
+  }
+
+  function buildPrompt() {
+    const notesEl = document.getElementById('promptNotes');
+    const outputEl = document.getElementById('promptOutput');
+    const notes = (notesEl ? notesEl.value : '').trim();
+
+    if (!notes) {
+      showToast('Add some rough notes first.', 'error');
+      if (notesEl) notesEl.focus();
+      return;
+    }
+
+    const active = getActiveClient();
+    if (!active) {
+      const go = window.confirm('No active client is selected. Build the prompt without a voice profile?');
+      if (!go) return;
+    }
+
+    const voice = active && active.voiceProfile ? active.voiceProfile.trim() : '';
+    const clientName = active ? active.name : 'the client';
+
+    let prompt = '';
+    prompt += `You are writing social media posts for ${clientName}.\n\n`;
+
+    if (active && (active.clientType || active.platform || active.goal || active.tone)) {
+      prompt += `## Client context\n`;
+      if (active.clientType) prompt += `- Client type: ${active.clientType}\n`;
+      if (active.platform) prompt += `- Platform: ${active.platform}\n`;
+      if (active.goal) prompt += `- Goal: ${active.goal}\n`;
+      if (active.tone) prompt += `- Tone: ${active.tone}\n`;
+      prompt += `\n`;
+    }
+
+    if (voice) {
+      prompt += `## Voice profile and past posts (match this voice closely)\n`;
+      prompt += `Study the tone, rhythm, vocabulary, sentence length, formatting, and point of view in the examples below. Write like the same person.\n\n`;
+      prompt += `${voice}\n\n`;
+    } else {
+      prompt += `## Voice profile\n`;
+      prompt += `(No saved voice profile was provided. Use a clear, human, direct tone.)\n\n`;
+    }
+
+    prompt += `## My rough notes for this batch\n`;
+    prompt += `${notes}\n\n`;
+
+    prompt += `## Your task\n`;
+    prompt += `Write 7 social media posts based on my notes above, in the same voice as the profile.\n\n`;
+    prompt += `Rules:\n`;
+    prompt += `- Match the voice, tone, and style from the voice profile.\n`;
+    prompt += `- Each post should stand on its own.\n`;
+    prompt += `- Keep the writing clear and specific. Avoid generic filler.\n`;
+    prompt += `- Vary the hooks and angles across the 7 posts.\n`;
+    prompt += `- Do not use hashtags unless the voice profile clearly uses them.\n`;
+    prompt += `- Return exactly 7 posts.\n`;
+    prompt += `- Separate each post with a line containing only: ---\n`;
+    prompt += `- Do not add labels like "Post 1" unless necessary; just the posts.\n`;
+
+    if (outputEl) {
+      outputEl.value = prompt;
+      outputEl.focus();
+      outputEl.select();
+    }
+
+    // Save notes for convenience.
+    data.promptNotes = notes;
+    saveData();
+    showToast('Prompt built. Copy it into your AI tool.', 'success');
+  }
+
+  function copyPrompt() {
+    const outputEl = document.getElementById('promptOutput');
+    const text = outputEl ? outputEl.value : '';
+    if (!text.trim()) {
+      showToast('Build a prompt first.', 'error');
+      return;
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Prompt copied to clipboard.', 'success');
+      }).catch(() => {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('Prompt copied to clipboard.', 'success');
+    } catch (_) {
+      showToast('Could not copy automatically. Select the text and copy it manually.', 'error');
+    }
+    document.body.removeChild(ta);
+  }
+
+  function splitDraftsFromText(text) {
+    const raw = String(text || '').replace(/\r\n/g, '\n').trim();
+    if (!raw) return [];
+
+    // Split on lines that are just --- (with optional spaces)
+    let parts = raw.split(/\n\s*---+\s*\n/g).map(s => s.trim()).filter(Boolean);
+
+    // If that didn't produce multiple parts, try numbered posts (e.g. "Post 1:" or "1.")
+    if (parts.length <= 1) {
+      const numbered = raw.split(/\n(?=(?:Post\s*\d+|#\s*\d+|\d+[.)])\s*[:\-]?\s*)/i).map(s => s.trim()).filter(Boolean);
+      if (numbered.length > 1) parts = numbered;
+    }
+
+    // If still one block, split on double blank lines.
+    if (parts.length <= 1) {
+      const byBlank = raw.split(/\n{2,}/g).map(s => s.trim()).filter(Boolean);
+      if (byBlank.length > 1) parts = byBlank;
+    }
+
+    // Clean common leading labels like "Post 1:" or "1."
+    parts = parts.map(p => p.replace(/^(?:Post\s*\d+\s*[:.\-]\s*|#\d+\s*[:.\-]\s*|\d+[.)]\s*)/i, '').trim()).filter(Boolean);
+
+    return parts;
+  }
+
+  function saveDraftsFromResults() {
+    const input = document.getElementById('draftResultsInput');
+    const text = input ? input.value : '';
+    const parts = splitDraftsFromText(text);
+
+    if (parts.length === 0) {
+      showToast('Paste some generated posts first.', 'error');
+      if (input) input.focus();
+      return;
+    }
+
+    const active = getActiveClient();
+    const now = new Date().toISOString();
+    const newDrafts = parts.map((content) => ({
+      id: uid(),
+      clientId: active ? active.id : '',
+      content,
+      status: 'review',
+      scheduledDate: '',
+      createdAt: now,
+      updatedAt: now
+    }));
+
+    // Add newest batch at the top.
+    data.drafts = [...newDrafts, ...data.drafts];
+    saveData();
+    renderDraftsList();
+
+    if (input) input.value = '';
+    showToast(`${newDrafts.length} draft${newDrafts.length === 1 ? '' : 's'} saved.`, 'success');
+  }
+
+  function updateDraftStatus(id, status) {
+    const draft = data.drafts.find((d) => d.id === id);
+    if (!draft) return;
+    draft.status = status;
+    draft.updatedAt = new Date().toISOString();
+    saveData();
+    renderDraftsList();
+  }
+
+  function updateDraftSchedule(id, dateValue) {
+    const draft = data.drafts.find((d) => d.id === id);
+    if (!draft) return;
+    draft.scheduledDate = dateValue || '';
+    draft.updatedAt = new Date().toISOString();
+    saveData();
+    showSaveStatus('Schedule saved');
+  }
+
+  function deleteDraft(id) {
+    const draft = data.drafts.find((d) => d.id === id);
+    if (!draft) return;
+    const ok = window.confirm('Delete this draft?');
+    if (!ok) return;
+    data.drafts = data.drafts.filter((d) => d.id !== id);
+    saveData();
+    renderDraftsList();
+    showToast('Draft deleted.', 'success');
+  }
+
+  function editDraftContent(id) {
+    const draft = data.drafts.find((d) => d.id === id);
+    if (!draft) return;
+    const next = window.prompt('Edit draft text:', draft.content);
+    if (next === null) return;
+    const trimmed = next.trim();
+    if (!trimmed) {
+      showToast('Draft cannot be empty.', 'error');
+      return;
+    }
+    draft.content = trimmed;
+    draft.updatedAt = new Date().toISOString();
+    if (draft.status === 'review') draft.status = 'edit';
+    saveData();
+    renderDraftsList();
+    showToast('Draft updated.', 'success');
+  }
+
+  function copyDraftContent(id) {
+    const draft = data.drafts.find((d) => d.id === id);
+    if (!draft) return;
+    const text = draft.content || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('Draft copied.', 'success')).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function getDraftClientName(clientId) {
+    if (!clientId) return 'No client';
+    const client = data.clients.find((c) => c.id === clientId);
+    return client ? client.name : 'Unknown client';
+  }
+
+  function renderDraftsList() {
+    const container = document.getElementById('draftsList');
+    const filterEl = document.getElementById('draftStatusFilter');
+    if (!container) return;
+
+    const filter = filterEl ? filterEl.value : 'all';
+    let drafts = data.drafts.slice();
+    if (filter !== 'all') {
+      drafts = drafts.filter((d) => d.status === filter);
+    }
+
+    if (drafts.length === 0) {
+      const msg = filter === 'all'
+        ? 'No drafts yet. Build a prompt, generate posts, then paste them here.'
+        : 'No drafts match this filter.';
+      container.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">Nothing here</p>
+          <p>${escapeHtml(msg)}</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = drafts.map((draft, index) => {
+      const statusLabel = { review: 'Needs review', keep: 'Keep', edit: 'Edit', skip: 'Skip' }[draft.status] || 'Needs review';
+      const statusClass = { review: 'status-review', keep: 'status-keep', edit: 'status-edit', skip: 'status-skip' }[draft.status] || 'status-review';
+      const clientName = getDraftClientName(draft.clientId);
+      const created = formatDisplayDate((draft.createdAt || '').slice(0, 10));
+      const number = drafts.length - index; // visual numbering within current view
+      return `
+        <article class="draft-card" data-draft-id="${escapeHtml(draft.id)}">
+          <div class="draft-card-top">
+            <div class="draft-card-meta">
+              <span class="draft-index">Draft ${number}</span>
+              <span class="status-badge ${statusClass}">${escapeHtml(statusLabel)}</span>
+              <span class="draft-date">${escapeHtml(clientName)}${created ? ' · ' + escapeHtml(created) : ''}</span>
+            </div>
+            <div>
+              <select class="select draft-status-select" data-action="status" data-id="${escapeHtml(draft.id)}">
+                <option value="review" ${draft.status === 'review' ? 'selected' : ''}>Needs review</option>
+                <option value="keep" ${draft.status === 'keep' ? 'selected' : ''}>Keep</option>
+                <option value="edit" ${draft.status === 'edit' ? 'selected' : ''}>Edit</option>
+                <option value="skip" ${draft.status === 'skip' ? 'selected' : ''}>Skip</option>
+              </select>
+            </div>
+          </div>
+          <p class="draft-text">${escapeHtml(draft.content)}</p>
+          <div class="draft-footer">
+            <div class="draft-schedule">
+              <label for="sched-${escapeHtml(draft.id)}">Schedule date</label>
+              <input class="input input-date" type="date" id="sched-${escapeHtml(draft.id)}" data-action="schedule" data-id="${escapeHtml(draft.id)}" value="${escapeHtml(draft.scheduledDate || '')}">
+            </div>
+            <div class="draft-actions">
+              <button class="btn btn-ghost btn-sm" type="button" data-action="copy" data-id="${escapeHtml(draft.id)}">Copy</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="${escapeHtml(draft.id)}">Edit text</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-action="delete" data-id="${escapeHtml(draft.id)}">Delete</button>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+
+    container.querySelectorAll('[data-action="status"]').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        updateDraftStatus(e.target.getAttribute('data-id'), e.target.value);
+      });
+    });
+    container.querySelectorAll('[data-action="schedule"]').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        updateDraftSchedule(e.target.getAttribute('data-id'), e.target.value);
+      });
+    });
+    container.querySelectorAll('[data-action="copy"]').forEach((el) => {
+      el.addEventListener('click', () => copyDraftContent(el.getAttribute('data-id')));
+    });
+    container.querySelectorAll('[data-action="edit"]').forEach((el) => {
+      el.addEventListener('click', () => editDraftContent(el.getAttribute('data-id')));
+    });
+    container.querySelectorAll('[data-action="delete"]').forEach((el) => {
+      el.addEventListener('click', () => deleteDraft(el.getAttribute('data-id')));
+    });
+
+    staggerChildren(container, 55);
+  }
+
+  function initDrafts() {
+    const buildBtn = document.getElementById('buildPromptBtn');
+    const copyBtn = document.getElementById('copyPromptBtn');
+    const saveBtn = document.getElementById('saveDraftsBtn');
+    const clearBtn = document.getElementById('clearResultsBtn');
+    const filterEl = document.getElementById('draftStatusFilter');
+    const notesEl = document.getElementById('promptNotes');
+
+    if (buildBtn) buildBtn.addEventListener('click', buildPrompt);
+    if (copyBtn) copyBtn.addEventListener('click', copyPrompt);
+    if (saveBtn) saveBtn.addEventListener('click', saveDraftsFromResults);
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+      const input = document.getElementById('draftResultsInput');
+      if (input) input.value = '';
+    });
+    if (filterEl) filterEl.addEventListener('change', renderDraftsList);
+
+    // Restore last notes.
+    if (notesEl && data.promptNotes) {
+      notesEl.value = data.promptNotes;
+    }
+  }
+
+  // --------------------------------------------------
+  // Export / Import
+  // --------------------------------------------------
+  function exportData() {
+    const payload = JSON.stringify(data, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `posterix-backup-${todayISO()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Exported your Posterix data as a JSON file.', 'success');
+  }
+
+  function importData(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(String(e.target.result || ''));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Invalid file format.');
+        }
+        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId'];
+        const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
+        if (!hasKnownKey) throw new Error('Not a Posterix backup.');
+
+        const confirmed = window.confirm('Import this backup? This will replace the data currently saved in this browser.');
+        if (!confirmed) return;
+
+        data = normalizeData(parsed);
+        selectedClientId = data.activeClientId || (data.clients[0] ? data.clients[0].id : '');
+        saveData();
+        renderAll();
+        // also restore notes field
+        const notesEl = document.getElementById('promptNotes');
+        if (notesEl) notesEl.value = data.promptNotes || '';
+        showToast('Import complete. Your data has been restored.', 'success');
+      } catch (err) {
+        console.error('Posterix: import failed', err);
+        showToast('Could not import that file. Please choose a valid Posterix JSON backup.', 'error');
+      } finally {
+        const input = document.getElementById('importInput');
+        if (input) input.value = '';
+      }
+    };
+    reader.onerror = () => {
+      showToast('Could not read the selected file.', 'error');
+      const input = document.getElementById('importInput');
+      if (input) input.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function wireGoTabButtons(root) {
+    const scope = root || document;
+    scope.querySelectorAll('[data-go-tab]').forEach((btn) => {
+      if (btn._goTabBound) return;
+      btn._goTabBound = true;
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-go-tab');
+        if (tab && initTabs.activate) initTabs.activate(tab);
+      });
+    });
+  }
+
+  function initDataActions() {
+    const exportBtn = document.getElementById('exportBtn');
+    const importBtn = document.getElementById('importBtn');
+    const importInput = document.getElementById('importInput');
+    const openAccountsBtn = document.getElementById('openAccountsBtn');
+    if (exportBtn) exportBtn.addEventListener('click', exportData);
+    if (importBtn && importInput) {
+      importBtn.addEventListener('click', () => importInput.click());
+      importInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        importData(file);
+      });
+    }
+    if (openAccountsBtn) openAccountsBtn.addEventListener('click', () => { if (initTabs.activate) initTabs.activate('accounts'); });
+    wireGoTabButtons(document);
+  }
+
+  function initSyncUI() {
+    const keyEl = document.getElementById('syncWorkspaceInput');
+    const urlEl = document.getElementById('syncUrlInput');
+    const saveBtn = document.getElementById('saveSyncSettingsBtn');
+    const syncNowBtn = document.getElementById('syncNowBtn');
+    const copyKeyBtn = document.getElementById('copySyncKeyBtn');
+    const notifBtn = document.getElementById('enableNotificationsBtn');
+
+    if (!settings.workspaceKey) {
+      settings.workspaceKey = randomWorkspaceKey();
+      saveSettings();
+    }
+    if (keyEl) keyEl.value = settings.workspaceKey;
+    if (urlEl) urlEl.value = settings.syncUrl || '';
+
+    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => copyText(settings.workspaceKey, 'Workspace key copied.'));
+    if (saveBtn) saveBtn.addEventListener('click', () => { saveSyncFromForm(true); });
+    if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
+      await saveSyncFromForm(false);
+      if (!backendAvailable) {
+        showToast('No sync backend found. Host Posterix with the included Cloudflare worker, or run node server.js.', 'error');
+        return;
+      }
+      await pullFromServer(false);
+    });
+    if (notifBtn) notifBtn.addEventListener('click', enableNotifications);
+    updateNotificationButton();
+  }
+
+  async function saveSyncFromForm(showMessage) {
+    const keyEl = document.getElementById('syncWorkspaceInput');
+    const urlEl = document.getElementById('syncUrlInput');
+    let key = sanitizeWorkspaceKey(keyEl ? keyEl.value : '');
+    if (key.length < 3) key = settings.workspaceKey || randomWorkspaceKey();
+    settings.workspaceKey = key;
+    settings.syncUrl = (urlEl ? urlEl.value : '').trim();
+    settings.syncEnabled = true;
+    saveSettings();
+    if (keyEl) keyEl.value = key;
+
+    // If this device already has data, make sure it reaches the server first.
+    if (hasLocalContent()) setPendingPush(true);
+
+    backendAvailable = null;
+    await startSyncLoop();
+
+    if (showMessage) {
+      if (backendAvailable) showToast('Sync settings saved.', 'success');
+      else showToast('Saved. This site has no sync backend, so data stays on this device.', 'error');
+    }
+  }
+
+  function updateNotificationButton() {
+    const btn = document.getElementById('enableNotificationsBtn');
+    if (!btn) return;
+    if (!('Notification' in window)) { btn.textContent = 'Notifications not supported'; btn.disabled = true; return; }
+    if (Notification.permission === 'granted') { btn.textContent = 'Notifications on'; }
+    else if (Notification.permission === 'denied') { btn.textContent = 'Notifications blocked'; }
+    else { btn.textContent = 'Enable notifications'; }
+  }
+
+  async function enableNotifications() {
+    if (!('Notification' in window)) { showToast('Notifications are not supported in this browser.', 'error'); return; }
+    const perm = await Notification.requestPermission();
+    updateNotificationButton();
+    if (perm === 'granted') {
+      settings.notificationsEnabled = true;
+      saveSettings();
+      showToast('Notifications enabled. You will be notified when messages are approved.', 'success');
+    } else {
+      showToast('Notifications were not enabled.', 'error');
+    }
+  }
+
+  function checkApprovedNotifications() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const approved = (data.outbox || []).filter((m) => m.status === 'approved');
+    const current = new Set(approved.map((m) => m.id));
+    if (lastKnownApprovedIds.size === 0) {
+      lastKnownApprovedIds = current;
+      return;
+    }
+    approved.forEach((m) => {
+      if (!lastKnownApprovedIds.has(m.id)) {
+        try {
+          const n = new Notification('Posterix: message approved', {
+            body: (m.recipient ? 'To ' + m.recipient + ': ' : '') + String(m.message || '').slice(0, 120),
+            icon: 'icon-192.png'
+          });
+          n.onclick = function () { window.focus(); if (initTabs.activate) initTabs.activate('outbox'); };
+        } catch (e) { /* ignore */ }
+      }
+    });
+    lastKnownApprovedIds = current;
+  }
+
+  // --------------------------------------------------
+  // Accounts
+  // --------------------------------------------------
+  function getActiveAccount() {
+    return data.accounts.find((a) => a.id === data.activeAccountId) || data.accounts[0] || null;
+  }
+
+  function renderAccounts() {
+    const list = document.getElementById('accountsList');
+    const outboxAccountSelect = document.getElementById('outboxAccountSelect');
+    const accounts = data.accounts || [];
+
+    if (outboxAccountSelect) {
+      const current = outboxAccountSelect.value;
+      outboxAccountSelect.innerHTML = '<option value="">No account selected</option>' + accounts.map((a) => {
+        const label = `${a.platform || "Account"}${a.handle ? " · " + a.handle : ""}`;
+        return `<option value="${escapeHtml(a.id)}">${escapeHtml(label)}</option>`;
+      }).join('');
+      if (current && accounts.some((a) => a.id === current)) outboxAccountSelect.value = current;
+      else if (data.activeAccountId && accounts.some((a) => a.id === data.activeAccountId)) outboxAccountSelect.value = data.activeAccountId;
+    }
+
+    if (!list) return;
+
+    if (accounts.length === 0) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">No accounts yet</p>
+          <p>Add an account so you can assign messages to it and mark it as connected.</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = accounts.map((a) => {
+      const connected = a.status === 'connected';
+      const isActive = a.id === data.activeAccountId;
+      return `
+        <div class="account-card">
+          <div class="account-card-top">
+            <div>
+              <span class="account-platform">${escapeHtml(a.platform || 'Account')}</span>
+              <p class="account-handle">${escapeHtml(a.handle || 'No handle added')}</p>
+              <p class="small-muted mt-8" style="margin-top:8px;">${isActive ? 'This is the active account.' : 'Available for outbox messages.'}</p>
+            </div>
+            <span class="conn-badge ${connected ? 'conn-connected' : 'conn-not_connected'}">${connected ? 'Connected' : 'Not connected'}</span>
+          </div>
+          <div class="account-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-account-action="active" data-id="${escapeHtml(a.id)}">${isActive ? 'Active' : 'Set active'}</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-account-action="delete" data-id="${escapeHtml(a.id)}">Remove</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-account-action="active"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        data.activeAccountId = btn.getAttribute('data-id') || '';
+        saveData(); renderAccounts(); renderOutbox(); renderToday();
+        showToast('Active account updated.', 'success');
+      });
+    });
+    list.querySelectorAll('[data-account-action="delete"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const a = data.accounts.find((x) => x.id === id);
+        if (!a) return;
+        if (!window.confirm(`Remove ${a.platform || 'this account'}${a.handle ? ' (' + a.handle + ')' : ''}?`)) return;
+        data.accounts = data.accounts.filter((x) => x.id !== id);
+        if (data.activeAccountId === id) data.activeAccountId = data.accounts[0] ? data.accounts[0].id : '';
+        saveData(); renderAccounts(); renderOutbox(); renderToday();
+      });
+    });
+
+    staggerChildren(list, 50);
+  }
+
+  function addAccount() {
+    const platformEl = document.getElementById('accountPlatformSelect');
+    const handleEl = document.getElementById('accountHandleInput');
+    const platform = platformEl ? platformEl.value : 'X (Twitter)';
+    const handle = (handleEl ? handleEl.value : '').trim();
+
+    if (!handle) {
+      showToast('Add an account handle or name first.', 'error');
+      if (handleEl) handleEl.focus();
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const account = { id: uid(), platform, handle, status: 'not_connected', createdAt: now, updatedAt: now };
+    data.accounts.push(account);
+    if (!data.activeAccountId) data.activeAccountId = account.id;
+    if (handleEl) handleEl.value = '';
+    saveData();
+    renderAccounts();
+    renderOutbox();
+    renderToday();
+    showToast('Account added.', 'success');
+  }
+
+  function initAccounts() {
+    const addBtn = document.getElementById('addAccountBtn');
+    if (addBtn) addBtn.addEventListener('click', addAccount);
+  }
+
+  // --------------------------------------------------
+  // Outbox (approve-then-send queue)
+  // --------------------------------------------------
+  let editingOutboxId = '';
+
+  function getAccountLabel(accountId) {
+    const a = data.accounts.find((x) => x.id === accountId);
+    if (!a) return 'No account';
+    return `${a.platform || 'Account'}${a.handle ? ' · ' + a.handle : ''}`;
+  }
+
+  function openOutboxComposer(item) {
+    const card = document.getElementById('outboxComposerCard');
+    const title = document.getElementById('outboxComposerTitle');
+    const meta = document.getElementById('outboxComposerMeta');
+    const accountEl = document.getElementById('outboxAccountSelect');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    const messageEl = document.getElementById('outboxMessageInput');
+    if (!card) return;
+    editingOutboxId = item ? item.id : '';
+    if (title) title.textContent = item ? 'Edit message' : 'New message';
+    if (meta) meta.textContent = item ? `Status: ${item.status}` : '';
+    if (accountEl) accountEl.value = item ? (item.accountId || '') : (data.activeAccountId || '');
+    if (channelEl) channelEl.value = item ? (item.channel || 'X DM') : 'X DM';
+    if (recipientEl) recipientEl.value = item ? (item.recipient || '') : '';
+    if (messageEl) messageEl.value = item ? (item.message || '') : '';
+    card.style.display = 'block';
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeOutboxComposer() {
+    const card = document.getElementById('outboxComposerCard');
+    if (card) card.style.display = 'none';
+    editingOutboxId = '';
+    const meta = document.getElementById('outboxComposerMeta');
+    if (meta) meta.textContent = '';
+  }
+
+  function getOutboxStatusMeta(status) {
+    const map = {
+      draft: { label: 'Draft', className: 'status-draftmsg', hint: 'Draft - review before approving.' },
+      approved: { label: 'Approved', className: 'status-approved', hint: 'Approved by you. Nothing sends until you start it.' },
+      sending: { label: 'Sending', className: 'status-sending', hint: 'Sending in progress. Mark sent when it is done.' },
+      sent: { label: 'Sent', className: 'status-sent', hint: 'Marked as sent.' },
+      failed: { label: 'Failed', className: 'status-failed', hint: 'Send failed - retry when ready.' }
+    };
+    return map[status] || map.draft;
+  }
+
+  function getXProfileUrl(recipient) {
+    const raw = String(recipient || '').trim().replace(/^@/, '');
+    if (/^[A-Za-z0-9_]{1,30}$/.test(raw)) return 'https://x.com/' + raw;
+    return 'https://x.com/messages';
+  }
+
+  function getOutboxDestination(item) {
+    const channel = String(item.channel || '');
+    const recipient = String(item.recipient || '');
+    if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
+    if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
+    if (/email/i.test(channel) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return 'mailto:' + recipient;
+    return '';
+  }
+
+  function copyText(text, successMessage) {
+    const value = String(text || '');
+    if (!value.trim()) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value)
+        .then(() => showToast(successMessage || 'Copied.', 'success'))
+        .catch(() => {
+          fallbackCopy(value);
+          showToast(successMessage || 'Copied.', 'success');
+        });
+    } else {
+      fallbackCopy(value);
+      showToast(successMessage || 'Copied.', 'success');
+    }
+  }
+
+  function getSenderQueueUrl() {
+    const base = getSyncBase();
+    if (!base || !settings.workspaceKey) return '';
+    return base.replace(/\/+$/, '') + '/sender.html?key=' + encodeURIComponent(settings.workspaceKey);
+  }
+
+  function openSenderQueue() {
+    if (initTabs.activate) initTabs.activate('sender');
+    renderSender();
+  }
+
+  function openStandaloneSender() {
+    const url = getSenderQueueUrl();
+    if (!url) {
+      showToast('The standalone sender page needs the hosted sync backend or the local node server.', 'error');
+      return;
+    }
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function startOutboxSend(item) {
+    const now = new Date().toISOString();
+    item.status = 'sending';
+    item.sendRequestedAt = now;
+    item.sendError = '';
+    item.updatedAt = now;
+    saveData();
+    renderOutbox();
+    renderToday();
+    pulseOutboxCard(item.id);
+    const destination = getOutboxDestination(item);
+    if (destination && destination.indexOf('mailto:') !== 0) {
+      window.open(destination, '_blank', 'noopener');
+    }
+    showToast('Marked as sending. Copy the message, send it, then mark it sent.', 'success');
+  }
+
+  function saveOutbox(status) {
+    const accountEl = document.getElementById('outboxAccountSelect');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    const messageEl = document.getElementById('outboxMessageInput');
+    const recipient = (recipientEl ? recipientEl.value : '').trim();
+    const message = (messageEl ? messageEl.value : '').trim();
+    const accountId = accountEl ? accountEl.value : '';
+    const channel = channelEl ? channelEl.value : 'X DM';
+
+    if (!recipient) { showToast('Add a recipient name or handle.', 'error'); if (recipientEl) recipientEl.focus(); return; }
+    if (!message) { showToast('Write the message first.', 'error'); if (messageEl) messageEl.focus(); return; }
+
+    const now = new Date().toISOString();
+    let savedId = editingOutboxId;
+    if (editingOutboxId) {
+      const item = data.outbox.find((x) => x.id === editingOutboxId);
+      if (item) {
+        item.accountId = accountId;
+        item.channel = channel;
+        item.recipient = recipient;
+        item.message = message;
+        item.status = status;
+        item.updatedAt = now;
+        if (status === 'approved') {
+          item.approvedAt = now;
+          item.sendRequestedAt = '';
+          item.sendError = '';
+        }
+        if (status === 'draft') {
+          item.approvedAt = '';
+          item.sendRequestedAt = '';
+          item.sendError = '';
+        }
+      }
+    } else {
+      const newItem = {
+        id: uid(),
+        accountId,
+        channel,
+        recipient,
+        message,
+        status,
+        createdAt: now,
+        updatedAt: now,
+        approvedAt: status === 'approved' ? now : '',
+        sentAt: '',
+        sendRequestedAt: '',
+        sendError: ''
+      };
+      data.outbox.unshift(newItem);
+      savedId = newItem.id;
+    }
+
+    saveData();
+    renderOutbox();
+    renderToday();
+    closeOutboxComposer();
+    if (savedId) pulseOutboxCard(savedId);
+    if (status === 'approved') checkApprovedNotifications();
+    showToast(status === 'approved' ? 'Message saved as approved.' : 'Draft message saved.', 'success');
+  }
+
+  function renderOutbox() {
+    const list = document.getElementById('outboxList');
+    const filterEl = document.getElementById('outboxStatusFilter');
+    const preview = document.getElementById('todayOutboxPreview');
+    const filter = filterEl ? filterEl.value : 'all';
+
+    const items = (data.outbox || []).slice();
+    const filtered = filter === 'all' ? items : items.filter((i) => i.status === filter);
+
+    if (list) {
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <p class="empty-title">No messages here</p>
+            <p>${filter === 'all' ? 'Create a message draft, review it, then approve it before sending.' : 'No messages match this filter.'}</p>
+          </div>`;
+      } else {
+        list.innerHTML = filtered.map((item) => outboxCardHtml(item)).join('');
+        wireOutboxActions(list);
+        staggerChildren(list, 45);
+      }
+    }
+
+    if (preview) {
+      const pending = items.filter((i) => ['draft', 'approved', 'sending', 'failed'].includes(i.status)).slice(0, 4);
+      if (pending.length === 0) {
+        preview.innerHTML = `
+          <div class="empty-state">
+            <p class="empty-title">No messages in the queue</p>
+            <p>When you draft or approve a message, it will show up here.</p>
+          </div>`;
+      } else {
+        preview.innerHTML = pending.map((item) => outboxCardHtml(item, true)).join('');
+        wireOutboxActions(preview);
+      }
+    }
+
+    renderSender();
+  }
+
+  function renderSender() {
+    const list = document.getElementById('senderQueueList');
+    if (!list) return;
+    const metaEl = document.getElementById('senderQueueMeta');
+    const items = (data.outbox || []).filter((i) => ['approved', 'sending', 'failed'].includes(i.status));
+
+    if (metaEl) {
+      const mode = backendAvailable === true ? 'Synced queue' : 'Saved on this device';
+      metaEl.textContent = items.length
+        ? `${items.length} message(s) waiting. ${mode}.`
+        : `No messages waiting. ${mode}.`;
+    }
+
+    if (!items.length) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">Nothing to send</p>
+          <p>Approve a message in Outbox and it will appear here for your final confirmation.</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = items.map((item) => outboxCardHtml(item)).join('');
+    wireOutboxActions(list);
+    staggerChildren(list, 55);
+  }
+
+  function outboxCardHtml(item, compact) {
+    const meta = getOutboxStatusMeta(item.status);
+    const accountLabel = item.accountId ? getAccountLabel(item.accountId) : 'No account assigned';
+    const msg = String(item.message || '');
+    const previewMsg = compact && msg.length > 180 ? msg.slice(0, 180) + '...' : msg;
+    const errorBlock = item.sendError ? `<p class="outbox-error">${escapeHtml(item.sendError)}</p>` : '';
+    const destination = getOutboxDestination(item);
+    const openLink = destination && destination.indexOf('mailto:') !== 0
+      ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`
+      : '';
+
+    let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">Copy</button>`;
+    actions += openLink;
+    if (item.status === 'draft') {
+      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="approve" data-id="${escapeHtml(item.id)}">Approve</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+    } else if (item.status === 'approved') {
+      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">Start sending</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+    } else if (item.status === 'sending') {
+      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="sent" data-id="${escapeHtml(item.id)}">Mark sent</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="failed" data-id="${escapeHtml(item.id)}">Mark failed</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
+    } else if (item.status === 'failed') {
+      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">Retry sending</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+    } else if (item.status === 'sent') {
+      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+    }
+
+    return `
+      <div class="outbox-card" data-outbox-id="${escapeHtml(item.id)}">
+        <div class="outbox-card-top">
+          <div>
+            <div class="outbox-card-meta">
+              <span class="outbox-recipient">${escapeHtml(item.recipient || 'No recipient')}</span>
+              <span class="outbox-channel">${escapeHtml(item.channel || 'Message')}</span>
+              <span class="status-badge ${meta.className}">${meta.label}</span>
+            </div>
+          </div>
+          <span class="outbox-account-label">${escapeHtml(accountLabel)}</span>
+        </div>
+        <p class="outbox-message">${escapeHtml(previewMsg)}</p>
+        ${errorBlock}
+        <div class="outbox-footer">
+          <span class="meta">${escapeHtml(meta.hint)}</span>
+          <div class="outbox-actions">
+            ${actions}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function wireOutboxActions(container) {
+    container.querySelectorAll('[data-outbox-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const action = btn.getAttribute('data-outbox-action');
+        const item = data.outbox.find((x) => x.id === id);
+        if (!item) return;
+        const now = new Date().toISOString();
+
+        if (action === 'copy') {
+          copyText(item.message, 'Message copied.');
+        } else if (action === 'approve') {
+          item.status = 'approved';
+          item.approvedAt = now;
+          item.updatedAt = now;
+          saveData();
+          renderOutbox();
+          renderToday();
+          pulseOutboxCard(item.id);
+          checkApprovedNotifications();
+          showToast('Message approved. It will only send when you confirm it.', 'success');
+        } else if (action === 'unapprove') {
+          item.status = 'draft';
+          item.approvedAt = '';
+          item.sendRequestedAt = '';
+          item.sendError = '';
+          item.updatedAt = now;
+          saveData();
+          renderOutbox();
+          renderToday();
+        } else if (action === 'start-send') {
+          startOutboxSend(item);
+        } else if (action === 'sent') {
+          item.status = 'sent';
+          item.sentAt = now;
+          item.updatedAt = now;
+          item.sendError = '';
+          saveData();
+          renderOutbox();
+          renderToday();
+          pulseOutboxCard(item.id);
+          showToast('Marked as sent.', 'success');
+        } else if (action === 'failed') {
+          const reason = window.prompt('What went wrong? (optional)', item.sendError || '');
+          if (reason === null) return;
+          item.status = 'failed';
+          item.sendError = reason.trim();
+          item.updatedAt = now;
+          saveData();
+          renderOutbox();
+          renderToday();
+          showToast('Marked as failed. You can retry when ready.', 'error');
+        } else if (action === 'edit') {
+          openOutboxComposer(item);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (initTabs.activate) initTabs.activate('outbox');
+        } else if (action === 'delete') {
+          if (!window.confirm('Delete this message?')) return;
+          data.outbox = data.outbox.filter((x) => x.id !== id);
+          saveData();
+          renderOutbox();
+          renderToday();
+        }
+      });
+    });
+  }
+
+  function initOutbox() {
+    const newBtn = document.getElementById('newOutboxBtn');
+    const closeBtn = document.getElementById('closeOutboxComposerBtn');
+    const saveDraftBtn = document.getElementById('saveOutboxDraftBtn');
+    const saveApprovedBtn = document.getElementById('saveOutboxApprovedBtn');
+    const filterEl = document.getElementById('outboxStatusFilter');
+    const senderBtn = document.getElementById('openSenderQueueBtn');
+    const senderBtn2 = document.getElementById('openSenderQueueBtn2');
+    if (newBtn) newBtn.addEventListener('click', () => openOutboxComposer(null));
+    if (closeBtn) closeBtn.addEventListener('click', closeOutboxComposer);
+    if (saveDraftBtn) saveDraftBtn.addEventListener('click', () => saveOutbox('draft'));
+    if (saveApprovedBtn) saveApprovedBtn.addEventListener('click', () => saveOutbox('approved'));
+    if (filterEl) filterEl.addEventListener('change', renderOutbox);
+    if (senderBtn) senderBtn.addEventListener('click', openSenderQueue);
+    if (senderBtn2) senderBtn2.addEventListener('click', openSenderQueue);
+  }
+
+  function initSender() {
+    const refreshBtn = document.getElementById('refreshSenderBtn');
+    const syncBtn = document.getElementById('syncSenderBtn');
+    const standaloneBtn = document.getElementById('openStandaloneSenderBtn');
+
+    if (refreshBtn) refreshBtn.addEventListener('click', () => {
+      renderSender();
+      showToast('Sender queue refreshed.', 'success');
+    });
+    if (syncBtn) syncBtn.addEventListener('click', async () => {
+      const list = document.getElementById('senderQueueList');
+      const skeletonTimer = window.setTimeout(() => {
+        if (list) {
+          list.innerHTML = '<div class="skeleton-card" aria-hidden="true"></div><div class="skeleton-card" aria-hidden="true"></div>';
+        }
+      }, 140);
+      let ok = false;
+      try {
+        ok = await pullFromServer(false);
+      } finally {
+        window.clearTimeout(skeletonTimer);
+      }
+      renderSender();
+      if (ok) showToast('Queue synced.', 'success');
+    });
+    if (standaloneBtn) standaloneBtn.addEventListener('click', openStandaloneSender);
+  }
+
+  // --------------------------------------------------
+  // Render
+  // --------------------------------------------------
+  function renderToday() {
+    const datePill = document.getElementById('todayDatePill');
+    const activeEl = document.getElementById('todayActiveClient');
+    const draftCountEl = document.getElementById('todayDraftCount');
+    const reviewCountEl = document.getElementById('todayReviewCount');
+    const approvedCountEl = document.getElementById('todayApprovedCount');
+    const leadCountEl = document.getElementById('todayLeadCount');
+    const accountBox = document.getElementById('todayAccountStatus');
+    const setupClient = document.getElementById('setupClientItem');
+    const setupAccount = document.getElementById('setupAccountItem');
+    const setupOutbox = document.getElementById('setupOutboxItem');
+    const setupFill = document.getElementById('setupProgressFill');
+    const setupLabel = document.getElementById('setupProgressLabel');
+    const setupBar = document.getElementById('setupProgressBar');
+    const now = new Date();
+
+    const reviewCount = data.drafts.filter((draft) => draft.status === 'review').length
+      + (data.outbox || []).filter((item) => item.status === 'draft').length;
+    const approvedCount = (data.outbox || []).filter((item) => item.status === 'approved' || item.status === 'sending').length;
+
+    if (datePill) {
+      datePill.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    }
+    const active = getActiveClient();
+    if (activeEl) activeEl.textContent = active ? active.name : 'None selected';
+    animateCount(draftCountEl, data.drafts.length);
+    animateCount(reviewCountEl, reviewCount);
+    animateCount(approvedCountEl, approvedCount);
+    animateCount(leadCountEl, data.leads.length);
+
+    const activeAccount = getActiveAccount();
+    if (accountBox) {
+      if (!activeAccount) {
+        accountBox.innerHTML = `
+          <div class="account-status-card">
+            <p class="account-status-name">No account added</p>
+            <p class="account-status-meta">Add your X/Twitter account in Accounts so approved messages have a destination.</p>
+            <div style="margin-top:12px;"><button class="btn btn-primary btn-sm" type="button" data-go-tab="accounts">Add account</button></div>
+          </div>`;
+      } else {
+        const connected = activeAccount.status === 'connected';
+        accountBox.innerHTML = `
+          <div class="account-status-card">
+            <div class="account-status-top">
+              <span class="account-status-name">${escapeHtml(activeAccount.platform || 'Account')}</span>
+              <span class="conn-badge ${connected ? 'conn-connected' : 'conn-not_connected'}">${connected ? 'Connected' : 'Not connected'}</span>
+            </div>
+            <p class="account-status-meta">${escapeHtml(activeAccount.handle || 'No handle added')}</p>
+            <p class="account-status-meta" style="margin-top:8px;">${connected ? 'Ready to use for approved actions when you are logged in on this browser.' : 'Log in to this account in Chrome, then mark it connected in Accounts.'}</p>
+          </div>`;
+      }
+      wireGoTabButtons(accountBox);
+    }
+
+    if (setupClient) setupClient.classList.toggle('done', data.clients.length > 0);
+    if (setupAccount) setupAccount.classList.toggle('done', data.accounts.length > 0);
+    if (setupOutbox) setupOutbox.classList.toggle('done', data.outbox.length > 0);
+
+    const stepsDone = [data.clients.length > 0, data.accounts.length > 0, data.outbox.length > 0].filter(Boolean).length;
+    if (setupFill) setupFill.style.width = Math.round((stepsDone / 3) * 100) + '%';
+    if (setupLabel) setupLabel.textContent = stepsDone + ' of 3';
+    if (setupBar) {
+      setupBar.setAttribute('aria-valuenow', String(stepsDone));
+      setupBar.classList.toggle('is-complete', stepsDone === 3);
+    }
+  }
+
+  function renderAll() {
+    renderClients();
+    renderOutreach();
+    renderDraftsHeader();
+    renderDraftsList();
+    renderAccounts();
+    renderOutbox();
+    renderToday();
+  }
+
+  // --------------------------------------------------
+  // Interface chrome (sticky header + dock alignment)
+  // --------------------------------------------------
+  function initInterfaceChrome() {
+    const header = document.getElementById('appHeader');
+    const dock = document.getElementById('mainDock');
+
+    document.querySelectorAll('.panel .panel-header h2').forEach((heading) => {
+      if (!heading.querySelector('.title-dot')) {
+        const dot = document.createElement('span');
+        dot.className = 'title-dot';
+        dot.textContent = '.';
+        heading.appendChild(dot);
+      }
+    });
+
+    if (header) {
+      let headerTick = false;
+      const syncHeader = () => {
+        header.classList.toggle('is-scrolled', window.scrollY > 8);
+        headerTick = false;
+      };
+      syncHeader();
+      window.addEventListener('scroll', () => {
+        if (headerTick) return;
+        headerTick = true;
+        window.requestAnimationFrame(syncHeader);
+      }, { passive: true });
+    }
+
+    if (dock) {
+      positionDockIndicator(false);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => positionDockIndicator(false)).catch(() => {});
+      }
+      let resizeTick = 0;
+      window.addEventListener('resize', () => {
+        if (resizeTick) window.cancelAnimationFrame(resizeTick);
+        resizeTick = window.requestAnimationFrame(() => {
+          resizeTick = 0;
+          positionDockIndicator(false);
+        });
+      }, { passive: true });
+    }
+  }
+
+  // --------------------------------------------------
+  // PWA install
+  // --------------------------------------------------
+  let deferredInstallPrompt = null;
+
+  function initPWA() {
+    const installBtn = document.getElementById('installAppBtn');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    function hideInstall() {
+      if (installBtn) installBtn.style.display = 'none';
+    }
+    function showInstall(label) {
+      if (!installBtn) return;
+      installBtn.style.display = 'inline-flex';
+      const text = label || 'Install';
+      const labelEl = installBtn.querySelector('[data-install-label]');
+      if (labelEl) labelEl.textContent = text;
+      else installBtn.textContent = text;
+      installBtn.setAttribute('aria-label', text);
+    }
+
+    if (isStandalone) {
+      hideInstall();
+    } else {
+      // Show by default; click gives instructions if prompt isn't available.
+      showInstall('Install');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      showInstall('Install');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      hideInstall();
+      showToast('Posterix installed.', 'success');
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          try {
+            await deferredInstallPrompt.userChoice;
+          } catch (_) { /* ignore */ }
+          deferredInstallPrompt = null;
+          return;
+        }
+        // Fallback instructions (iOS / file:// / unsupported context)
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        if (isIOS) {
+          window.alert('To install Posterix on iPhone/iPad:\n\n1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nNote: for full app install (offline + icon) Posterix needs to be opened from a web link (https), not just a local file.');
+        } else {
+          window.alert('To install Posterix:\n\n- On desktop Chrome/Edge: open this page over http/https and use the install icon in the address bar (or this button).\n- On Android Chrome: open the menu and tap "Add to Home screen" / "Install app".\n\nImportant: service worker/offline install works when Posterix is served from a local server or a website (https). If you opened posterix.html as a local file, it will still work in the browser, but install/offline features may be limited.');
+        }
+      });
+    }
+  }
+
+  // --------------------------------------------------
+  // Init
+  // --------------------------------------------------
+  function init() {
+    try {
+      loadData();
+      initTabs();
+      initDataActions();
+      initClients();
+      initOutreach();
+      initDrafts();
+      initAccounts();
+      initOutbox();
+      initSender();
+      initSyncUI();
+      initPWA();
+      renderAll();
+      initInterfaceChrome();
+      lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
+      startSyncLoop();
+    } catch (err) {
+      console.error('Posterix init failed', err);
+      showToast('Posterix hit a script error. Refresh after the fix.', 'error');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.Posterix = {
+    getData: () => JSON.parse(JSON.stringify(data)),
+    version: DATA_VERSION
+  };
+})();
