@@ -1,4 +1,4 @@
-const CACHE_NAME = 'posterix-v13';
+const CACHE_NAME = 'posterix-v14';
 const ASSETS = [
   './',
   './posterix.html',
@@ -32,6 +32,20 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   // Never cache the sync/sender API. Cached API responses would break syncing.
   if (url.pathname.startsWith('/api/')) return;
+  // Pages: try the network first so updates show up on the next open,
+  // and fall back to the saved copy when offline.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./posterix.html')))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
@@ -45,9 +59,3 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
-
-
-
-
-
-

@@ -90,7 +90,7 @@ Use Export/Import JSON to move data manually.
 --------------------------------------------------
 OPTION: RUN IT ON YOUR OWN COMPUTER
 --------------------------------------------------
-1. Install Node.js if needed: https://nodejs.org
+1. Install Node.js 18 or newer: https://nodejs.org
 2. Open PowerShell in this folder.
 3. Run: node server.js
 4. Open: http://localhost:8080/posterix.html

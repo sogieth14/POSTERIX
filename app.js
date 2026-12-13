@@ -38,6 +38,12 @@
   let settings = loadSettings();
   let data = defaultData();
   let selectedClientId = '';
+  // Id of the client / lead whose form has unsaved typing. Background sync
+  // will not overwrite those fields until the person saves or switches item.
+  let clientEditorDirtyId = '';
+  let leadEditorDirtyId = '';
+  let clientEditorShownId = '';
+  let leadEditorShownId = '';
 
   function todayISO() {
     const d = new Date();
@@ -58,6 +64,8 @@
       accounts: [],
       outbox: [],
       promptNotes: '',
+      promptNotesUpdatedAt: '',
+      deleted: {},
       syncRevision: 0,
       updatedAt: new Date().toISOString()
     };
@@ -89,6 +97,14 @@
     if (!Array.isArray(data.accounts)) data.accounts = [];
     if (!Array.isArray(data.outbox)) data.outbox = [];
     if (typeof data.promptNotes !== 'string') data.promptNotes = '';
+    if (typeof data.promptNotesUpdatedAt !== 'string') data.promptNotesUpdatedAt = '';
+    const deleted = {};
+    if (data.deleted && typeof data.deleted === 'object' && !Array.isArray(data.deleted)) {
+      Object.keys(data.deleted).forEach((id) => {
+        if (typeof data.deleted[id] === 'string') deleted[id] = data.deleted[id];
+      });
+    }
+    data.deleted = deleted;
     if (typeof data.activeClientId !== 'string') data.activeClientId = '';
     if (typeof data.activeAccountId !== 'string') data.activeAccountId = '';
 
@@ -199,11 +215,97 @@
     }
   }
 
+  // BEGIN POSTERIX MERGE (keep identical in posterix.html, app.js, _worker.js and server.js)
+  // Merges two copies of a workspace item by item, so edits from different
+  // people and devices are combined instead of one copy replacing the other.
+  // The newest version of each item wins (by updatedAt). Deleted items are
+  // remembered in `deleted` (id -> deletedAt) so they do not come back.
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox'];
+  var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+  function mergeTime(value) {
+    var t = Date.parse(value || '');
+    return Number.isNaN(t) ? 0 : t;
+  }
+
+  function mergeWorkspaces(local, remote) {
+    var a = local && typeof local === 'object' && !Array.isArray(local) ? local : {};
+    var b = remote && typeof remote === 'object' && !Array.isArray(remote) ? remote : {};
+    var merged = Object.assign({}, b, a);
+
+    var deleted = {};
+    [a.deleted, b.deleted].forEach(function (map) {
+      if (!map || typeof map !== 'object') return;
+      Object.keys(map).forEach(function (id) {
+        if (typeof map[id] !== 'string') return;
+        if (!deleted[id] || mergeTime(map[id]) > mergeTime(deleted[id])) deleted[id] = map[id];
+      });
+    });
+    var cutoff = Date.now() - TOMBSTONE_TTL_MS;
+    Object.keys(deleted).forEach(function (id) {
+      if (mergeTime(deleted[id]) < cutoff) delete deleted[id];
+    });
+    merged.deleted = deleted;
+
+    MERGE_COLLECTIONS.forEach(function (name) {
+      var byId = {};
+      var order = [];
+      [a[name], b[name]].forEach(function (list) {
+        if (!Array.isArray(list)) return;
+        list.forEach(function (item) {
+          if (!item || typeof item !== 'object' || typeof item.id !== 'string') return;
+          var existing = byId[item.id];
+          if (!existing) {
+            byId[item.id] = item;
+            order.push(item.id);
+          } else if (mergeTime(item.updatedAt) > mergeTime(existing.updatedAt)) {
+            byId[item.id] = item;
+          }
+        });
+      });
+      var items = order.map(function (id) { return byId[id]; }).filter(function (item) {
+        var gone = deleted[item.id];
+        return !gone || mergeTime(item.updatedAt) > mergeTime(gone);
+      });
+      if (name === 'drafts' || name === 'outbox') {
+        // Newest first, keeping the original order inside a batch.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
+      }
+      merged[name] = items;
+    });
+
+    if (mergeTime(b.promptNotesUpdatedAt) > mergeTime(a.promptNotesUpdatedAt)) {
+      merged.promptNotes = b.promptNotes;
+      merged.promptNotesUpdatedAt = b.promptNotesUpdatedAt;
+    }
+    merged.updatedAt = mergeTime(b.updatedAt) > mergeTime(a.updatedAt) ? b.updatedAt : a.updatedAt;
+    merged.syncRevision = Math.max(Number(a.syncRevision) || 0, Number(b.syncRevision) || 0);
+    return merged;
+  }
+
+  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  function workspaceSignature(ws) {
+    var w = ws || {};
+    var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
+    MERGE_COLLECTIONS.forEach(function (name) {
+      out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
+        return item && item.id + '@' + item.updatedAt;
+      });
+    });
+    out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
+    return JSON.stringify(out);
+  }
+  // END POSTERIX MERGE
+
   const PENDING_PUSH_KEY = 'posterix_pending_push';
 
   let saveTimer = null;
   let syncTimer = null;
   let syncInFlight = false;
+  let syncQueued = false;
+  let localChangeSeq = 0;
   let lastSyncAt = 0;
   let lastKnownApprovedIds = new Set();
   let backendAvailable = null; // null = not checked yet, true/false after /api/health
@@ -252,6 +354,10 @@
       data.accounts.length || data.outbox.length || data.promptNotes);
   }
 
+  function localItemCount() {
+    return data.clients.length + data.drafts.length + data.leads.length + data.accounts.length + data.outbox.length;
+  }
+
   async function detectBackend() {
     const base = getSyncBase();
     if (!base) { backendAvailable = false; return false; }
@@ -288,17 +394,49 @@
   }
 
   function markLocalChange() {
+    localChangeSeq += 1;
     data.syncRevision = (Number(data.syncRevision) || 0) + 1;
     data.updatedAt = new Date().toISOString();
     setPendingPush(true);
   }
 
-  async function pullFromServer(silent) {
-    if (!syncEnabled() || syncInFlight) return false;
+  // Remember a deleted item so the deletion reaches every device.
+  function recordDeletion(id) {
+    if (!id) return;
+    if (!data.deleted || typeof data.deleted !== 'object') data.deleted = {};
+    data.deleted[id] = new Date().toISOString();
+  }
+
+  // Apply a merged workspace locally. Re-renders only when something changed.
+  function applyMerged(merged) {
+    const next = normalizeData(merged);
+    if (workspaceSignature(next) === workspaceSignature(data)) return false;
+    data = next;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+    renderAll();
+    checkApprovedNotifications();
+    return true;
+  }
+
+  function workspaceUrl() {
+    return getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
+  }
+
+  // One sync round: fetch the shared copy, merge it with this device's copy,
+  // and send the result back if the server is missing anything.
+  let currentSync = null;
+
+  function syncNow(silent) {
+    if (!syncEnabled()) return Promise.resolve(false);
+    if (syncInFlight) { syncQueued = true; return currentSync; }
     syncInFlight = true;
+    currentSync = runSync(silent);
+    return currentSync;
+  }
+
+  async function runSync(silent) {
     try {
-      const url = getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
-      const res = await fetch(url, {
+      const res = await fetch(workspaceUrl(), {
         method: 'GET',
         headers: { Accept: 'application/json' },
         cache: 'no-store'
@@ -306,28 +444,20 @@
       if (!res.ok) throw new Error('Sync server unavailable');
       const payload = await res.json();
       const remote = payload && payload.data ? normalizeData(payload.data) : null;
+      if (remote) applyMerged(mergeWorkspaces(data, remote));
 
-      if (!remote) {
-        await pushToServer(true);
-      } else {
-        const remoteTime = Date.parse(remote.updatedAt || '') || 0;
-        const localTime = Date.parse(data.updatedAt || '') || 0;
-        const remoteRev = Number(remote.syncRevision) || 0;
-        const localRev = Number(data.syncRevision) || 0;
-        const localAhead = localRev > remoteRev || (localRev === remoteRev && localTime > remoteTime);
-
-        if (localDirty && localAhead) {
-          // This device has edits that are not on the server yet.
-          await pushToServer(true);
-        } else if (!localDirty && remoteRev < localRev) {
-          // KV can lag briefly after a write. Keep the newer local copy and wait.
-        } else {
-          data = remote;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          setPendingPush(false);
-          renderAll();
-          checkApprovedNotifications();
-        }
+      if (!remote || localDirty || workspaceSignature(data) !== workspaceSignature(remote)) {
+        const seqAtPush = localChangeSeq;
+        const put = await fetch(workspaceUrl(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ data: data })
+        });
+        if (!put.ok) throw new Error('push failed');
+        const result = await put.json().catch(() => null);
+        if (result && result.data) applyMerged(mergeWorkspaces(data, result.data));
+        // Only clear the pending flag if nothing changed while the request was running.
+        if (localChangeSeq === seqAtPush) setPendingPush(false);
       }
 
       lastSyncAt = Date.now();
@@ -339,29 +469,10 @@
       return false;
     } finally {
       syncInFlight = false;
-    }
-  }
-
-  async function pushToServer(silent) {
-    if (!syncEnabled()) return false;
-    const pushedRev = Number(data.syncRevision) || 0;
-    try {
-      const url = getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
-      const res = await fetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: data })
-      });
-      if (!res.ok) throw new Error('push failed');
-      // Only clear the pending flag if nothing changed while the request was running.
-      if ((Number(data.syncRevision) || 0) === pushedRev) setPendingPush(false);
-      lastSyncAt = Date.now();
-      setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
-      return true;
-    } catch (err) {
-      if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
-      setSyncMeta('Sync unavailable (saved locally).', 'error');
-      return false;
+      if (syncQueued) {
+        syncQueued = false;
+        window.setTimeout(function () { syncNow(true); }, 50);
+      }
     }
   }
 
@@ -373,7 +484,7 @@
       return;
     }
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { pushToServer(true); }, 900);
+    saveTimer = setTimeout(function () { syncNow(true); }, 900);
   }
 
   async function startSyncLoop() {
@@ -398,8 +509,8 @@
       const keyEl = document.getElementById('syncWorkspaceInput');
       if (keyEl) keyEl.value = settings.workspaceKey;
     }
-    await pullFromServer(true);
-    syncTimer = setInterval(function () { pullFromServer(true); }, SYNC_POLL_MS);
+    await syncNow(true);
+    syncTimer = setInterval(function () { syncNow(true); }, SYNC_POLL_MS);
   }
 
   function saveData(skipSync) {
@@ -742,6 +853,7 @@
     container.querySelectorAll('[data-client-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedClientId = btn.getAttribute('data-client-id') || '';
+        clientEditorDirtyId = '';
         renderClients();
       });
     });
@@ -782,6 +894,9 @@
     if (sub) sub.textContent = client.id === data.activeClientId
       ? 'This is the active client. Drafts will use this profile and voice.'
       : 'Save this profile, then set it as active to use it in Drafts.';
+    if (clientEditorShownId !== client.id) clientEditorDirtyId = '';
+    clientEditorShownId = client.id;
+    if (clientEditorDirtyId === client.id) return;
     if (nameInput) nameInput.value = client.name || '';
     if (typeInput) typeInput.value = client.clientType || '';
     if (platformInput) platformInput.value = client.platform || '';
@@ -861,6 +976,7 @@
     client.tone = tone;
     client.voiceProfile = voiceProfile;
     client.updatedAt = new Date().toISOString();
+    clientEditorDirtyId = '';
     saveData();
     renderClients();
     renderToday();
@@ -875,6 +991,8 @@
     if (!confirmed) return;
 
     data.clients = data.clients.filter((c) => c.id !== client.id);
+    recordDeletion(client.id);
+    clientEditorDirtyId = '';
     if (data.activeClientId === client.id) {
       data.activeClientId = data.clients[0] ? data.clients[0].id : '';
     }
@@ -910,6 +1028,13 @@
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedClient);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedClient);
     if (setActiveBtn) setActiveBtn.addEventListener('click', setSelectedClientAsActive);
+    ['clientNameInput', 'clientTypeInput', 'clientPlatformInput', 'clientGoalInput', 'clientToneInput', 'clientVoiceInput'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const markDirty = () => { if (selectedClientId) clientEditorDirtyId = selectedClientId; };
+      field.addEventListener('input', markDirty);
+      field.addEventListener('change', markDirty);
+    });
 
     if (globalSelect) {
       globalSelect.addEventListener('change', (e) => {
@@ -1038,6 +1163,7 @@
     container.querySelectorAll('[data-lead-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedLeadId = btn.getAttribute('data-lead-id') || '';
+        leadEditorDirtyId = '';
         container.querySelectorAll('[data-lead-id]').forEach((card) => {
           card.classList.toggle('selected', card === btn);
         });
@@ -1090,6 +1216,9 @@
       const parts = [lead.handle, lead.platform].filter(Boolean);
       sub.textContent = parts.length ? parts.join(' · ') : 'Add a handle or platform so follow-ups have a destination.';
     }
+    if (leadEditorShownId !== lead.id) leadEditorDirtyId = '';
+    leadEditorShownId = lead.id;
+    if (leadEditorDirtyId === lead.id) return;
     if (nameInput) nameInput.value = lead.name || '';
     if (handleInput) handleInput.value = lead.handle || '';
     if (platformInput) platformInput.value = lead.platform || '';
@@ -1153,6 +1282,7 @@
     lead.stage = LEAD_STAGES.some((item) => item.id === stage) ? stage : 'new';
     lead.notes = notes;
     lead.updatedAt = new Date().toISOString();
+    leadEditorDirtyId = '';
     saveData();
     renderOutreach();
     renderToday();
@@ -1165,6 +1295,8 @@
     const confirmed = window.confirm(`Delete "${lead.name || 'this lead'}"? This removes their notes from this workspace.`);
     if (!confirmed) return;
     data.leads = data.leads.filter((item) => item.id !== lead.id);
+    recordDeletion(lead.id);
+    leadEditorDirtyId = '';
     selectedLeadId = '';
     ensureLeadSelection();
     saveData();
@@ -1209,6 +1341,13 @@
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedLead);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedLead);
     if (messageBtn) messageBtn.addEventListener('click', messageSelectedLead);
+    ['leadNameInput', 'leadHandleInput', 'leadPlatformInput', 'leadStageInput', 'leadNotesInput'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const markDirty = () => { if (selectedLeadId) leadEditorDirtyId = selectedLeadId; };
+      field.addEventListener('input', markDirty);
+      field.addEventListener('change', markDirty);
+    });
   }
 
   // --------------------------------------------------
@@ -1298,7 +1437,10 @@
     }
 
     // Save notes for convenience.
-    data.promptNotes = notes;
+    if (data.promptNotes !== notes) {
+      data.promptNotes = notes;
+      data.promptNotesUpdatedAt = new Date().toISOString();
+    }
     saveData();
     showToast('Prompt built. Copy it into your AI tool.', 'success');
   }
@@ -1315,14 +1457,14 @@
       navigator.clipboard.writeText(text).then(() => {
         showToast('Prompt copied to clipboard.', 'success');
       }).catch(() => {
-        fallbackCopy(text);
+        fallbackCopy(text, 'Prompt copied to clipboard.');
       });
     } else {
-      fallbackCopy(text);
+      fallbackCopy(text, 'Prompt copied to clipboard.');
     }
   }
 
-  function fallbackCopy(text) {
+  function fallbackCopy(text, successMessage) {
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
@@ -1332,7 +1474,7 @@
     ta.select();
     try {
       document.execCommand('copy');
-      showToast('Prompt copied to clipboard.', 'success');
+      showToast(successMessage || 'Copied to clipboard.', 'success');
     } catch (_) {
       showToast('Could not copy automatically. Select the text and copy it manually.', 'error');
     }
@@ -1420,6 +1562,7 @@
     const ok = window.confirm('Delete this draft?');
     if (!ok) return;
     data.drafts = data.drafts.filter((d) => d.id !== id);
+    recordDeletion(id);
     saveData();
     renderDraftsList();
     showToast('Draft deleted.', 'success');
@@ -1448,9 +1591,9 @@
     if (!draft) return;
     const text = draft.content || '';
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast('Draft copied.', 'success')).catch(() => fallbackCopy(text));
+      navigator.clipboard.writeText(text).then(() => showToast('Draft copied.', 'success')).catch(() => fallbackCopy(text, 'Draft copied.'));
     } else {
-      fallbackCopy(text);
+      fallbackCopy(text, 'Draft copied.');
     }
   }
 
@@ -1597,7 +1740,9 @@
         const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
         if (!hasKnownKey) throw new Error('Not a Posterix backup.');
 
-        const confirmed = window.confirm('Import this backup? This will replace the data currently saved in this browser.');
+        const confirmed = window.confirm(syncEnabled()
+          ? 'Import this backup? Its items will be added to this workspace. Newer versions of the same items are kept.'
+          : 'Import this backup? This will replace the data currently saved in this browser.');
         if (!confirmed) return;
 
         data = normalizeData(parsed);
@@ -1676,7 +1821,7 @@
         showToast('No sync backend found. Host Posterix with the included Cloudflare worker, or run node server.js.', 'error');
         return;
       }
-      await pullFromServer(false);
+      await syncNow(false);
     });
     if (notifBtn) notifBtn.addEventListener('click', enableNotifications);
     updateNotificationButton();
@@ -1687,14 +1832,38 @@
     const urlEl = document.getElementById('syncUrlInput');
     let key = sanitizeWorkspaceKey(keyEl ? keyEl.value : '');
     if (key.length < 3) key = settings.workspaceKey || randomWorkspaceKey();
+    const oldKey = settings.workspaceKey;
+
+    if (oldKey && key !== oldKey && hasLocalContent()) {
+      // Save anything not yet synced to the current workspace before leaving it.
+      if (syncEnabled()) await syncNow(true);
+      const count = localItemCount();
+      const bring = window.confirm(
+        'Switch to workspace "' + key + '".\n\n' +
+        'Also copy the ' + count + ' item(s) on this device into that workspace?\n\n' +
+        'OK = copy them in.\n' +
+        'Cancel = do not copy. This device will show only that workspace. ' +
+        'Your current items stay saved under your old key: ' + oldKey
+      );
+      if (!bring) {
+        data = defaultData();
+        clientEditorDirtyId = '';
+        leadEditorDirtyId = '';
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+        setPendingPush(false);
+        const notesEl = document.getElementById('promptNotes');
+        if (notesEl) notesEl.value = '';
+        renderAll();
+      } else {
+        setPendingPush(true);
+      }
+    }
+
     settings.workspaceKey = key;
     settings.syncUrl = (urlEl ? urlEl.value : '').trim();
     settings.syncEnabled = true;
     saveSettings();
     if (keyEl) keyEl.value = key;
-
-    // If this device already has data, make sure it reaches the server first.
-    if (hasLocalContent()) setPendingPush(true);
 
     backendAvailable = null;
     await startSyncLoop();
@@ -1797,6 +1966,7 @@
           </div>
           <div class="account-actions">
             <button class="btn btn-ghost btn-sm" type="button" data-account-action="active" data-id="${escapeHtml(a.id)}">${isActive ? 'Active' : 'Set active'}</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-account-action="toggle-connected" data-id="${escapeHtml(a.id)}">${connected ? 'Mark not connected' : 'Mark connected'}</button>
             <button class="btn btn-ghost btn-sm" type="button" data-account-action="delete" data-id="${escapeHtml(a.id)}">Remove</button>
           </div>
         </div>`;
@@ -1809,6 +1979,16 @@
         showToast('Active account updated.', 'success');
       });
     });
+    list.querySelectorAll('[data-account-action="toggle-connected"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = data.accounts.find((x) => x.id === btn.getAttribute('data-id'));
+        if (!a) return;
+        a.status = a.status === 'connected' ? 'not_connected' : 'connected';
+        a.updatedAt = new Date().toISOString();
+        saveData(); renderAccounts(); renderToday();
+        showToast(a.status === 'connected' ? 'Marked as connected.' : 'Marked as not connected.', 'success');
+      });
+    });
     list.querySelectorAll('[data-account-action="delete"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
@@ -1816,6 +1996,7 @@
         if (!a) return;
         if (!window.confirm(`Remove ${a.platform || 'this account'}${a.handle ? ' (' + a.handle + ')' : ''}?`)) return;
         data.accounts = data.accounts.filter((x) => x.id !== id);
+        recordDeletion(id);
         if (data.activeAccountId === id) data.activeAccountId = data.accounts[0] ? data.accounts[0].id : '';
         saveData(); renderAccounts(); renderOutbox(); renderToday();
       });
@@ -1924,13 +2105,9 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(value)
         .then(() => showToast(successMessage || 'Copied.', 'success'))
-        .catch(() => {
-          fallbackCopy(value);
-          showToast(successMessage || 'Copied.', 'success');
-        });
+        .catch(() => fallbackCopy(value, successMessage || 'Copied.'));
     } else {
-      fallbackCopy(value);
-      showToast(successMessage || 'Copied.', 'success');
+      fallbackCopy(value, successMessage || 'Copied.');
     }
   }
 
@@ -2218,6 +2395,7 @@
         } else if (action === 'delete') {
           if (!window.confirm('Delete this message?')) return;
           data.outbox = data.outbox.filter((x) => x.id !== id);
+          recordDeletion(id);
           saveData();
           renderOutbox();
           renderToday();
@@ -2261,7 +2439,7 @@
       }, 140);
       let ok = false;
       try {
-        ok = await pullFromServer(false);
+        ok = await syncNow(false);
       } finally {
         window.clearTimeout(skeletonTimer);
       }

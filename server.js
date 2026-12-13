@@ -1,5 +1,5 @@
 ﻿/**
- * Posterix local server (Step 3/4 - sync + sender queue)
+ * Posterix local server (sync + sender queue). Needs Node 18 or newer.
  * No dependencies. Run: node server.js
  * Then open: http://localhost:8080/posterix.html
  *
@@ -44,19 +44,6 @@ function keyFileFor(key) {
   return path.join(ROOT, `posterix-data-${safe}.json`);
 }
 
-function readJson(filePath) {
-  try {
-    if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch (e) {
-    return null;
-  }
-}
-
-function writeJson(filePath, data) {
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-}
-
 function serveStatic(req, res, pathname) {
   let rel = pathname === '/' ? '/posterix.html' : pathname;
   const safe = path.normalize(rel).replace(/^([.][.][/\\])+/, '');
@@ -64,7 +51,7 @@ function serveStatic(req, res, pathname) {
   if (!filePath.startsWith(ROOT)) return send(res, 403, 'Forbidden');
 
   // Never serve saved workspace files over HTTP.
-  if (path.basename(filePath).startsWith('posterix-data-')) {
+  if (path.basename(filePath).startsWith('posterix-data-') || /^(server|_worker)\.js$/.test(path.basename(filePath)) || safe.replace(/\\/g, '/').startsWith('/lib/')) {
     return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   }
 
@@ -87,100 +74,39 @@ function readBody(req) {
   });
 }
 
+// The API lives in lib/api.js (shared with the Cloudflare worker and Vercel).
+// Here it is backed by one JSON file per workspace next to this script.
+const fileStore = {
+  get: async (storageKey) => {
+    const file = keyFileFor(storageKey.replace(/^workspace:/, ''));
+    try { return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null; } catch (e) { return null; }
+  },
+  put: async (storageKey, text) => {
+    fs.writeFileSync(keyFileFor(storageKey.replace(/^workspace:/, '')), text, 'utf8');
+  }
+};
+const apiModule = import('./lib/api.js');
+
+async function handleApiRequest(req, res, url) {
+  const { handleApi } = await apiModule;
+  const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req);
+  const request = new Request(url.toString(), { method: req.method, headers: { 'Content-Type': 'application/json' }, body });
+  const response = await handleApi(request, fileStore);
+  const headers = {};
+  response.headers.forEach((value, name) => { headers[name] = value; });
+  send(res, response.status, Buffer.from(await response.arrayBuffer()), headers);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(url.pathname);
 
-  const cors = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type'
-  };
-  if (req.method === 'OPTIONS') {
-    return send(res, 204, '', cors);
-  }
-
-  if (pathname === '/api/data') {
-    const key = url.searchParams.get('key') || 'default';
-    const file = keyFileFor(key);
-
-    if (req.method === 'GET') {
-      const data = readJson(file);
-      return send(res, 200, JSON.stringify({ ok: true, data }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-    }
-
-    if (req.method === 'PUT' || req.method === 'POST') {
-      try {
-        const body = await readBody(req);
-        const parsed = JSON.parse(body || '{}');
-        const data = parsed.data !== undefined ? parsed.data : parsed;
-        if (!data || typeof data !== 'object') throw new Error('Invalid data');
-        writeJson(file, data);
-        return send(res, 200, JSON.stringify({ ok: true }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-      } catch (e) {
-        return send(res, 400, JSON.stringify({ ok: false, error: 'Invalid JSON.' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-      }
-    }
-
-    return send(res, 405, JSON.stringify({ ok: false, error: 'Method not allowed' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-  }
-
-  if (pathname === '/api/send-queue') {
-    const key = url.searchParams.get('key') || 'default';
-    const file = keyFileFor(key);
-    const data = readJson(file) || {};
-    const outbox = Array.isArray(data.outbox) ? data.outbox : [];
-    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
-    const queued = outbox.filter((m) => m && ['approved', 'sending', 'failed'].includes(m.status)).map((m) => {
-      const account = accounts.find((a) => a.id === m.accountId) || null;
-      return { ...m, account };
-    });
-    return send(res, 200, JSON.stringify({ ok: true, items: queued, count: queued.length }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-  }
-
-  if (pathname === '/api/outbox/update') {
-    if (req.method !== 'POST') {
-      return send(res, 405, JSON.stringify({ ok: false, error: 'Method not allowed' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-    }
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
     try {
-      const key = url.searchParams.get('key') || 'default';
-      const file = keyFileFor(key);
-      const body = await readBody(req);
-      const payload = JSON.parse(body || '{}');
-      const data = readJson(file);
-      if (!data || typeof data !== 'object') return send(res, 404, JSON.stringify({ ok: false, error: 'No data found for this workspace key.' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-      const outbox = Array.isArray(data.outbox) ? data.outbox : [];
-      const item = outbox.find((m) => m && m.id === payload.id);
-      if (!item) return send(res, 404, JSON.stringify({ ok: false, error: 'Message not found.' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-
-      const allowed = ['draft', 'approved', 'sending', 'sent', 'failed'];
-      if (payload.status && !allowed.includes(payload.status)) {
-        return send(res, 400, JSON.stringify({ ok: false, error: 'Invalid status.' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
-      }
-
-      if (payload.status) item.status = payload.status;
-      if (payload.sendError !== undefined) item.sendError = String(payload.sendError || '');
-      if (item.status === 'sending' || item.status === 'sent') item.sendError = '';
-      item.updatedAt = new Date().toISOString();
-      if (item.status === 'sent') item.sentAt = item.updatedAt;
-      if (item.status === 'approved') item.approvedAt = item.updatedAt;
-      if (item.status === 'sending') item.sendRequestedAt = item.updatedAt;
-      if (item.status === 'draft') {
-        item.approvedAt = '';
-        item.sendRequestedAt = '';
-      }
-      data.outbox = outbox;
-      data.syncRevision = (Number(data.syncRevision) || 0) + 1;
-      data.updatedAt = new Date().toISOString();
-      writeJson(file, data);
-      return send(res, 200, JSON.stringify({ ok: true, item }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
+      return await handleApiRequest(req, res, url);
     } catch (e) {
-      return send(res, 400, JSON.stringify({ ok: false, error: 'Invalid request.' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
+      return send(res, 500, JSON.stringify({ ok: false, error: 'Posterix server error.' }), { 'Content-Type': 'application/json; charset=utf-8' });
     }
-  }
-
-  if (pathname === '/api/health') {
-    return send(res, 200, JSON.stringify({ ok: true, app: 'posterix' }), { 'Content-Type': 'application/json; charset=utf-8', ...cors });
   }
 
   return serveStatic(req, res, pathname);
