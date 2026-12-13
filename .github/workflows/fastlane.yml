@@ -1,134 +1,68 @@
-# Posterix fast lane: one push (or one button) ships the app.
-#
-#   beta lane    -> push to the `beta` branch      -> https://posterix-beta.<you>.workers.dev
-#   release lane -> push to the `main` branch      -> https://posterix.<you>.workers.dev
-#   either lane  -> Actions tab > "Fast lane" > Run workflow > pick a lane
-#
-# One-time setup (GitHub repo > Settings > Secrets and variables > Actions):
-#   Secrets:   CLOUDFLARE_API_TOKEN   (Cloudflare template "Edit Cloudflare Workers")
-#              CLOUDFLARE_ACCOUNT_ID
-#   Variables: POSTERIX_KV_ID         (id of the KV namespace used by the live app)
-#              POSTERIX_BETA_KV_ID    (optional; a separate KV for beta. Without it, beta runs with sync off)
-# See FASTLANE.md for the step-by-step.
+# Posterix fast lane checks.
+# Vercel does the shipping (every branch -> preview link, main -> live).
+# This workflow checks every push and pull request, then smoke-tests each
+# deployment Vercel reports back to GitHub.
 
 name: Fast lane
 
 on:
   push:
-    branches: [main, beta]
-  workflow_dispatch:
-    inputs:
-      lane:
-        description: Which lane to run
-        type: choice
-        options: [beta, release]
-        default: beta
-
-concurrency:
-  group: fastlane-${{ github.ref }}
-  cancel-in-progress: true
+  pull_request:
+  deployment_status:
 
 jobs:
   check:
+    if: github.event_name != 'deployment_status'
     name: Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Required files are present
         run: |
-          for f in _worker.js wrangler.toml index.html posterix.html manifest.webmanifest sw.js icon-192.png icon-512.png; do
+          for f in index.html posterix.html manifest.webmanifest sw.js icon-192.png icon-512.png vercel.json; do
             test -f "$f" || { echo "::error::Missing $f"; exit 1; }
           done
       - name: JavaScript parses
         run: |
-          for f in _worker.js app.js sw.js server.js; do
-            [ -f "$f" ] || continue
+          for f in $(git ls-files '*.js' '*.mjs'); do
             node --check "$f" 2>/dev/null || node --input-type=module --check < "$f" || { echo "::error file=$f::Syntax error"; exit 1; }
           done
-      - name: Manifest is valid JSON
-        run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
+      - name: JSON files are valid
+        run: |
+          for f in manifest.webmanifest vercel.json $(git ls-files '*package.json'); do
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || { echo "::error file=$f::Invalid JSON"; exit 1; }
+          done
+      - name: Every API route has a Vercel function
+        run: |
+          [ -f lib/api.js ] || { echo "lib/api.js not here yet; skipping"; exit 0; }
+          for r in $(grep -oE "'/api/[a-z/-]+'" lib/api.js | tr -d "'" | sort -u); do
+            test -f "${r#/}.js" || { echo "::error::Route $r has no file ${r#/}.js"; exit 1; }
+          done
 
-  ship:
-    name: Ship (${{ github.event.inputs.lane || (github.ref_name == 'main' && 'release' || 'beta') }})
-    needs: check
+  smoke:
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success'
+    name: Smoke test (${{ github.event.deployment.environment }})
     runs-on: ubuntu-latest
     env:
-      LANE: ${{ github.event.inputs.lane || (github.ref_name == 'main' && 'release' || 'beta') }}
+      URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      ENVIRONMENT: ${{ github.event.deployment.environment }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Cloudflare keys are set
-        env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: App and API respond
         run: |
-          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
-            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets and variables > Actions (see FASTLANE.md)."
-            exit 1
+          echo "Testing $URL ($ENVIRONMENT)"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/")
+          if [ "$CODE" = "401" ] && [ "$ENVIRONMENT" != "Production" ]; then
+            echo "::notice::Preview is behind Vercel login (401). Open it while signed in to Vercel."
+            exit 0
           fi
-
-      - name: Pick worker name and storage
-        env:
-          KV_LIVE: ${{ vars.POSTERIX_KV_ID }}
-          KV_BETA: ${{ vars.POSTERIX_BETA_KV_ID }}
-        run: |
-          if [ "$LANE" = "release" ]; then
-            echo "WORKER=posterix" >> "$GITHUB_ENV"
-            KV="$KV_LIVE"
-            if [ -z "$KV" ]; then
-              echo "::error::Set the POSTERIX_KV_ID variable first, or the live app would lose its sync storage."
-              exit 1
-            fi
-          else
-            echo "WORKER=posterix-beta" >> "$GITHUB_ENV"
-            KV="$KV_BETA"
-          fi
-          if [ -n "$KV" ]; then
-            printf '\n[[kv_namespaces]]\nbinding = "POSTERIX_KV"\nid = "%s"\n' "$KV" >> wrangler.toml
-            echo "Storage: KV bound"
-          else
-            echo "::warning::No beta KV set, so beta runs with sync off. Your live data is never touched by beta."
-          fi
-
-      - name: Deploy
-        id: deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          npx --yes wrangler@4 deploy --name "$WORKER" \
-            --message "${LANE} lane: ${GITHUB_SHA::7}" 2>&1 | tee deploy.log
-          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-
-      - name: Smoke test
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          [ -n "$URL" ] || { echo "::warning::Could not read the URL from wrangler output; skipping smoke test."; exit 0; }
-          sleep 5
-          curl -fsS "$URL/" -o /dev/null && echo "App page: OK"
+          [ "$CODE" = "200" ] || { echo "::error::App page returned $CODE"; exit 1; }
           HEALTH=$(curl -fsS "$URL/api/health")
           echo "Health: $HEALTH"
           echo "$HEALTH" | grep -q '"ok":true' || { echo "::error::Health check failed"; exit 1; }
-          if [ "$LANE" = "release" ]; then
-            echo "$HEALTH" | grep -q '"storage":true' || { echo "::error::Live app has no sync storage bound"; exit 1; }
+          if [ "$ENVIRONMENT" = "Production" ]; then
+            echo "$HEALTH" | grep -q '"storage":true' || { echo "::error::Live app has no sync storage. Add Upstash Redis in Vercel > Storage."; exit 1; }
           fi
-
-      - name: Summary
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          {
-            echo "### Shipped the ${LANE} lane"
-            echo ""
-            echo "- Worker: \`${WORKER}\`"
-            echo "- Commit: \`${GITHUB_SHA::7}\`"
-            [ -n "$URL" ] && echo "- Open it: ${URL}"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "### $ENVIRONMENT is up: $URL" >> "$GITHUB_STEP_SUMMARY"

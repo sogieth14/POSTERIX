@@ -1,52 +1,38 @@
-# Posterix fast lane
+# Posterix fast lane (Vercel)
 
-Write the release steps once, then ship with one push or one button.
+Write the release steps once, then ship by pushing.
 
 | Lane | How to run it | Where it goes |
 |------|---------------|---------------|
-| **beta** | Push to the `beta` branch, or Actions > Fast lane > Run workflow > `beta` | `https://posterix-beta.<your-subdomain>.workers.dev` |
-| **release** | Merge into `main`, or Actions > Fast lane > Run workflow > `release` | `https://posterix.<your-subdomain>.workers.dev` (the live app) |
+| **preview** | Push any branch or open a pull request | A private preview link Vercel posts on the PR |
+| **beta** | Push to the `beta` branch | A stable link: `posterix-git-beta-<your-team>.vercel.app` |
+| **release** | Merge into `main` | The live app (`<project>.vercel.app` or your own domain) |
 
-Every run does the same steps:
-
-1. **Check**: required files exist, every JS file parses, the manifest is valid.
-2. **Ship**: `wrangler deploy` to the lane's worker, with the right sync storage.
-3. **Smoke test**: opens the app and `/api/health`. The release lane fails if the live app has no sync storage.
-4. **Summary**: the link to open is on the run's summary page.
-
-Beta never touches live data. It uses its own KV if you give it one, and runs with sync off if you don't.
+On every push GitHub checks the files, that the JavaScript parses and that every API
+route has a Vercel function. After every deployment it opens the app and `/api/health`.
+The live app fails the check if sync storage is missing.
 
 ## One-time setup (about 5 minutes)
 
-### 1. Cloudflare API token
-Cloudflare dashboard > My Profile > API Tokens > Create Token > template **Edit Cloudflare Workers** > Continue > Create. Copy the token.
+1. **Import the repo.** vercel.com > Add New > Project > import `sogieth14/POSTERIX`.
+   Framework preset: **Other**. Leave the build command and output directory empty. Deploy.
+2. **Add sync storage.** In the project: Storage > Create / Connect > **Upstash for Redis**
+   (free plan) > connect it to all environments. This adds `KV_REST_API_URL` and
+   `KV_REST_API_TOKEN` automatically.
+3. **Redeploy once** (Deployments > ... > Redeploy) so the app picks up the storage.
+4. Open the link, then Accounts > Sync and paste your workspace key on each device.
 
-### 2. Cloudflare account ID
-Cloudflare dashboard > Workers & Pages. The **Account ID** is in the right-hand column. Copy it.
+Optional: Settings > Domains to add your own domain.
 
-### 3. KV namespace ID
-Cloudflare dashboard > Storage & Databases > KV > `posterix`. Copy its **ID**.
-(Optional: create a second namespace `posterix-beta` for beta and copy its ID too.)
+## Moving off Cloudflare
+After Vercel is live and you've copied your data across (Export JSON from the old link,
+Import JSON on the new one), delete the Cloudflare worker, or leave it until you're sure.
 
-### 4. Add them to GitHub
-GitHub repo > Settings > Secrets and variables > Actions.
-
-- **Secrets** tab > New repository secret:
-  - `CLOUDFLARE_API_TOKEN` = the token from step 1
-  - `CLOUDFLARE_ACCOUNT_ID` = the ID from step 2
-- **Variables** tab > New repository variable:
-  - `POSTERIX_KV_ID` = the ID from step 3
-  - `POSTERIX_BETA_KV_ID` = the beta ID (optional)
-
-### 5. If Cloudflare is already connected to this repo
-If you set up "Workers Builds" (Connect to Git) in Cloudflare earlier, turn it off
-(Worker > Settings > Build > Disconnect) so each push doesn't deploy twice.
-
-## Why the KV ID now lives in the pipeline
-`wrangler deploy` replaces the worker's settings with what the config says. A KV binding
-added only in the dashboard would be dropped on the next deploy, so the pipeline adds it
-from the `POSTERIX_KV_ID` variable each time. The ID is not a password, but keeping it
-in a variable lets beta and release use different storage.
+## How the API runs on Vercel
+`lib/api.js` holds the API logic, shared with the Cloudflare worker and `server.js`.
+`api/*.js` are one-line Vercel functions that hand each request to it with Redis storage
+(`api/_lib/`). A new route under `/api/...` needs a matching file in `api/`; the check
+above fails if one is missing.
 
 ## Next: app stores (fastlane proper)
 Phase 2 wraps Posterix as an Android app (Trusted Web Activity) and adds a real
