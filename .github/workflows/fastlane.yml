@@ -33,7 +33,7 @@ jobs:
       - name: JSON files are valid
         run: |
           for f in manifest.webmanifest vercel.json $(git ls-files '*package.json'); do
-            node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || { echo "::error file=$f::Invalid JSON"; exit 1; }
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8').replace(/^\uFEFF/,''))" || { echo "::error file=$f::Invalid JSON"; exit 1; }
           done
       - name: Every API route has a Vercel function
         run: |
