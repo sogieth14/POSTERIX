@@ -1798,6 +1798,192 @@
     wireGoTabButtons(document);
   }
 
+  // --------------------------------------------------
+  // Workspaces: a private one for each person, plus any team ones they join
+  // --------------------------------------------------
+  const WORKSPACE_DATA_PREFIX = 'posterix_data@';
+
+  function ensureWorkspaces() {
+    if (!Array.isArray(settings.workspaces)) settings.workspaces = [];
+    settings.workspaces = settings.workspaces.filter((w) => w && typeof w.key === 'string' && w.key);
+    if (!settings.workspaceKey) settings.workspaceKey = randomWorkspaceKey();
+    if (!findWorkspace(settings.workspaceKey)) {
+      const first = settings.workspaces.length === 0;
+      addWorkspaceEntry(settings.workspaceKey, first ? 'My workspace' : 'Team workspace', first ? 'solo' : 'team');
+    }
+    saveSettings();
+  }
+
+  function findWorkspace(key) {
+    return (settings.workspaces || []).find((w) => w.key === key) || null;
+  }
+
+  function addWorkspaceEntry(key, name, kind) {
+    if (!Array.isArray(settings.workspaces)) settings.workspaces = [];
+    const entry = { key, name: name || 'Workspace', kind: kind === 'solo' ? 'solo' : 'team' };
+    settings.workspaces.push(entry);
+    saveSettings();
+    return entry;
+  }
+
+  function workspaceName(key) {
+    const w = findWorkspace(key);
+    return w ? w.name : 'Workspace';
+  }
+
+  function workspaceLabel(w) {
+    return w.name + (w.kind === 'solo' ? ' (just you)' : ' (team)');
+  }
+
+  async function switchWorkspace(key, options) {
+    const opts = options || {};
+    const oldKey = settings.workspaceKey;
+    if (!key || key === oldKey) return;
+    // Send anything not yet synced before leaving this workspace.
+    if (syncEnabled()) await syncNow(true);
+    const oldEntry = findWorkspace(oldKey);
+    if (oldEntry) oldEntry.pending = localDirty;
+    try { localStorage.setItem(WORKSPACE_DATA_PREFIX + oldKey, JSON.stringify(data)); } catch (e) { /* ignore */ }
+
+    const carried = opts.copyItems ? data : null;
+    let next = null;
+    try {
+      const raw = localStorage.getItem(WORKSPACE_DATA_PREFIX + key);
+      next = raw ? normalizeData(JSON.parse(raw)) : null;
+    } catch (e) { next = null; }
+    data = next || defaultData();
+    if (carried) {
+      // Fresh copies with new ids, so the original workspace is untouched.
+      const now = new Date().toISOString();
+      const idMap = {};
+      const copy = (item) => { const id = uid(); idMap[item.id] = id; return { ...item, id, updatedAt: now }; };
+      data.clients = data.clients.concat(carried.clients.map(copy));
+      data.accounts = data.accounts.concat(carried.accounts.map(copy));
+      data.leads = data.leads.concat(carried.leads.map(copy));
+      data.drafts = carried.drafts.map((d) => ({ ...copy(d), clientId: idMap[d.clientId] || d.clientId })).concat(data.drafts);
+      data.outbox = carried.outbox.map((m) => ({ ...copy(m), accountId: idMap[m.accountId] || m.accountId })).concat(data.outbox);
+      data.activeClientId = idMap[carried.activeClientId] || data.activeClientId;
+      data.activeAccountId = idMap[carried.activeAccountId] || data.activeAccountId;
+      data = normalizeData(data);
+    }
+    const newEntry = findWorkspace(key);
+    settings.workspaceKey = key;
+    saveSettings();
+    setPendingPush(!!carried || !!(newEntry && newEntry.pending));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+
+    selectedClientId = data.activeClientId || '';
+    selectedLeadId = '';
+    clientEditorDirtyId = '';
+    leadEditorDirtyId = '';
+    lastKnownApprovedIds = new Set(data.outbox.filter((m) => m.status === 'approved').map((m) => m.id));
+    closeOutboxComposer();
+    const keyEl = document.getElementById('syncWorkspaceInput');
+    if (keyEl) keyEl.value = key;
+    const notesEl = document.getElementById('promptNotes');
+    if (notesEl) notesEl.value = data.promptNotes || '';
+    const outputEl = document.getElementById('promptOutput');
+    if (outputEl) outputEl.value = '';
+    renderAll();
+    renderWorkspaces();
+    await startSyncLoop();
+  }
+
+  async function createTeamWorkspace() {
+    const name = window.prompt('Name your team workspace:', 'Team');
+    if (name === null) return;
+    const key = 'team-' + randomWorkspaceKey().replace(/^posterix-/, '');
+    const current = findWorkspace(settings.workspaceKey);
+    let copyItems = false;
+    if (hasLocalContent()) {
+      copyItems = window.confirm('Copy the ' + localItemCount() + ' item(s) from "' + (current ? current.name : 'this workspace') +
+        '" into the new team workspace?\n\nOK = copy them. Cancel = start empty.\nEither way, "' + (current ? current.name : 'this workspace') + '" stays as it is.');
+    }
+    addWorkspaceEntry(key, name.trim() || 'Team', 'team');
+    await switchWorkspace(key, { copyItems });
+    showToast('Team workspace created. Copy the invite code and send it to your team.', 'success');
+  }
+
+  async function joinTeamWorkspace() {
+    const code = window.prompt('Paste the invite code your teammate shared:');
+    if (code === null) return;
+    const key = sanitizeWorkspaceKey(code);
+    if (key.length < 3) { showToast('That invite code does not look right.', 'error'); return; }
+    if (!findWorkspace(key)) {
+      const name = window.prompt('What should this workspace be called on your device?', 'Team');
+      if (name === null) return;
+      addWorkspaceEntry(key, name.trim() || 'Team', 'team');
+    }
+    await switchWorkspace(key);
+    showToast('Joined "' + workspaceName(key) + '".', 'success');
+  }
+
+  function renameWorkspace() {
+    const w = findWorkspace(settings.workspaceKey);
+    if (!w) return;
+    const name = window.prompt('Rename this workspace (only on this device):', w.name);
+    if (name === null || !name.trim()) return;
+    w.name = name.trim();
+    saveSettings();
+    renderWorkspaces();
+    showToast('Workspace renamed.', 'success');
+  }
+
+  async function leaveWorkspace() {
+    const w = findWorkspace(settings.workspaceKey);
+    const others = (settings.workspaces || []).filter((x) => x.key !== settings.workspaceKey);
+    if (!w || !others.length) { showToast('This is your only workspace, so it cannot be removed.', 'error'); return; }
+    const ok = window.confirm('Remove "' + w.name + '" from this device?\n\n' +
+      (w.kind === 'team' ? 'Your team keeps all its items. You can join again with the invite code.' :
+        'Its items stay on the sync server. Keep the key (' + w.key + ') if you want to come back.'));
+    if (!ok) return;
+    const leavingKey = w.key;
+    await switchWorkspace(others[0].key);
+    settings.workspaces = settings.workspaces.filter((x) => x.key !== leavingKey);
+    saveSettings();
+    try { localStorage.removeItem(WORKSPACE_DATA_PREFIX + leavingKey); } catch (e) { /* ignore */ }
+    renderWorkspaces();
+    showToast('Removed "' + w.name + '" from this device.', 'success');
+  }
+
+  function renderWorkspaces() {
+    const current = findWorkspace(settings.workspaceKey);
+    const select = document.getElementById('globalWorkspaceSelect');
+    if (select) {
+      select.innerHTML = (settings.workspaces || []).map((w) =>
+        `<option value="${escapeHtml(w.key)}">${escapeHtml(workspaceLabel(w))}</option>`).join('') +
+        '<option value="__new">+ New team workspace</option>' +
+        '<option value="__join">+ Join a team</option>';
+      select.value = settings.workspaceKey;
+    }
+    const nameEl = document.getElementById('currentWorkspaceName');
+    if (nameEl && current) nameEl.textContent = workspaceLabel(current);
+  }
+
+  function initWorkspaces() {
+    ensureWorkspaces();
+    const select = document.getElementById('globalWorkspaceSelect');
+    if (select) {
+      select.addEventListener('change', async () => {
+        const value = select.value;
+        select.value = settings.workspaceKey;
+        if (value === '__new') await createTeamWorkspace();
+        else if (value === '__join') await joinTeamWorkspace();
+        else if (value && value !== settings.workspaceKey) {
+          await switchWorkspace(value);
+          showToast('Switched to "' + workspaceName(value) + '".', 'success');
+        }
+        renderWorkspaces();
+      });
+    }
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    bind('newTeamWorkspaceBtn', createTeamWorkspace);
+    bind('joinTeamWorkspaceBtn', joinTeamWorkspace);
+    bind('renameWorkspaceBtn', renameWorkspace);
+    bind('leaveWorkspaceBtn', leaveWorkspace);
+    renderWorkspaces();
+  }
+
   function initSyncUI() {
     const keyEl = document.getElementById('syncWorkspaceInput');
     const urlEl = document.getElementById('syncUrlInput');
@@ -1813,7 +1999,7 @@
     if (keyEl) keyEl.value = settings.workspaceKey;
     if (urlEl) urlEl.value = settings.syncUrl || '';
 
-    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => copyText(settings.workspaceKey, 'Workspace key copied.'));
+    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => copyText(settings.workspaceKey, 'Invite code copied. Send it only to people you trust.'));
     if (saveBtn) saveBtn.addEventListener('click', () => { saveSyncFromForm(true); });
     if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
       await saveSyncFromForm(false);
@@ -1834,34 +2020,20 @@
     if (key.length < 3) key = settings.workspaceKey || randomWorkspaceKey();
     const oldKey = settings.workspaceKey;
 
-    if (oldKey && key !== oldKey && hasLocalContent()) {
-      // Save anything not yet synced to the current workspace before leaving it.
-      if (syncEnabled()) await syncNow(true);
-      const count = localItemCount();
-      const bring = window.confirm(
-        'Switch to workspace "' + key + '".\n\n' +
-        'Also copy the ' + count + ' item(s) on this device into that workspace?\n\n' +
-        'OK = copy them in.\n' +
-        'Cancel = do not copy. This device will show only that workspace. ' +
-        'Your current items stay saved under your old key: ' + oldKey
-      );
-      if (!bring) {
-        data = defaultData();
-        clientEditorDirtyId = '';
-        leadEditorDirtyId = '';
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
-        setPendingPush(false);
-        const notesEl = document.getElementById('promptNotes');
-        if (notesEl) notesEl.value = '';
-        renderAll();
-      } else {
-        setPendingPush(true);
-      }
+    settings.syncUrl = (urlEl ? urlEl.value : '').trim();
+    settings.syncEnabled = true;
+    saveSettings();
+
+    if (oldKey && key !== oldKey) {
+      // A different key means joining (or returning to) another workspace.
+      // Each workspace keeps its own items; nothing is copied across.
+      if (!findWorkspace(key)) addWorkspaceEntry(key, 'Team workspace', 'team');
+      await switchWorkspace(key);
+      if (showMessage) showToast('Switched to "' + workspaceName(key) + '".', 'success');
+      return;
     }
 
     settings.workspaceKey = key;
-    settings.syncUrl = (urlEl ? urlEl.value : '').trim();
-    settings.syncEnabled = true;
     saveSettings();
     if (keyEl) keyEl.value = key;
 
@@ -2651,6 +2823,7 @@
       initAccounts();
       initOutbox();
       initSender();
+      initWorkspaces();
       initSyncUI();
       initPWA();
       renderAll();

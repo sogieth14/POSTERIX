@@ -147,6 +147,9 @@ async function join(page, key) {
   await C.waitForTimeout(3000);
   const after = (await (await fetch(BASE + '/api/data?key=' + KEY)).json()).data;
   log(after.clients.some((c) => c.name.startsWith('Acme')) && after.leads.length >= 3, 'Joining with local data keeps team data on server', JSON.stringify({ clients: after.clients.map((c) => c.name), leads: after.leads.length }));
+  log(!after.clients.some((c) => c.name === 'C scratch'), "Joiner's solo items stay in their own workspace");
+  d = await D(C);
+  log(d.clients.some((c) => c.name.startsWith('Acme')) && !d.clients.some((c) => c.name === 'C scratch'), 'Joiner sees only team items while in the team workspace');
 
   // ---- Delete propagates ----
   await tab(A, 'outbox');
@@ -155,7 +158,41 @@ async function join(page, key) {
   await A.waitForTimeout(20000);
   log((await D(B)).outbox.length === before - 1, 'Delete on A reaches B', `B outbox ${before} -> ${(await D(B)).outbox.length}`);
 
-  for (const p of [A, B, C]) log(p.errors.length === 0, `No script errors on ${p.label}`, p.errors.slice(0, 3).join(' | '));
+  // ---- Solo / team workspace switcher ----
+  const S = await newMember(browser, 'S');
+  await tab(S, 'clients'); await S.click('#addClientBtn'); await S.fill('#clientNameInput', 'Solo client'); await S.click('#saveClientBtn');
+  const soloKey = await S.inputValue('#syncWorkspaceInput');
+  const wsOpts = () => S.$$eval('#globalWorkspaceSelect option', (o) => o.map((x) => x.textContent));
+  log((await wsOpts())[0] === 'My workspace (just you)', 'New person starts in a private workspace', (await wsOpts()).join(' | '));
+  S.nextPrompt = 'Agency';
+  await S.selectOption('#globalWorkspaceSelect', '__new'); // prompt -> Agency, confirm -> copy items
+  await S.waitForTimeout(2000);
+  const teamKey = await S.inputValue('#syncWorkspaceInput');
+  d = await D(S);
+  log(teamKey !== soloKey && teamKey.startsWith('team-'), 'New team workspace gets its own invite code', teamKey);
+  log(d.clients.some((c) => c.name === 'Solo client'), 'Creating a team can copy solo items in');
+  await S.click('#addClientBtn'); await S.fill('#clientNameInput', 'Agency only'); await S.click('#saveClientBtn');
+  await S.waitForTimeout(1500);
+  const T = await newMember(browser, 'T');
+  await tab(T, 'accounts');
+  // First prompt asks for the invite code, the second for a local name.
+  let prompts = 0;
+  T.removeAllListeners('dialog');
+  T.on('dialog', (dlg) => { prompts += 1; dlg.accept(prompts === 1 ? teamKey : 'Agency'); });
+  await T.click('#joinTeamWorkspaceBtn');
+  await T.waitForTimeout(2500);
+  d = await D(T);
+  log(d.clients.some((c) => c.name === 'Agency only') && d.clients.some((c) => c.name === 'Solo client'), 'Teammate joins with the invite code and sees team items', d.clients.map((c) => c.name).join(','));
+  await S.selectOption('#globalWorkspaceSelect', soloKey);
+  await S.waitForTimeout(2000);
+  d = await D(S);
+  log(d.clients.length === 1 && d.clients[0].name === 'Solo client', 'Switching back to private workspace shows only private items', d.clients.map((c) => c.name).join(','));
+  await S.selectOption('#globalWorkspaceSelect', teamKey);
+  await S.waitForTimeout(2000);
+  d = await D(S);
+  log(d.clients.some((c) => c.name === 'Agency only'), 'Switching to the team again shows team items');
+
+  for (const p of [A, B, C, S, T]) log(p.errors.length === 0, `No script errors on ${p.label}`, p.errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed`);
