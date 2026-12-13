@@ -267,7 +267,14 @@
           return /^[A-Za-z0-9_]{1,30}$/.test(handle) ? 'https://x.com/' + handle : 'https://x.com/messages';
         }
         if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-        if (/email/i.test(channel) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return 'mailto:' + recipient;
+        if (/email/i.test(channel)) {
+          const m = recipient.match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+/);
+          if (!m) return '';
+          const q = [];
+          if (item.subject) q.push('subject=' + encodeURIComponent(item.subject));
+          if (item.message) q.push('body=' + encodeURIComponent(item.message));
+          return 'mailto:' + m[0] + (q.length ? '?' + q.join('&') : '');
+        }
         return '';
       }
 
@@ -315,7 +322,9 @@
             const destination = destinationFor(item);
             const openLabel = /linkedin/i.test(item.channel || '') ? 'Open LinkedIn' : (/email/i.test(item.channel || '') ? 'Open email app' : 'Open destination');
             const openAction = destination
-              ? `<a class="btn btn-secondary btn-sm" href="${esc(destination)}" target="_blank" rel="noopener">${openLabel}</a>`
+              ? (destination.indexOf('mailto:') === 0
+                ? `<a class="btn btn-secondary btn-sm" href="${esc(destination)}">${openLabel}</a>`
+                : `<a class="btn btn-secondary btn-sm" href="${esc(destination)}" target="_blank" rel="noopener">${openLabel}</a>`)
               : '';
             const errorBox = item.sendError ? `<p class="queue-error">${esc(item.sendError)}</p>` : '';
 
@@ -345,6 +354,7 @@
                   </div>
                   <span class="status-badge ${meta.className}">${meta.label}</span>
                 </div>
+                ${item.subject ? `<div class="queue-meta" style="margin-top:10px;"><strong>Subject:</strong> ${esc(item.subject)}</div>` : ''}
                 <div class="queue-msg">${esc(item.message || '')}</div>
                 ${errorBox}
                 <div class="queue-actions">${actions}</div>
@@ -395,7 +405,8 @@
               try {
                 if (status === 'sending') {
                   const destination = destinationFor(item);
-                  if (destination && destination.indexOf('mailto:') !== 0) window.open(destination, '_blank', 'noopener');
+                  if (destination && destination.indexOf('mailto:') === 0) window.location.href = destination;
+                  else if (destination) window.open(destination, '_blank', 'noopener');
                 }
                 await updateMessage(id, status, sendError);
                 await loadQueue();

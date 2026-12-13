@@ -63,6 +63,7 @@
       drafts: [],
       accounts: [],
       outbox: [],
+      templates: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -96,6 +97,7 @@
     if (!Array.isArray(data.drafts)) data.drafts = [];
     if (!Array.isArray(data.accounts)) data.accounts = [];
     if (!Array.isArray(data.outbox)) data.outbox = [];
+    if (!Array.isArray(data.templates)) data.templates = [];
     if (typeof data.promptNotes !== 'string') data.promptNotes = '';
     if (typeof data.promptNotesUpdatedAt !== 'string') data.promptNotesUpdatedAt = '';
     const deleted = {};
@@ -177,7 +179,27 @@
         approvedAt: typeof m.approvedAt === 'string' ? m.approvedAt : '',
         sentAt: typeof m.sentAt === 'string' ? m.sentAt : '',
         sendRequestedAt: typeof m.sendRequestedAt === 'string' ? m.sendRequestedAt : '',
-        sendError: typeof m.sendError === 'string' ? m.sendError : ''
+        sendError: typeof m.sendError === 'string' ? m.sendError : '',
+        subject: typeof m.subject === 'string' ? m.subject : '',
+        leadId: typeof m.leadId === 'string' ? m.leadId : '',
+        followUpDays: [0, 2, 3, 5, 7, 14].includes(Number(m.followUpDays)) ? Number(m.followUpDays) : 0,
+        followUpOf: typeof m.followUpOf === 'string' ? m.followUpOf : '',
+        followUpStep: Number.isInteger(m.followUpStep) && m.followUpStep > 0 ? m.followUpStep : 0,
+        followUpClosedAt: typeof m.followUpClosedAt === 'string' ? m.followUpClosedAt : '',
+        repliedAt: typeof m.repliedAt === 'string' ? m.repliedAt : ''
+      }));
+
+    // Ensure saved message templates have required fields.
+    data.templates = data.templates
+      .filter((t) => t && typeof t === 'object')
+      .map((t) => ({
+        id: typeof t.id === 'string' ? t.id : uid(),
+        name: typeof t.name === 'string' && t.name.trim() ? t.name : 'Untitled template',
+        channel: typeof t.channel === 'string' ? t.channel : '',
+        subject: typeof t.subject === 'string' ? t.subject : '',
+        body: typeof t.body === 'string' ? t.body : '',
+        createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
+        updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : new Date().toISOString()
       }));
 
     if (data.activeAccountId && !data.accounts.some((a) => a.id === data.activeAccountId)) {
@@ -220,7 +242,7 @@
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -1312,19 +1334,20 @@
       return;
     }
     if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
-    openOutboxComposer(null);
+    openOutboxComposer(null, { leadId: lead.id });
     const recipientEl = document.getElementById('outboxRecipientInput');
     const channelEl = document.getElementById('outboxChannelSelect');
     const platform = String(lead.platform || '').toLowerCase();
     if (recipientEl) recipientEl.value = lead.handle || lead.name || '';
     if (channelEl) {
       if (platform.includes('linkedin')) channelEl.value = 'LinkedIn DM';
-      else if (platform.includes('email')) channelEl.value = 'Email';
+      else if (platform.includes('email') || extractEmail(lead.handle)) channelEl.value = 'Email';
       else if (platform.includes('instagram')) channelEl.value = 'Other';
       else if (!platform || platform.includes('x') || platform.includes('twitter')) channelEl.value = 'X DM';
       else channelEl.value = 'Other';
     }
-    showToast('Lead loaded into a new message. Review before approving.', 'success');
+    updateComposerChannelFields();
+    showToast('Lead loaded into a new message. Pick a template or write it, then review before approving.', 'success');
     const messageEl = document.getElementById('outboxMessageInput');
     if (messageEl) messageEl.focus({ preventScroll: true });
   }
@@ -1736,7 +1759,7 @@
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           throw new Error('Invalid file format.');
         }
-        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId'];
+        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId', 'templates'];
         const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
         if (!hasKnownKey) throw new Error('Not a Posterix backup.');
 
@@ -2217,7 +2240,165 @@
     return `${a.platform || 'Account'}${a.handle ? ' · ' + a.handle : ''}`;
   }
 
-  function openOutboxComposer(item) {
+  let composerLeadId = '';
+  let composerFollowUpOf = '';
+  let composerFollowUpStep = 0;
+
+  // Starter templates ship with the app and are never stored, so they do not
+  // multiply when several devices sync. Saved templates live in data.templates.
+  const STARTER_TEMPLATES = [
+    { id: 'starter-intro-email', name: 'Cold email: short intro', channel: 'Email', subject: 'Quick idea for {first_name}',
+      body: 'Hi {first_name},\n\nI came across your work and had one idea that could help your content reach more people this month.\n\n[One specific, concrete observation about them]\n\nWould it be worth a 10-minute chat this week?\n\nThanks,\n[Your name]' },
+    { id: 'starter-follow-up', name: 'Follow-up: gentle bump', channel: 'Email', subject: '',
+      body: 'Hi {first_name},\n\nJust bumping this up in case it got buried. Happy to send a quick example first if that is easier.\n\n[Your name]' },
+    { id: 'starter-last-touch', name: 'Follow-up: last touch', channel: 'Email', subject: '',
+      body: 'Hi {first_name},\n\nI will not keep filling your inbox. If now is not the right time, no worries at all. If it ever is, just reply to this and I will pick it up.\n\n[Your name]' },
+    { id: 'starter-dm-opener', name: 'DM: friendly opener', channel: 'X DM', subject: '',
+      body: 'Hey {first_name}, loved [specific post]. Quick question: are you open to help with [specific outcome]?' }
+  ];
+
+  function allTemplates() {
+    return (data.templates || []).concat(STARTER_TEMPLATES);
+  }
+
+  function extractEmail(value) {
+    const m = String(value || '').match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+/);
+    return m ? m[0] : '';
+  }
+
+  function isEmailChannel(channel) {
+    return /email/i.test(String(channel || ''));
+  }
+
+  function findLeadForRecipient(recipient) {
+    const r = String(recipient || '').trim().toLowerCase();
+    if (!r) return null;
+    return (data.leads || []).find((l) => {
+      const handle = String(l.handle || '').trim().toLowerCase();
+      const name = String(l.name || '').trim().toLowerCase();
+      return (handle && (handle === r || handle.replace(/^@/, '') === r.replace(/^@/, ''))) || (name && name === r);
+    }) || null;
+  }
+
+  // Fills {first_name}, {name}, {handle} and {platform} from the lead.
+  function fillPlaceholders(text, lead, recipient) {
+    const fromRecipient = String(recipient || '').replace(/<[^>]*>/g, '').replace(extractEmail(recipient), '').replace(/["']/g, '').replace(/^@/, '').trim();
+    const name = String((lead && lead.name) || '').trim() || fromRecipient;
+    const values = {
+      first_name: name ? name.split(/\s+/)[0] : '',
+      name,
+      handle: String((lead && lead.handle) || recipient || '').trim(),
+      platform: String((lead && lead.platform) || '').trim()
+    };
+    return String(text || '').replace(/\{(first_name|name|handle|platform)\}/g, (whole, key) => values[key] || whole);
+  }
+
+  function unfilledPlaceholders(text) {
+    const found = String(text || '').match(/\{(first_name|name|handle|platform)\}|\[(Your name|One specific[^\]]*|specific[^\]]*)\]/g);
+    return found ? Array.from(new Set(found)) : [];
+  }
+
+  function renderTemplateSelect() {
+    const select = document.getElementById('outboxTemplateSelect');
+    if (!select) return;
+    const current = select.value;
+    const saved = (data.templates || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    let html = '<option value="">Choose a template...</option>';
+    if (saved.length) {
+      html += '<optgroup label="Your templates">' + saved.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('') + '</optgroup>';
+    }
+    html += '<optgroup label="Starter templates">' + STARTER_TEMPLATES.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('') + '</optgroup>';
+    select.innerHTML = html;
+    if (current && allTemplates().some((t) => t.id === current)) select.value = current;
+    const delBtn = document.getElementById('deleteOutboxTemplateBtn');
+    if (delBtn) delBtn.style.display = select.value && (data.templates || []).some((t) => t.id === select.value) ? '' : 'none';
+  }
+
+  function updateComposerChannelFields() {
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const subjectField = document.getElementById('outboxSubjectField');
+    const recipientLabel = document.getElementById('outboxRecipientLabel');
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    const email = isEmailChannel(channelEl ? channelEl.value : '');
+    if (subjectField) subjectField.style.display = email ? '' : 'none';
+    if (recipientLabel) recipientLabel.textContent = email ? 'Recipient email' : 'Recipient (name or @handle)';
+    if (recipientEl) recipientEl.placeholder = email ? 'e.g. jane@company.com or Jane Doe <jane@company.com>' : 'e.g. @janedoe or Jane Doe';
+  }
+
+  function applySelectedTemplate() {
+    const select = document.getElementById('outboxTemplateSelect');
+    const delBtn = document.getElementById('deleteOutboxTemplateBtn');
+    const id = select ? select.value : '';
+    if (delBtn) delBtn.style.display = id && (data.templates || []).some((t) => t.id === id) ? '' : 'none';
+    if (!id) return;
+    const template = allTemplates().find((t) => t.id === id);
+    if (!template) return;
+    const messageEl = document.getElementById('outboxMessageInput');
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    if (messageEl && messageEl.value.trim() && !window.confirm('Replace the current message with this template?')) {
+      select.value = '';
+      return;
+    }
+    const recipient = recipientEl ? recipientEl.value : '';
+    const lead = (composerLeadId && data.leads.find((l) => l.id === composerLeadId)) || findLeadForRecipient(recipient);
+    if (channelEl && template.channel && !composerFollowUpOf) {
+      if (Array.from(channelEl.options).some((o) => o.value === template.channel)) channelEl.value = template.channel;
+    }
+    if (messageEl) messageEl.value = fillPlaceholders(template.body, lead, recipient);
+    if (subjectEl && template.subject && !(composerFollowUpOf && subjectEl.value.trim())) {
+      subjectEl.value = fillPlaceholders(template.subject, lead, recipient);
+    }
+    updateComposerChannelFields();
+    const left = unfilledPlaceholders((subjectEl ? subjectEl.value : '') + ' ' + (messageEl ? messageEl.value : ''));
+    showToast(left.length ? 'Template added. Fill in: ' + left.join(', ') : 'Template added. Review it before approving.', 'success');
+    if (messageEl) messageEl.focus({ preventScroll: true });
+  }
+
+  function saveComposerAsTemplate() {
+    const messageEl = document.getElementById('outboxMessageInput');
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const body = messageEl ? messageEl.value.trim() : '';
+    if (!body) { showToast('Write the message first, then save it as a template.', 'error'); return; }
+    const name = window.prompt('Name this template (tip: use {first_name}, {name} or {handle} in the text so it fills itself in):', '');
+    if (name === null) return;
+    const now = new Date().toISOString();
+    const channel = channelEl ? channelEl.value : '';
+    const template = {
+      id: uid(),
+      name: name.trim() || 'Untitled template',
+      channel,
+      subject: isEmailChannel(channel) && subjectEl ? subjectEl.value.trim() : '',
+      body,
+      createdAt: now,
+      updatedAt: now
+    };
+    data.templates.push(template);
+    saveData();
+    renderTemplateSelect();
+    const select = document.getElementById('outboxTemplateSelect');
+    if (select) select.value = template.id;
+    renderTemplateSelect();
+    showToast('Template saved for the whole workspace.', 'success');
+  }
+
+  function deleteSelectedTemplate() {
+    const select = document.getElementById('outboxTemplateSelect');
+    const id = select ? select.value : '';
+    const template = (data.templates || []).find((t) => t.id === id);
+    if (!template) return;
+    if (!window.confirm('Delete the template "' + template.name + '"?')) return;
+    data.templates = data.templates.filter((t) => t.id !== id);
+    recordDeletion(id);
+    saveData();
+    if (select) select.value = '';
+    renderTemplateSelect();
+    showToast('Template deleted.', 'success');
+  }
+
+  function openOutboxComposer(item, preset) {
     const card = document.getElementById('outboxComposerCard');
     const title = document.getElementById('outboxComposerTitle');
     const meta = document.getElementById('outboxComposerMeta');
@@ -2233,6 +2414,26 @@
     if (channelEl) channelEl.value = item ? (item.channel || 'X DM') : 'X DM';
     if (recipientEl) recipientEl.value = item ? (item.recipient || '') : '';
     if (messageEl) messageEl.value = item ? (item.message || '') : '';
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const followEl = document.getElementById('outboxFollowUpSelect');
+    const templateEl = document.getElementById('outboxTemplateSelect');
+    const p = preset || {};
+    composerLeadId = item ? (item.leadId || '') : (p.leadId || '');
+    composerFollowUpOf = item ? (item.followUpOf || '') : (p.followUpOf || '');
+    composerFollowUpStep = item ? (item.followUpStep || 0) : (p.followUpStep || 0);
+    if (!item) {
+      if (p.accountId !== undefined && accountEl) accountEl.value = p.accountId;
+      if (p.channel && channelEl) channelEl.value = p.channel;
+      if (p.recipient !== undefined && recipientEl) recipientEl.value = p.recipient;
+      if (p.message !== undefined && messageEl) messageEl.value = p.message;
+    }
+    if (subjectEl) subjectEl.value = item ? (item.subject || '') : (p.subject || '');
+    if (followEl) followEl.value = String(item ? (item.followUpDays || 0) : (p.followUpDays !== undefined ? p.followUpDays : 3));
+    renderTemplateSelect();
+    if (templateEl) templateEl.value = '';
+    renderTemplateSelect();
+    if (title && !item && composerFollowUpOf) title.textContent = 'Follow-up ' + composerFollowUpStep;
+    updateComposerChannelFields();
     card.style.display = 'block';
     card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -2241,6 +2442,9 @@
     const card = document.getElementById('outboxComposerCard');
     if (card) card.style.display = 'none';
     editingOutboxId = '';
+    composerLeadId = '';
+    composerFollowUpOf = '';
+    composerFollowUpStep = 0;
     const meta = document.getElementById('outboxComposerMeta');
     if (meta) meta.textContent = '';
   }
@@ -2267,8 +2471,84 @@
     const recipient = String(item.recipient || '');
     if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
     if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-    if (/email/i.test(channel) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return 'mailto:' + recipient;
+    if (isEmailChannel(channel)) return getEmailLinks(item).mailto;
     return '';
+  }
+
+  // Links that open a ready-to-send email (to, subject and body filled in).
+  function getEmailLinks(item) {
+    const to = extractEmail(item.recipient);
+    if (!to) return { to: '', mailto: '', gmail: '', outlook: '' };
+    const subject = String(item.subject || '');
+    const body = String(item.message || '');
+    const q = [];
+    if (subject) q.push('subject=' + encodeURIComponent(subject));
+    if (body) q.push('body=' + encodeURIComponent(body));
+    return {
+      to,
+      mailto: 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + (q.length ? '?' + q.join('&') : ''),
+      gmail: 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body),
+      outlook: 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(to) + '&subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
+    };
+  }
+
+  function openMailApp(url) {
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // Follow-ups: a sent message with followUpDays set becomes due that many
+  // days after it was sent, unless a reply was logged or follow-ups stopped.
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function followUpDueAt(item) {
+    if (!item || item.status !== 'sent' || !item.followUpDays || item.repliedAt || item.followUpClosedAt) return 0;
+    const sent = Date.parse(item.sentAt || item.updatedAt || '');
+    if (Number.isNaN(sent)) return 0;
+    return sent + item.followUpDays * DAY_MS;
+  }
+
+  function isFollowUpDue(item, now) {
+    const due = followUpDueAt(item);
+    return due > 0 && due <= (now || Date.now());
+  }
+
+  function followUpsDue() {
+    const now = Date.now();
+    return (data.outbox || []).filter((m) => isFollowUpDue(m, now));
+  }
+
+  function setLeadStage(leadId, stage) {
+    const lead = leadId ? data.leads.find((l) => l.id === leadId) : null;
+    if (!lead || !stage || lead.stage === 'won' || lead.stage === 'lost') return;
+    lead.stage = stage;
+    lead.updatedAt = new Date().toISOString();
+  }
+
+  function writeFollowUp(item) {
+    const subject = String(item.subject || '').trim();
+    if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
+    openOutboxComposer(null, {
+      accountId: item.accountId || '',
+      channel: item.channel,
+      recipient: item.recipient,
+      subject: subject ? (/^re:/i.test(subject) ? subject : 'Re: ' + subject) : '',
+      message: '',
+      leadId: item.leadId || '',
+      followUpOf: item.id,
+      followUpStep: (item.followUpStep || 0) + 1,
+      followUpDays: (item.followUpStep || 0) + 1 >= 3 ? 0 : Math.max(item.followUpDays || 3, 3)
+    });
+    const select = document.getElementById('outboxTemplateSelect');
+    if (select) {
+      select.value = (item.followUpStep || 0) + 1 >= 2 ? 'starter-last-touch' : 'starter-follow-up';
+      applySelectedTemplate();
+    }
   }
 
   function copyText(text, successMessage) {
@@ -2314,7 +2594,16 @@
     renderToday();
     pulseOutboxCard(item.id);
     const destination = getOutboxDestination(item);
-    if (destination && destination.indexOf('mailto:') !== 0) {
+    if (isEmailChannel(item.channel)) {
+      if (destination) {
+        openMailApp(destination);
+        showToast('Opening your mail app with the email filled in. Send it there, then come back and mark it sent.', 'success');
+      } else {
+        showToast('This email has no valid address. Edit it and add one.', 'error');
+      }
+      return;
+    }
+    if (destination) {
       window.open(destination, '_blank', 'noopener');
     }
     showToast('Marked as sending. Copy the message, send it, then mark it sent.', 'success');
@@ -2329,9 +2618,21 @@
     const message = (messageEl ? messageEl.value : '').trim();
     const accountId = accountEl ? accountEl.value : '';
     const channel = channelEl ? channelEl.value : 'X DM';
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const followEl = document.getElementById('outboxFollowUpSelect');
+    const email = isEmailChannel(channel);
+    const subject = email && subjectEl ? subjectEl.value.trim() : '';
+    const followUpDays = followEl ? (Number(followEl.value) || 0) : 0;
 
-    if (!recipient) { showToast('Add a recipient name or handle.', 'error'); if (recipientEl) recipientEl.focus(); return; }
+    if (!recipient) { showToast(email ? 'Add the recipient email address.' : 'Add a recipient name or handle.', 'error'); if (recipientEl) recipientEl.focus(); return; }
+    if (email && !extractEmail(recipient)) { showToast('That does not look like an email address. Use something like jane@company.com.', 'error'); if (recipientEl) recipientEl.focus(); return; }
     if (!message) { showToast('Write the message first.', 'error'); if (messageEl) messageEl.focus(); return; }
+    if (status === 'approved') {
+      if (email && !subject) { showToast('Add a subject line before approving this email.', 'error'); if (subjectEl) subjectEl.focus(); return; }
+      const left = unfilledPlaceholders(subject + ' ' + message);
+      if (left.length) { showToast('Fill these in before approving: ' + left.join(', '), 'error'); if (messageEl) messageEl.focus(); return; }
+    }
+    const leadId = composerLeadId || ((findLeadForRecipient(recipient) || {}).id || '');
 
     const now = new Date().toISOString();
     let savedId = editingOutboxId;
@@ -2342,6 +2643,9 @@
         item.channel = channel;
         item.recipient = recipient;
         item.message = message;
+        item.subject = subject;
+        item.followUpDays = followUpDays;
+        item.leadId = leadId;
         item.status = status;
         item.updatedAt = now;
         if (status === 'approved') {
@@ -2368,10 +2672,23 @@
         approvedAt: status === 'approved' ? now : '',
         sentAt: '',
         sendRequestedAt: '',
-        sendError: ''
+        sendError: '',
+        subject,
+        leadId,
+        followUpDays,
+        followUpOf: composerFollowUpOf,
+        followUpStep: composerFollowUpStep,
+        followUpClosedAt: '',
+        repliedAt: ''
       };
       data.outbox.unshift(newItem);
       savedId = newItem.id;
+      // The new follow-up takes over the reminder from the message it follows.
+      const parent = composerFollowUpOf ? data.outbox.find((x) => x.id === composerFollowUpOf) : null;
+      if (parent && !parent.followUpClosedAt) {
+        parent.followUpClosedAt = now;
+        parent.updatedAt = now;
+      }
     }
 
     saveData();
@@ -2390,14 +2707,21 @@
     const filter = filterEl ? filterEl.value : 'all';
 
     const items = (data.outbox || []).slice();
-    const filtered = filter === 'all' ? items : items.filter((i) => i.status === filter);
+    const filtered = filter === 'all' ? items
+      : filter === 'followup' ? items.filter((i) => isFollowUpDue(i))
+      : items.filter((i) => i.status === filter);
+    const followUpCount = followUpsDue().length;
+    if (filterEl) {
+      const opt = filterEl.querySelector('option[value="followup"]');
+      if (opt) opt.textContent = followUpCount ? `Follow-ups due (${followUpCount})` : 'Follow-ups due';
+    }
 
     if (list) {
       if (filtered.length === 0) {
         list.innerHTML = `
           <div class="empty-state">
             <p class="empty-title">No messages here</p>
-            <p>${filter === 'all' ? 'Create a message draft, review it, then approve it before sending.' : 'No messages match this filter.'}</p>
+            <p>${filter === 'all' ? 'Create a message draft, review it, then approve it before sending.' : filter === 'followup' ? 'No follow-ups due. Sent messages with a follow-up reminder show up here when it is time.' : 'No messages match this filter.'}</p>
           </div>`;
       } else {
         list.innerHTML = filtered.map((item) => outboxCardHtml(item)).join('');
@@ -2407,7 +2731,7 @@
     }
 
     if (preview) {
-      const pending = items.filter((i) => ['draft', 'approved', 'sending', 'failed'].includes(i.status)).slice(0, 4);
+      const pending = items.filter((i) => ['draft', 'approved', 'sending', 'failed'].includes(i.status) || isFollowUpDue(i)).slice(0, 4);
       if (pending.length === 0) {
         preview.innerHTML = `
           <div class="empty-state">
@@ -2457,11 +2781,30 @@
     const previewMsg = compact && msg.length > 180 ? msg.slice(0, 180) + '...' : msg;
     const errorBlock = item.sendError ? `<p class="outbox-error">${escapeHtml(item.sendError)}</p>` : '';
     const destination = getOutboxDestination(item);
-    const openLink = destination && destination.indexOf('mailto:') !== 0
-      ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`
-      : '';
+    const email = isEmailChannel(item.channel);
+    let openLink = '';
+    if (email && item.status !== 'sent') {
+      const links = getEmailLinks(item);
+      openLink = links.mailto
+        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
+          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+        : '';
+    } else if (destination && item.status !== 'sent') {
+      openLink = `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
+    }
+    const subjectLine = email && item.subject ? `<p class="outbox-subject"><strong>Subject:</strong> ${escapeHtml(item.subject)}</p>` : '';
+    let followNote = '';
+    if (item.status === 'sent') {
+      const due = followUpDueAt(item);
+      if (item.repliedAt) followNote = `<span class="status-badge status-sent">Replied</span>`;
+      else if (due && due <= Date.now()) followNote = `<span class="status-badge status-failed">Follow-up due</span>`;
+      else if (due) followNote = `<span class="outbox-channel">Follow up ${escapeHtml(new Date(due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))} if no reply</span>`;
+    }
+    const stepNote = item.followUpStep ? `<span class="outbox-channel">Follow-up ${item.followUpStep}</span>` : '';
 
-    let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">Copy</button>`;
+    let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">${email ? 'Copy body' : 'Copy'}</button>`;
+    if (email && item.subject) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy-subject" data-id="${escapeHtml(item.id)}">Copy subject</button>`;
     actions += openLink;
     if (item.status === 'draft') {
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="approve" data-id="${escapeHtml(item.id)}">Approve</button>`;
@@ -2482,6 +2825,13 @@
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sent') {
+      if (!item.repliedAt) {
+        actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="replied" data-id="${escapeHtml(item.id)}">Got a reply</button>`;
+        if (!item.followUpClosedAt) {
+          actions += `<button class="btn ${isFollowUpDue(item) ? 'btn-primary' : 'btn-ghost'} btn-sm" type="button" data-outbox-action="follow-up" data-id="${escapeHtml(item.id)}">Write follow-up</button>`;
+          if (item.followUpDays) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="stop-follow-up" data-id="${escapeHtml(item.id)}">Stop follow-ups</button>`;
+        }
+      }
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     }
 
@@ -2493,10 +2843,13 @@
               <span class="outbox-recipient">${escapeHtml(item.recipient || 'No recipient')}</span>
               <span class="outbox-channel">${escapeHtml(item.channel || 'Message')}</span>
               <span class="status-badge ${meta.className}">${meta.label}</span>
+              ${stepNote}
+              ${followNote}
             </div>
           </div>
           <span class="outbox-account-label">${escapeHtml(accountLabel)}</span>
         </div>
+        ${subjectLine}
         <p class="outbox-message">${escapeHtml(previewMsg)}</p>
         ${errorBlock}
         <div class="outbox-footer">
@@ -2519,6 +2872,27 @@
 
         if (action === 'copy') {
           copyText(item.message, 'Message copied.');
+        } else if (action === 'copy-subject') {
+          copyText(item.subject, 'Subject copied.');
+        } else if (action === 'replied') {
+          item.repliedAt = now;
+          item.updatedAt = now;
+          setLeadStage(item.leadId, 'replied');
+          saveData();
+          renderOutbox();
+          renderOutreach();
+          renderToday();
+          pulseOutboxCard(item.id);
+          showToast(item.leadId ? 'Reply logged and the lead moved to Replied.' : 'Reply logged. No more follow-up reminders for this one.', 'success');
+        } else if (action === 'follow-up') {
+          writeFollowUp(item);
+        } else if (action === 'stop-follow-up') {
+          item.followUpClosedAt = now;
+          item.updatedAt = now;
+          saveData();
+          renderOutbox();
+          renderToday();
+          showToast('Follow-up reminders stopped for this message.', 'success');
         } else if (action === 'approve') {
           item.status = 'approved';
           item.approvedAt = now;
@@ -2545,6 +2919,7 @@
           item.sentAt = now;
           item.updatedAt = now;
           item.sendError = '';
+          if (!item.followUpStep) setLeadStage(item.leadId, data.leads.some((l) => l.id === item.leadId && l.stage === 'new') ? 'warm' : '');
           saveData();
           renderOutbox();
           renderToday();
@@ -2589,6 +2964,14 @@
     if (saveDraftBtn) saveDraftBtn.addEventListener('click', () => saveOutbox('draft'));
     if (saveApprovedBtn) saveApprovedBtn.addEventListener('click', () => saveOutbox('approved'));
     if (filterEl) filterEl.addEventListener('change', renderOutbox);
+    const channelSel = document.getElementById('outboxChannelSelect');
+    if (channelSel) channelSel.addEventListener('change', updateComposerChannelFields);
+    const templateSel = document.getElementById('outboxTemplateSelect');
+    if (templateSel) templateSel.addEventListener('change', applySelectedTemplate);
+    const saveTplBtn = document.getElementById('saveOutboxTemplateBtn');
+    if (saveTplBtn) saveTplBtn.addEventListener('click', saveComposerAsTemplate);
+    const delTplBtn = document.getElementById('deleteOutboxTemplateBtn');
+    if (delTplBtn) delTplBtn.addEventListener('click', deleteSelectedTemplate);
     if (senderBtn) senderBtn.addEventListener('click', openSenderQueue);
     if (senderBtn2) senderBtn2.addEventListener('click', openSenderQueue);
   }
