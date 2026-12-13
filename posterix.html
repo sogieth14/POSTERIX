@@ -3443,6 +3443,26 @@ body::before {
           </div>
         </div>
 
+        <div class="card mt-24" id="gmailCard">
+          <div class="card-header">
+            <div>
+              <h3>Email sending (Gmail)</h3>
+              <p>Send approved emails from your own Gmail or Google Workspace inbox, and see replies come back.</p>
+            </div>
+            <span class="sync-pill" id="gmailPill">Not connected</span>
+          </div>
+          <div class="card-body">
+            <p class="field-hint" id="gmailStatusText" style="margin-top:0;">Checking Gmail...</p>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="connectGmailBtn" type="button" style="display:none;">Connect Gmail</button>
+              <button class="btn btn-secondary" id="checkRepliesBtn" type="button" style="display:none;">Check for replies now</button>
+              <button class="btn btn-ghost" id="disconnectGmailBtn" type="button" style="display:none;">Disconnect</button>
+              <span class="meta" id="gmailMeta"></span>
+            </div>
+            <p class="field-hint mt-16">Every email still needs approval, and each send asks you to confirm. A daily limit keeps your inbox from being flagged as spam. For cold outreach, use a separate sending domain and inbox rather than your main one.</p>
+          </div>
+        </div>
+
         <div class="card mt-24">
           <div class="card-header">
             <div>
@@ -3688,7 +3708,13 @@ body::before {
         followUpOf: typeof m.followUpOf === 'string' ? m.followUpOf : '',
         followUpStep: Number.isInteger(m.followUpStep) && m.followUpStep > 0 ? m.followUpStep : 0,
         followUpClosedAt: typeof m.followUpClosedAt === 'string' ? m.followUpClosedAt : '',
-        repliedAt: typeof m.repliedAt === 'string' ? m.repliedAt : ''
+        repliedAt: typeof m.repliedAt === 'string' ? m.repliedAt : '',
+        bouncedAt: typeof m.bouncedAt === 'string' ? m.bouncedAt : '',
+        sentVia: typeof m.sentVia === 'string' ? m.sentVia : '',
+        sentFrom: typeof m.sentFrom === 'string' ? m.sentFrom : '',
+        gmailMessageId: typeof m.gmailMessageId === 'string' ? m.gmailMessageId : '',
+        gmailThreadId: typeof m.gmailThreadId === 'string' ? m.gmailThreadId : '',
+        rfcMessageId: typeof m.rfcMessageId === 'string' ? m.rfcMessageId : ''
       }));
 
     // Ensure saved message templates have required fields.
@@ -5412,6 +5438,7 @@ body::before {
     renderAll();
     renderWorkspaces();
     await startSyncLoop();
+    afterSyncStart();
   }
 
   async function createTeamWorkspace() {
@@ -5564,6 +5591,7 @@ body::before {
 
     backendAvailable = null;
     await startSyncLoop();
+    afterSyncStart();
 
     if (showMessage) {
       if (backendAvailable) showToast('Sync settings saved.', 'success');
@@ -6009,7 +6037,7 @@ body::before {
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   function followUpDueAt(item) {
-    if (!item || item.status !== 'sent' || !item.followUpDays || item.repliedAt || item.followUpClosedAt) return 0;
+    if (!item || item.status !== 'sent' || !item.followUpDays || item.repliedAt || item.bouncedAt || item.followUpClosedAt) return 0;
     const sent = Date.parse(item.sentAt || item.updatedAt || '');
     if (Number.isNaN(sent)) return 0;
     return sent + item.followUpDays * DAY_MS;
@@ -6299,35 +6327,43 @@ body::before {
     let followNote = '';
     if (item.status === 'sent') {
       const due = followUpDueAt(item);
-      if (item.repliedAt) followNote = `<span class="status-badge status-sent">Replied</span>`;
+      if (item.bouncedAt) followNote = `<span class="status-badge status-failed">Bounced</span>`;
+      else if (item.repliedAt) followNote = `<span class="status-badge status-sent">Replied</span>`;
       else if (due && due <= Date.now()) followNote = `<span class="status-badge status-failed">Follow-up due</span>`;
       else if (due) followNote = `<span class="outbox-channel">Follow up ${escapeHtml(new Date(due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))} if no reply</span>`;
     }
-    const stepNote = item.followUpStep ? `<span class="outbox-channel">Follow-up ${item.followUpStep}</span>` : '';
+    const stepNote = (item.followUpStep ? `<span class="outbox-channel">Follow-up ${item.followUpStep}</span>` : '')
+      + (item.sentVia === 'gmail' && item.sentFrom ? `<span class="outbox-channel">Sent from ${escapeHtml(item.sentFrom)}</span>` : '');
 
     let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">${email ? 'Copy body' : 'Copy'}</button>`;
     if (email && item.subject) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy-subject" data-id="${escapeHtml(item.id)}">Copy subject</button>`;
+    const gmailButton = email && gmailState.connected && ['approved', 'sending', 'failed'].includes(item.status)
+      ? `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="gmail-send" data-id="${escapeHtml(item.id)}"${gmailSending[item.id] ? ' disabled' : ''}>${gmailSending[item.id] ? 'Sending...' : 'Send with Gmail'}</button>`
+      : '';
     actions += openLink;
     if (item.status === 'draft') {
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="approve" data-id="${escapeHtml(item.id)}">Approve</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'approved') {
-      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">Start sending</button>`;
+      actions += gmailButton;
+      actions += `<button class="btn ${gmailButton ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">${gmailButton ? 'Send manually' : 'Start sending'}</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sending') {
+      actions += gmailButton;
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="sent" data-id="${escapeHtml(item.id)}">Mark sent</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="failed" data-id="${escapeHtml(item.id)}">Mark failed</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
     } else if (item.status === 'failed') {
-      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">Retry sending</button>`;
+      actions += gmailButton;
+      actions += `<button class="btn ${gmailButton ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">${gmailButton ? 'Send manually' : 'Retry sending'}</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sent') {
-      if (!item.repliedAt) {
+      if (!item.repliedAt && !item.bouncedAt) {
         actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="replied" data-id="${escapeHtml(item.id)}">Got a reply</button>`;
         if (!item.followUpClosedAt) {
           actions += `<button class="btn ${isFollowUpDue(item) ? 'btn-primary' : 'btn-ghost'} btn-sm" type="button" data-outbox-action="follow-up" data-id="${escapeHtml(item.id)}">Write follow-up</button>`;
@@ -6386,6 +6422,8 @@ body::before {
           renderToday();
           pulseOutboxCard(item.id);
           showToast(item.leadId ? 'Reply logged and the lead moved to Replied.' : 'Reply logged. No more follow-up reminders for this one.', 'success');
+        } else if (action === 'gmail-send') {
+          sendWithGmail(item);
         } else if (action === 'follow-up') {
           writeFollowUp(item);
         } else if (action === 'stop-follow-up') {
@@ -6504,6 +6542,192 @@ body::before {
       if (ok) showToast('Queue synced.', 'success');
     });
     if (standaloneBtn) standaloneBtn.addEventListener('click', openStandaloneSender);
+  }
+
+  // --------------------------------------------------
+  // Gmail: send approved emails from your own inbox, track replies
+  // --------------------------------------------------
+  const REPLY_CHECK_MS = 10 * 60 * 1000;
+  let gmailState = { checked: false, configured: false, connected: false, email: '', canReadReplies: false, sentToday: 0, dailyCap: 0 };
+  let gmailSending = {};
+  let replyTimer = null;
+
+  function gmailUrl(route) {
+    return getSyncBase() + route + (route.indexOf('?') === -1 ? '?' : '&') + 'key=' + encodeURIComponent(settings.workspaceKey);
+  }
+
+  async function gmailPost(route, body) {
+    const res = await fetch(gmailUrl(route), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    const payload = await res.json().catch(() => ({}));
+    return { ok: res.ok && payload.ok !== false, status: res.status, payload };
+  }
+
+  async function refreshGmailStatus() {
+    if (!syncEnabled() || backendAvailable !== true) {
+      gmailState = { checked: true, configured: false, connected: false, email: '', canReadReplies: false, sentToday: 0, dailyCap: 0 };
+    } else {
+      try {
+        const res = await fetch(gmailUrl('/api/google/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload && payload.ok) {
+          gmailState = {
+            checked: true,
+            configured: !!payload.configured,
+            connected: !!payload.connected,
+            email: payload.email || '',
+            canReadReplies: !!payload.canReadReplies,
+            sentToday: Number(payload.sentToday) || 0,
+            dailyCap: Number(payload.dailyCap) || 0
+          };
+        } else {
+          gmailState = { ...gmailState, checked: true, configured: false, connected: false };
+        }
+      } catch (e) {
+        gmailState = { ...gmailState, checked: true };
+      }
+    }
+    renderGmailCard();
+    renderOutbox();
+    return gmailState;
+  }
+
+  function renderGmailCard() {
+    const status = document.getElementById('gmailStatusText');
+    const meta = document.getElementById('gmailMeta');
+    const connectBtn = document.getElementById('connectGmailBtn');
+    const disconnectBtn = document.getElementById('disconnectGmailBtn');
+    const checkBtn = document.getElementById('checkRepliesBtn');
+    const pill = document.getElementById('gmailPill');
+    if (!status) return;
+    const show = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
+    if (!syncEnabled() || backendAvailable !== true) {
+      status.textContent = 'Turn on sync (above) first. Gmail connects to a shared workspace, so the whole team can send from the inbox you connect.';
+      show(connectBtn, false); show(disconnectBtn, false); show(checkBtn, false);
+      if (pill) { pill.textContent = 'Not connected'; pill.className = 'sync-pill'; }
+      if (meta) meta.textContent = '';
+      return;
+    }
+    if (gmailState.connected) {
+      status.innerHTML = 'Approved emails send from <strong>' + escapeHtml(gmailState.email || 'your Gmail') + '</strong> when someone presses <strong>Send with Gmail</strong>. '
+        + (gmailState.canReadReplies ? 'Replies are checked every 10 minutes: the lead moves to Replied and follow-up reminders stop.' : 'Reply tracking is off because read permission was not granted. Reconnect to turn it on.');
+      show(connectBtn, true); if (connectBtn) connectBtn.textContent = 'Reconnect';
+      show(disconnectBtn, true); show(checkBtn, gmailState.canReadReplies);
+      if (pill) { pill.textContent = 'Connected'; pill.className = 'sync-pill on'; }
+      if (meta) meta.textContent = gmailState.dailyCap ? `${gmailState.sentToday} of ${gmailState.dailyCap} sent today` : '';
+    } else {
+      status.textContent = gmailState.configured
+        ? 'Connect a Gmail or Google Workspace inbox to send approved emails straight from Posterix and track replies automatically. Nothing sends until you press Send.'
+        : 'Gmail sending is not set up on this server yet. The owner adds a Google sign-in key (see GMAIL-SETUP.md), then a Connect button appears here.';
+      show(connectBtn, gmailState.configured); if (connectBtn) connectBtn.textContent = 'Connect Gmail';
+      show(disconnectBtn, false); show(checkBtn, false);
+      if (pill) { pill.textContent = 'Not connected'; pill.className = 'sync-pill'; }
+      if (meta) meta.textContent = '';
+    }
+  }
+
+  async function connectGmail() {
+    if (!syncEnabled()) { showToast('Turn on sync first, then connect Gmail.', 'error'); return; }
+    await syncNow(true);
+    const back = location.origin + location.pathname;
+    window.location.href = gmailUrl('/api/google/connect?return=' + encodeURIComponent(back));
+  }
+
+  async function disconnectGmail() {
+    if (!window.confirm('Disconnect ' + (gmailState.email || 'Gmail') + '? Posterix will stop sending and checking replies for this workspace.')) return;
+    const r = await gmailPost('/api/google/disconnect');
+    showToast(r.ok ? 'Gmail disconnected.' : 'Could not disconnect right now.', r.ok ? 'success' : 'error');
+    refreshGmailStatus();
+  }
+
+  async function sendWithGmail(item) {
+    if (gmailSending[item.id]) return;
+    const to = extractEmail(item.recipient);
+    if (!gmailState.connected) { showToast('Connect Gmail in Accounts first.', 'error'); return; }
+    if (!to || !String(item.subject || '').trim()) { showToast('This email needs an address and a subject. Edit it first.', 'error'); return; }
+    if (!window.confirm(`Send this email now?\n\nFrom: ${gmailState.email}\nTo: ${to}\nSubject: ${item.subject}`)) return;
+    gmailSending[item.id] = true;
+    renderOutbox();
+    try {
+      await syncNow(true); // make sure the server has the approved version
+      const r = await gmailPost('/api/email/send', { id: item.id });
+      await syncNow(true);
+      if (r.ok) {
+        if (r.payload.dailyCap) { gmailState.sentToday = r.payload.sentToday; renderGmailCard(); }
+        pulseOutboxCard(item.id);
+        showToast('Sent from ' + gmailState.email + '.', 'success');
+      } else {
+        if (r.payload.code === 'NOT_CONNECTED') refreshGmailStatus();
+        showToast(r.payload.error || 'Could not send with Gmail.', 'error');
+      }
+    } catch (e) {
+      showToast('Could not reach the server. Nothing was sent.', 'error');
+    } finally {
+      delete gmailSending[item.id];
+      renderOutbox();
+    }
+  }
+
+  async function checkGmailReplies(silent) {
+    if (!gmailState.connected || !gmailState.canReadReplies || !syncEnabled()) return;
+    const hasWaiting = (data.outbox || []).some((m) => m.status === 'sent' && m.gmailThreadId && !m.repliedAt && !m.bouncedAt);
+    if (silent && !hasWaiting) return;
+    try {
+      const r = await gmailPost('/api/email/check-replies');
+      if (!r.ok) { if (!silent) showToast(r.payload.error || 'Could not check replies.', 'error'); return; }
+      const { replies, bounces } = r.payload;
+      if (replies || bounces) await syncNow(true);
+      if (replies || bounces || !silent) {
+        const parts = [];
+        parts.push(replies ? `${replies} new repl${replies === 1 ? 'y' : 'ies'}` : 'No new replies');
+        if (bounces) parts.push(`${bounces} bounced`);
+        showToast(parts.join(', ') + '.', replies ? 'success' : (bounces ? 'error' : 'success'));
+      }
+    } catch (e) {
+      if (!silent) showToast('Could not check replies right now.', 'error');
+    }
+  }
+
+  async function afterSyncStart() {
+    await refreshGmailStatus();
+    clearInterval(replyTimer);
+    if (gmailState.connected) {
+      checkGmailReplies(true);
+      replyTimer = setInterval(function () { checkGmailReplies(true); }, REPLY_CHECK_MS);
+    }
+  }
+
+  function handleGmailReturn() {
+    const params = new URLSearchParams(location.search);
+    const result = params.get('gmail');
+    if (!result) return;
+    params.delete('gmail');
+    const qs = params.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+    const messages = {
+      connected: ['Gmail connected. Approved emails can now be sent from Posterix.', 'success'],
+      cancelled: ['Gmail was not connected.', 'error'],
+      expired: ['That sign-in link expired. Press Connect Gmail again.', 'error'],
+      'missing-permission': ['Gmail needs permission to send. Connect again and allow it.', 'error'],
+      error: ['Could not connect Gmail. Try again.', 'error']
+    };
+    const m = messages[result] || messages.error;
+    if (initTabs.activate) initTabs.activate('accounts', { scroll: false });
+    showToast(m[0], m[1]);
+  }
+
+  function initGmail() {
+    const connectBtn = document.getElementById('connectGmailBtn');
+    const disconnectBtn = document.getElementById('disconnectGmailBtn');
+    const checkBtn = document.getElementById('checkRepliesBtn');
+    if (connectBtn) connectBtn.addEventListener('click', connectGmail);
+    if (disconnectBtn) disconnectBtn.addEventListener('click', disconnectGmail);
+    if (checkBtn) checkBtn.addEventListener('click', () => checkGmailReplies(false));
+    renderGmailCard();
+    handleGmailReturn();
   }
 
   // --------------------------------------------------
@@ -6714,7 +6938,8 @@ body::before {
       renderAll();
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
-      startSyncLoop();
+      initGmail();
+      startSyncLoop().then(afterSyncStart);
     } catch (err) {
       console.error('Posterix init failed', err);
       showToast('Posterix hit a script error. Refresh after the fix.', 'error');
