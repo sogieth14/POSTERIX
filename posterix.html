@@ -2654,6 +2654,89 @@ body::before {
   }
   .dock-indicator { transition: none; }
 }
+
+/* ===========================
+   Campaigns
+   =========================== */
+.campaign-status {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 750;
+}
+.campaign-status-live { background: var(--success-soft); color: var(--success); }
+.campaign-status-paused { background: var(--warn-soft); color: var(--warn); }
+.campaign-status-done { background: var(--info-soft); color: var(--info); }
+.lead-avatar.campaign-type-ugc { background: var(--info-soft); color: var(--info); }
+.lead-avatar.campaign-type-ads { background: var(--warn-soft); color: var(--warn); }
+.campaign-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.campaign-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-alt);
+}
+.campaign-stat span { color: var(--ink-muted); font-size: 11px; font-weight: 700; }
+.campaign-stat strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.campaign-warn {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+.campaign-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+.campaign-items-head h4,
+.campaign-section-title { margin: 0; font-size: 14px; }
+.campaign-section-title { margin: 24px 0 12px; }
+.campaign-items { display: flex; flex-direction: column; gap: 10px; }
+.campaign-item {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.campaign-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.campaign-item-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.campaign-item-field span,
+.campaign-item-value span { color: var(--ink-dim); font-size: 10.5px; font-weight: 700; }
+.campaign-item-field .input,
+.campaign-item-field .select { min-height: 34px; padding: 6px 9px; font-size: 13px; }
+.campaign-item-value { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding-bottom: 6px; }
+.campaign-item-value strong { font-variant-numeric: tabular-nums; }
+.campaign-item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.campaign-item-check { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--ink-muted); }
+.campaign-item-open { color: var(--accent); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -2723,6 +2806,10 @@ body::before {
       <button class="tab" data-tab="outreach" type="button" role="tab" aria-controls="tab-outreach" aria-selected="false" tabindex="-1">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
         <span class="tab-label">Outreach</span>
+      </button>
+      <button class="tab" data-tab="campaigns" type="button" role="tab" aria-controls="tab-campaigns" aria-selected="false" tabindex="-1">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+        <span class="tab-label">Campaigns</span>
       </button>
       <button class="tab" data-tab="clients" type="button" role="tab" aria-controls="tab-clients" aria-selected="false" tabindex="-1">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -3048,6 +3135,146 @@ body::before {
                 <div class="form-actions">
                   <button class="btn btn-primary" id="saveLeadBtn" type="button">Save lead</button>
                   <span class="meta" id="leadSaveMeta"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAMPAIGNS -->
+      <section class="panel" id="tab-campaigns" data-panel="campaigns">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Growth</p>
+            <h2>Campaigns</h2>
+            <p class="panel-sub">Clipping bounties, UGC briefs and paid ads: the brief, who delivers what, approvals and the money, in one place.</p>
+          </div>
+          <button class="btn btn-primary" id="addCampaignBtn" type="button">+ New campaign</button>
+        </div>
+
+        <div class="outreach-layout campaigns-layout">
+          <div class="card outreach-list-card">
+            <div class="card-header">
+              <div>
+                <h3>Your campaigns</h3>
+                <p>Pick one to see its deliverables and what is owed.</p>
+              </div>
+            </div>
+            <div class="card-body card-body-compact">
+              <div class="outreach-filters" id="campaignFilters" role="group" aria-label="Filter campaigns by type"></div>
+              <div id="campaignsList" class="leads-list"></div>
+            </div>
+          </div>
+
+          <div class="card lead-detail-card campaign-detail-card">
+            <div class="card-header">
+              <div>
+                <h3 id="campaignDetailTitle">Campaign</h3>
+                <p id="campaignDetailSub">Pick a campaign to see its brief, deliverables and money.</p>
+              </div>
+              <div class="lead-detail-actions" id="campaignDetailActions" style="display:none;">
+                <button class="btn btn-danger btn-sm" id="deleteCampaignBtn" type="button">Delete</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="campaignEditorEmpty" class="empty-state">
+                <p class="empty-title">No campaign selected</p>
+                <p>Start one for a clipping bounty, a UGC brief or a paid ads push.</p>
+                <button class="btn btn-primary btn-sm mt-16" id="emptyAddCampaignBtn" type="button">New campaign</button>
+              </div>
+
+              <div id="campaignEditor" style="display:none;">
+                <div class="campaign-stats" id="campaignStats"></div>
+
+                <div class="campaign-items-head">
+                  <h4 id="campaignItemsTitle">Clips</h4>
+                  <button class="btn btn-secondary btn-sm" id="addCampaignItemBtn" type="button">+ Add clip</button>
+                </div>
+                <div id="campaignItems" class="campaign-items"></div>
+
+                <h4 class="campaign-section-title">Brief and terms</h4>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="campaignNameInput">Name <span class="req">*</span></label>
+                    <input class="input" id="campaignNameInput" type="text" placeholder="e.g. Podcast clips, December">
+                  </div>
+                  <div class="field">
+                    <label for="campaignTypeInput">Type</label>
+                    <select class="select" id="campaignTypeInput">
+                      <option value="clipping">Clipping</option>
+                      <option value="ugc">UGC</option>
+                      <option value="ads">Paid ads</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="campaignStatusInput">Status</label>
+                    <select class="select" id="campaignStatusInput">
+                      <option value="planning">Planning</option>
+                      <option value="live">Live</option>
+                      <option value="paused">Paused</option>
+                      <option value="done">Done</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="campaignClientInput">Client</label>
+                    <select class="select" id="campaignClientInput"></select>
+                  </div>
+                  <div class="field">
+                    <label for="campaignBrandInput">Brand or marketplace</label>
+                    <input class="input" id="campaignBrandInput" type="text" placeholder="e.g. Whop, Content Rewards, the brand">
+                  </div>
+                  <div class="field">
+                    <label for="campaignPlatformsInput">Platforms</label>
+                    <input class="input" id="campaignPlatformsInput" type="text" placeholder="TikTok, Reels, Shorts">
+                  </div>
+                  <div class="field" data-campaign-only="clipping ugc">
+                    <label for="campaignRateInput" id="campaignRateLabel">Pay per 1,000 views</label>
+                    <input class="input" id="campaignRateInput" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 1.50">
+                  </div>
+                  <div class="field" data-campaign-only="clipping">
+                    <label for="campaignCapInput">Max pay per clip</label>
+                    <input class="input" id="campaignCapInput" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional">
+                  </div>
+                  <div class="field">
+                    <label for="campaignBudgetInput">Budget</label>
+                    <input class="input" id="campaignBudgetInput" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional">
+                  </div>
+                  <div class="field">
+                    <label for="campaignCurrencyInput">Currency</label>
+                    <input class="input" id="campaignCurrencyInput" type="text" maxlength="3" list="campaignCurrencyList" placeholder="USD">
+                    <datalist id="campaignCurrencyList">
+                      <option value="USD"></option>
+                      <option value="NGN"></option>
+                      <option value="EUR"></option>
+                      <option value="GBP"></option>
+                    </datalist>
+                  </div>
+                  <div class="field">
+                    <label for="campaignStartInput">Starts</label>
+                    <input class="input" id="campaignStartInput" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="campaignEndInput">Ends</label>
+                    <input class="input" id="campaignEndInput" type="date">
+                  </div>
+                </div>
+                <div class="field mt-16">
+                  <label for="campaignSourceInput">Source footage or product link</label>
+                  <input class="input" id="campaignSourceInput" type="url" placeholder="https://drive.google.com/...">
+                </div>
+                <div class="field mt-16">
+                  <label for="campaignBriefInput">Brief</label>
+                  <textarea class="textarea" id="campaignBriefInput" rows="5" placeholder="What the content should do, key messages, hooks, do's and don'ts."></textarea>
+                </div>
+                <div class="field mt-16" data-campaign-only="clipping ugc">
+                  <label for="campaignRulesInput">Rules to check before submitting</label>
+                  <textarea class="textarea" id="campaignRulesInput" rows="4" placeholder="One per line, e.g. tag @brand, min 15 seconds, link in bio"></textarea>
+                  <p class="field-hint">When rules are set, each item gets a "Rules checked" box, and unchecked items are flagged.</p>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-primary" id="saveCampaignBtn" type="button">Save campaign</button>
+                  <span class="meta" id="campaignSaveMeta"></span>
                 </div>
               </div>
             </div>
@@ -3534,6 +3761,8 @@ body::before {
       drafts: [],
       accounts: [],
       outbox: [],
+      campaigns: [],
+      campaignItems: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -3567,6 +3796,8 @@ body::before {
     if (!Array.isArray(data.drafts)) data.drafts = [];
     if (!Array.isArray(data.accounts)) data.accounts = [];
     if (!Array.isArray(data.outbox)) data.outbox = [];
+    data.campaigns = (Array.isArray(data.campaigns) ? data.campaigns : []).filter((c) => c && typeof c === 'object').map(normalizeCampaign);
+    data.campaignItems = (Array.isArray(data.campaignItems) ? data.campaignItems : []).filter((it) => it && typeof it === 'object').map(normalizeCampaignItem);
     if (typeof data.promptNotes !== 'string') data.promptNotes = '';
     if (typeof data.promptNotesUpdatedAt !== 'string') data.promptNotesUpdatedAt = '';
     const deleted = {};
@@ -3691,7 +3922,7 @@ body::before {
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'campaigns', 'campaignItems'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -4822,6 +5053,597 @@ body::before {
   }
 
   // --------------------------------------------------
+  // Campaigns (clipping, UGC, paid ads)
+  // --------------------------------------------------
+  // BEGIN POSTERIX CAMPAIGN MATH (pure functions, checked by tests/campaigns.test.mjs)
+  var CAMPAIGN_TYPES = [
+    { id: 'clipping', label: 'Clipping', itemLabel: 'clip', personLabel: 'Account' },
+    { id: 'ugc', label: 'UGC', itemLabel: 'deliverable', personLabel: 'Creator' },
+    { id: 'ads', label: 'Paid ads', itemLabel: 'ad', personLabel: 'Ad set' }
+  ];
+  var CAMPAIGN_STATUSES = [
+    { id: 'planning', label: 'Planning' },
+    { id: 'live', label: 'Live' },
+    { id: 'paused', label: 'Paused' },
+    { id: 'done', label: 'Done' }
+  ];
+  var CAMPAIGN_ITEM_STATUSES = {
+    clipping: [
+      { id: 'draft', label: 'Draft' },
+      { id: 'submitted', label: 'Submitted' },
+      { id: 'approved', label: 'Approved' },
+      { id: 'rejected', label: 'Rejected' },
+      { id: 'paid', label: 'Paid' }
+    ],
+    ugc: [
+      { id: 'briefed', label: 'Briefed' },
+      { id: 'in_review', label: 'In review' },
+      { id: 'changes', label: 'Changes asked' },
+      { id: 'approved', label: 'Approved' },
+      { id: 'posted', label: 'Posted' },
+      { id: 'paid', label: 'Paid' }
+    ],
+    ads: [
+      { id: 'planned', label: 'Planned' },
+      { id: 'live', label: 'Live' },
+      { id: 'paused', label: 'Paused' },
+      { id: 'ended', label: 'Ended' }
+    ]
+  };
+
+  function campaignNumber(value) {
+    var n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  // Money one item has earned (clipping: per 1,000 views up to the per-clip
+  // cap; UGC: its own fee, or the campaign's flat rate).
+  function campaignItemValue(campaign, item) {
+    var c = campaign || {};
+    var it = item || {};
+    if (c.type === 'clipping') {
+      var earned = campaignNumber(it.views) / 1000 * campaignNumber(c.rate);
+      var cap = campaignNumber(c.capPerItem);
+      if (cap && earned > cap) earned = cap;
+      return Math.round(earned * 100) / 100;
+    }
+    if (c.type === 'ugc') {
+      return campaignNumber(it.amount) || campaignNumber(c.rate);
+    }
+    return 0;
+  }
+
+  function campaignSummary(campaign, items) {
+    var c = campaign || {};
+    var list = (Array.isArray(items) ? items : []).filter(function (it) { return it && it.campaignId === c.id; });
+    var s = {
+      items: list.length,
+      views: 0,
+      expected: 0,
+      approved: 0,
+      paid: 0,
+      owed: 0,
+      spend: 0,
+      results: 0,
+      revenue: 0,
+      costPerResult: 0,
+      roas: 0,
+      budgetLeft: 0,
+      rulesMissing: 0
+    };
+    var counted = c.type === 'clipping'
+      ? ['approved', 'paid']
+      : ['approved', 'posted', 'paid'];
+    list.forEach(function (it) {
+      s.views += campaignNumber(it.views);
+      if (c.type === 'ads') {
+        s.spend += campaignNumber(it.spend);
+        s.results += campaignNumber(it.results);
+        s.revenue += campaignNumber(it.revenue);
+        return;
+      }
+      if (it.status === 'rejected') return;
+      var value = campaignItemValue(c, it);
+      s.expected += value;
+      if (counted.indexOf(it.status) >= 0) s.approved += value;
+      if (it.status === 'paid' || it.paid === true) s.paid += value;
+      if (c.rules && !it.rulesOk && it.status !== 'paid') s.rulesMissing += 1;
+    });
+    s.owed = Math.max(0, s.approved - s.paid);
+    if (s.results) s.costPerResult = s.spend / s.results;
+    if (s.spend) s.roas = s.revenue / s.spend;
+    var budget = campaignNumber(c.budget);
+    var used = c.type === 'ads' ? s.spend : s.approved;
+    s.budgetLeft = budget ? budget - used : 0;
+    ['expected', 'approved', 'paid', 'owed', 'spend', 'revenue', 'costPerResult', 'roas', 'budgetLeft'].forEach(function (k) {
+      s[k] = Math.round(s[k] * 100) / 100;
+    });
+    return s;
+  }
+  // END POSTERIX CAMPAIGN MATH
+
+  let selectedCampaignId = '';
+  let campaignTypeFilter = 'all';
+  let campaignEditorDirtyId = '';
+  let campaignEditorShownId = '';
+
+  function campaignTypeMeta(id) {
+    return CAMPAIGN_TYPES.find((t) => t.id === id) || CAMPAIGN_TYPES[0];
+  }
+
+  function campaignStatusMeta(id) {
+    return CAMPAIGN_STATUSES.find((s) => s.id === id) || CAMPAIGN_STATUSES[0];
+  }
+
+  function campaignItemStatuses(type) {
+    return CAMPAIGN_ITEM_STATUSES[type] || CAMPAIGN_ITEM_STATUSES.clipping;
+  }
+
+  function formatMoney(amount, currency) {
+    const code = /^[A-Z]{3}$/.test(currency || '') ? currency : 'USD';
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(amount || 0);
+    } catch (e) {
+      return code + ' ' + (amount || 0).toFixed(2);
+    }
+  }
+
+  function formatCount(n) {
+    try { return new Intl.NumberFormat(undefined, { notation: n >= 100000 ? 'compact' : 'standard' }).format(n || 0); } catch (e) { return String(n || 0); }
+  }
+
+  function normalizeCampaign(c) {
+    const now = new Date().toISOString();
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    return {
+      id: typeof c.id === 'string' ? c.id : uid(),
+      name: str(c.name) || 'Untitled campaign',
+      type: CAMPAIGN_TYPES.some((t) => t.id === c.type) ? c.type : 'clipping',
+      status: CAMPAIGN_STATUSES.some((s) => s.id === c.status) ? c.status : 'planning',
+      clientId: str(c.clientId),
+      brand: str(c.brand),
+      currency: /^[A-Z]{3}$/.test(c.currency || '') ? c.currency : 'USD',
+      rate: num(c.rate),
+      capPerItem: num(c.capPerItem),
+      budget: num(c.budget),
+      startDate: str(c.startDate),
+      endDate: str(c.endDate),
+      platforms: str(c.platforms),
+      sourceLink: str(c.sourceLink),
+      brief: str(c.brief),
+      rules: str(c.rules),
+      createdAt: str(c.createdAt) || now,
+      updatedAt: str(c.updatedAt) || now
+    };
+  }
+
+  function normalizeCampaignItem(it) {
+    const now = new Date().toISOString();
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    return {
+      id: typeof it.id === 'string' ? it.id : uid(),
+      campaignId: str(it.campaignId),
+      title: str(it.title),
+      person: str(it.person),
+      link: str(it.link),
+      status: str(it.status),
+      views: num(it.views),
+      amount: num(it.amount),
+      spend: num(it.spend),
+      results: num(it.results),
+      revenue: num(it.revenue),
+      rulesOk: it.rulesOk === true,
+      paid: it.paid === true,
+      createdAt: str(it.createdAt) || now,
+      updatedAt: str(it.updatedAt) || now
+    };
+  }
+
+  function filteredCampaigns() {
+    const list = data.campaigns.slice().sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    if (campaignTypeFilter === 'all') return list;
+    return list.filter((c) => c.type === campaignTypeFilter);
+  }
+
+  function ensureCampaignSelection() {
+    const visible = filteredCampaigns();
+    if (selectedCampaignId && visible.some((c) => c.id === selectedCampaignId)) return;
+    selectedCampaignId = visible[0] ? visible[0].id : '';
+  }
+
+  function selectedCampaign() {
+    return data.campaigns.find((c) => c.id === selectedCampaignId) || null;
+  }
+
+  function renderCampaignFilters() {
+    const container = document.getElementById('campaignFilters');
+    if (!container) return;
+    const options = [{ id: 'all', label: 'All' }].concat(CAMPAIGN_TYPES);
+    container.innerHTML = options.map((option) => {
+      const count = option.id === 'all'
+        ? data.campaigns.length
+        : data.campaigns.filter((c) => c.type === option.id).length;
+      const active = campaignTypeFilter === option.id;
+      return `<button class="lead-filter ${active ? 'active' : ''}" type="button" data-campaign-filter="${option.id}" aria-pressed="${active}">${option.label}<span>${count}</span></button>`;
+    }).join('');
+    container.querySelectorAll('[data-campaign-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        campaignTypeFilter = btn.getAttribute('data-campaign-filter') || 'all';
+        campaignEditorDirtyId = '';
+        ensureCampaignSelection();
+        renderCampaigns();
+      });
+    });
+  }
+
+  function campaignHeadline(c, s) {
+    if (c.type === 'ads') {
+      return s.spend ? `${formatMoney(s.spend, c.currency)} spent` : 'No spend yet';
+    }
+    if (s.owed) return `${formatMoney(s.owed, c.currency)} owed`;
+    if (s.paid) return `${formatMoney(s.paid, c.currency)} paid`;
+    return `${s.items} ${campaignTypeMeta(c.type).itemLabel}${s.items === 1 ? '' : 's'}`;
+  }
+
+  function renderCampaignList() {
+    const container = document.getElementById('campaignsList');
+    if (!container) return;
+    ensureCampaignSelection();
+    const list = filteredCampaigns();
+    if (!list.length) {
+      const none = data.campaigns.length === 0;
+      container.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">${none ? 'No campaigns yet' : 'No campaigns of this type'}</p>
+          <p>${none ? 'Track a clipping bounty, a UGC brief or a paid ads push: the brief, who delivers what, approvals and the money.' : 'Try another filter, or start a new campaign.'}</p>
+          <button class="btn btn-primary btn-sm mt-16" type="button" data-add-campaign>New campaign</button>
+        </div>`;
+      container.querySelectorAll('[data-add-campaign]').forEach((btn) => btn.addEventListener('click', () => addCampaign()));
+      return;
+    }
+    container.innerHTML = list.map((c) => {
+      const s = campaignSummary(c, data.campaignItems);
+      const type = campaignTypeMeta(c.type);
+      const status = campaignStatusMeta(c.status);
+      const client = data.clients.find((cl) => cl.id === c.clientId);
+      const meta = [client ? client.name : c.brand, c.platforms].filter(Boolean).join(' · ');
+      return `
+        <button type="button" class="lead-card campaign-card ${c.id === selectedCampaignId ? 'selected' : ''}" data-campaign-id="${escapeHtml(c.id)}">
+          <span class="lead-avatar campaign-type-${type.id}" aria-hidden="true">${escapeHtml(type.label.slice(0, 2).toUpperCase())}</span>
+          <span class="lead-card-main">
+            <span class="lead-card-top">
+              <span class="lead-card-name">${escapeHtml(c.name)}</span>
+              <span class="campaign-status campaign-status-${status.id}">${status.label}</span>
+            </span>
+            <span class="lead-card-meta">${escapeHtml(type.label)}${meta ? ' · ' + escapeHtml(meta) : ''}</span>
+            <span class="lead-card-notes">${escapeHtml(campaignHeadline(c, s))}</span>
+          </span>
+        </button>`;
+    }).join('');
+    container.querySelectorAll('[data-campaign-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedCampaignId = btn.getAttribute('data-campaign-id') || '';
+        campaignEditorDirtyId = '';
+        renderCampaigns();
+        const card = document.querySelector('.campaign-detail-card');
+        if (card && window.matchMedia && window.matchMedia('(max-width: 1100px)').matches) {
+          card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        }
+      });
+    });
+    staggerChildren(container, 36);
+  }
+
+  function setFieldVisibility(type) {
+    document.querySelectorAll('[data-campaign-only]').forEach((el) => {
+      const kinds = (el.getAttribute('data-campaign-only') || '').split(' ');
+      el.style.display = kinds.includes(type) ? '' : 'none';
+    });
+    const rateLabel = document.getElementById('campaignRateLabel');
+    if (rateLabel) rateLabel.textContent = type === 'ugc' ? 'Fee per deliverable' : 'Pay per 1,000 views';
+  }
+
+  function renderCampaignEditor() {
+    const empty = document.getElementById('campaignEditorEmpty');
+    const editor = document.getElementById('campaignEditor');
+    const title = document.getElementById('campaignDetailTitle');
+    const sub = document.getElementById('campaignDetailSub');
+    const actions = document.getElementById('campaignDetailActions');
+    const c = selectedCampaign();
+    if (!c) {
+      if (empty) empty.style.display = 'block';
+      if (editor) editor.style.display = 'none';
+      if (actions) actions.style.display = 'none';
+      if (title) title.textContent = 'Campaign';
+      if (sub) sub.textContent = 'Pick a campaign to see its brief, deliverables and money.';
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+    if (editor) editor.style.display = 'block';
+    if (actions) actions.style.display = 'flex';
+    if (title) title.textContent = c.name;
+    if (sub) sub.textContent = `${campaignTypeMeta(c.type).label} campaign · ${campaignStatusMeta(c.status).label}`;
+
+    renderCampaignStats(c);
+    renderCampaignItems(c);
+
+    if (campaignEditorShownId !== c.id) campaignEditorDirtyId = '';
+    campaignEditorShownId = c.id;
+    if (campaignEditorDirtyId === c.id) return;
+
+    const clientSelect = document.getElementById('campaignClientInput');
+    if (clientSelect) {
+      const clients = data.clients.slice().sort((a, b) => a.name.localeCompare(b.name));
+      clientSelect.innerHTML = '<option value="">No client</option>' + clients.map((cl) => `<option value="${escapeHtml(cl.id)}">${escapeHtml(cl.name)}</option>`).join('');
+    }
+    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+    set('campaignNameInput', c.name);
+    set('campaignTypeInput', c.type);
+    set('campaignStatusInput', c.status);
+    set('campaignClientInput', c.clientId);
+    set('campaignBrandInput', c.brand);
+    set('campaignCurrencyInput', c.currency);
+    set('campaignRateInput', c.rate || '');
+    set('campaignCapInput', c.capPerItem || '');
+    set('campaignBudgetInput', c.budget || '');
+    set('campaignStartInput', c.startDate);
+    set('campaignEndInput', c.endDate);
+    set('campaignPlatformsInput', c.platforms);
+    set('campaignSourceInput', c.sourceLink);
+    set('campaignBriefInput', c.brief);
+    set('campaignRulesInput', c.rules);
+    setFieldVisibility(c.type);
+    const meta = document.getElementById('campaignSaveMeta');
+    if (meta) meta.textContent = relativeSavedLabel(c.updatedAt);
+  }
+
+  function renderCampaignStats(c) {
+    const box = document.getElementById('campaignStats');
+    if (!box) return;
+    const s = campaignSummary(c, data.campaignItems);
+    const money = (n) => formatMoney(n, c.currency);
+    let stats;
+    if (c.type === 'ads') {
+      stats = [
+        ['Spend', money(s.spend)],
+        ['Results', formatCount(s.results)],
+        ['Cost per result', s.results ? money(s.costPerResult) : '-'],
+        ['ROAS', s.spend ? s.roas.toFixed(2) + 'x' : '-']
+      ];
+    } else {
+      stats = [
+        [c.type === 'clipping' ? 'Views' : 'Deliverables', c.type === 'clipping' ? formatCount(s.views) : String(s.items)],
+        ['Expected', money(s.expected)],
+        ['Approved', money(s.approved)],
+        ['Owed', money(s.owed)]
+      ];
+    }
+    if (c.budget) stats.push(['Budget left', money(s.budgetLeft)]);
+    box.innerHTML = stats.map(([label, value]) => `<div class="campaign-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('')
+      + (s.rulesMissing ? `<p class="campaign-warn">${s.rulesMissing} ${s.rulesMissing === 1 ? 'item has' : 'items have'} not been checked against the campaign rules.</p>` : '');
+  }
+
+  function campaignItemRow(c, it) {
+    const statuses = campaignItemStatuses(c.type);
+    const type = campaignTypeMeta(c.type);
+    const statusOptions = statuses.map((s) => `<option value="${s.id}" ${s.id === it.status ? 'selected' : ''}>${s.label}</option>`).join('');
+    const field = (name, label, value, extra) => `<label class="campaign-item-field"><span>${label}</span><input class="input input-sm" data-item-field="${name}" value="${escapeHtml(value)}" ${extra || ''}></label>`;
+    const num = (name, label, value) => field(name, label, value ? String(value) : '', 'type="number" min="0" step="any" inputmode="decimal"');
+    let cols = '';
+    if (c.type === 'clipping') {
+      cols = num('views', 'Views', it.views) + `<div class="campaign-item-value"><span>Earned</span><strong>${escapeHtml(formatMoney(campaignItemValue(c, it), c.currency))}</strong></div>`;
+    } else if (c.type === 'ugc') {
+      cols = num('amount', 'Fee', it.amount || '') + num('views', 'Views', it.views);
+    } else {
+      cols = num('spend', 'Spend', it.spend) + num('results', 'Results', it.results) + num('revenue', 'Revenue', it.revenue);
+    }
+    const linkOpen = /^https?:\/\//i.test(it.link) ? `<a class="campaign-item-open" href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
+    const rules = c.rules && c.type !== 'ads'
+      ? `<label class="campaign-item-check"><input type="checkbox" data-item-field="rulesOk" ${it.rulesOk ? 'checked' : ''}> Rules checked</label>`
+      : '';
+    return `
+      <div class="campaign-item" data-item-id="${escapeHtml(it.id)}">
+        <div class="campaign-item-grid">
+          ${field('title', type.itemLabel.charAt(0).toUpperCase() + type.itemLabel.slice(1), it.title, 'placeholder="Name it"')}
+          ${field('person', type.personLabel, it.person, 'placeholder="' + (c.type === 'clipping' ? '@account' : c.type === 'ugc' ? 'Creator name' : 'Ad set') + '"')}
+          ${field('link', 'Link', it.link, 'type="url" placeholder="https://"')}
+          <label class="campaign-item-field"><span>Status</span><select class="select input-sm" data-item-field="status">${statusOptions}</select></label>
+          ${cols}
+        </div>
+        <div class="campaign-item-actions">
+          ${rules}
+          ${linkOpen}
+          <button class="btn btn-ghost btn-sm" type="button" data-item-delete>Remove</button>
+        </div>
+      </div>`;
+  }
+
+  function renderCampaignItems(c) {
+    const box = document.getElementById('campaignItems');
+    const heading = document.getElementById('campaignItemsTitle');
+    const addBtn = document.getElementById('addCampaignItemBtn');
+    if (!box) return;
+    const type = campaignTypeMeta(c.type);
+    if (heading) heading.textContent = c.type === 'clipping' ? 'Clips' : c.type === 'ugc' ? 'Creators and deliverables' : 'Ads';
+    if (addBtn) addBtn.textContent = `+ Add ${type.itemLabel}`;
+    if (box.contains(document.activeElement) && box.dataset.campaignId === c.id) return; // don't clobber typing
+    box.dataset.campaignId = c.id;
+    const items = data.campaignItems.filter((it) => it.campaignId === c.id);
+    if (!items.length) {
+      box.innerHTML = `<p class="field-hint">No ${type.itemLabel}s yet. Add one for each ${c.type === 'clipping' ? 'clip you post' : c.type === 'ugc' ? 'video a creator owes you' : 'ad or creative you run'}.</p>`;
+      return;
+    }
+    box.innerHTML = items.map((it) => campaignItemRow(c, it)).join('');
+  }
+
+  function renderCampaigns() {
+    if (!Array.isArray(data.campaigns)) return;
+    renderCampaignFilters();
+    renderCampaignList();
+    renderCampaignEditor();
+  }
+
+  function addCampaign(type) {
+    const now = new Date().toISOString();
+    const kind = type || (campaignTypeFilter !== 'all' ? campaignTypeFilter : 'clipping');
+    const c = normalizeCampaign({
+      id: uid(),
+      name: `New ${campaignTypeMeta(kind).label} campaign`,
+      type: kind,
+      status: 'planning',
+      clientId: data.activeClientId || '',
+      createdAt: now,
+      updatedAt: now
+    });
+    data.campaigns.push(c);
+    selectedCampaignId = c.id;
+    campaignEditorDirtyId = '';
+    saveData();
+    renderCampaigns();
+    showToast('Campaign created. Add the brief and the money terms.', 'success');
+    const nameInput = document.getElementById('campaignNameInput');
+    if (nameInput) { nameInput.focus(); nameInput.select(); }
+  }
+
+  function saveSelectedCampaign() {
+    const c = selectedCampaign();
+    if (!c) { showToast('Choose a campaign first.', 'error'); return; }
+    const val = (id) => (document.getElementById(id)?.value || '').trim();
+    const name = val('campaignNameInput');
+    if (!name) {
+      showToast('Campaign name is required.', 'error');
+      document.getElementById('campaignNameInput')?.focus();
+      return;
+    }
+    const next = normalizeCampaign({
+      ...c,
+      name,
+      type: val('campaignTypeInput'),
+      status: val('campaignStatusInput'),
+      clientId: val('campaignClientInput'),
+      brand: val('campaignBrandInput'),
+      currency: val('campaignCurrencyInput').toUpperCase(),
+      rate: Number(val('campaignRateInput')) || 0,
+      capPerItem: Number(val('campaignCapInput')) || 0,
+      budget: Number(val('campaignBudgetInput')) || 0,
+      startDate: val('campaignStartInput'),
+      endDate: val('campaignEndInput'),
+      platforms: val('campaignPlatformsInput'),
+      sourceLink: val('campaignSourceInput'),
+      brief: val('campaignBriefInput'),
+      rules: val('campaignRulesInput'),
+      updatedAt: new Date().toISOString()
+    });
+    Object.assign(c, next);
+    campaignEditorDirtyId = '';
+    saveData();
+    renderCampaigns();
+    showToast('Campaign saved.', 'success');
+  }
+
+  function deleteSelectedCampaign() {
+    const c = selectedCampaign();
+    if (!c) return;
+    if (!window.confirm(`Delete "${c.name}" and its tracked items?`)) return;
+    data.campaignItems.filter((it) => it.campaignId === c.id).forEach((it) => recordDeletion(it.id));
+    data.campaignItems = data.campaignItems.filter((it) => it.campaignId !== c.id);
+    data.campaigns = data.campaigns.filter((x) => x.id !== c.id);
+    recordDeletion(c.id);
+    selectedCampaignId = '';
+    campaignEditorDirtyId = '';
+    ensureCampaignSelection();
+    saveData();
+    renderCampaigns();
+    showToast('Campaign deleted.', 'success');
+  }
+
+  function addCampaignItem() {
+    const c = selectedCampaign();
+    if (!c) return;
+    const now = new Date().toISOString();
+    const it = normalizeCampaignItem({
+      id: uid(),
+      campaignId: c.id,
+      status: campaignItemStatuses(c.type)[0].id,
+      createdAt: now,
+      updatedAt: now
+    });
+    data.campaignItems.push(it);
+    saveData();
+    const box = document.getElementById('campaignItems');
+    if (box) box.dataset.campaignId = '';
+    renderCampaigns();
+    const row = document.querySelector(`[data-item-id="${it.id}"] [data-item-field="title"]`);
+    if (row) row.focus();
+  }
+
+  function updateCampaignItemField(itemId, field, target) {
+    const it = data.campaignItems.find((x) => x.id === itemId);
+    if (!it) return;
+    if (field === 'rulesOk') it.rulesOk = !!target.checked;
+    else if (['views', 'amount', 'spend', 'results', 'revenue'].includes(field)) {
+      const n = Number(target.value);
+      it[field] = Number.isFinite(n) && n > 0 ? n : 0;
+    } else it[field] = String(target.value || '').trim();
+    if (field === 'status') it.paid = it.status === 'paid';
+    it.updatedAt = new Date().toISOString();
+    saveData();
+    const c = selectedCampaign();
+    if (!c) return;
+    renderCampaignStats(c);
+    renderCampaignList();
+    if (field === 'views' && c.type === 'clipping') {
+      const valueEl = target.closest('.campaign-item')?.querySelector('.campaign-item-value strong');
+      if (valueEl) valueEl.textContent = formatMoney(campaignItemValue(c, it), c.currency);
+    }
+    if (field === 'link') {
+      const box = document.getElementById('campaignItems');
+      if (box) { box.dataset.campaignId = ''; renderCampaignItems(c); }
+    }
+  }
+
+  function initCampaigns() {
+    document.getElementById('addCampaignBtn')?.addEventListener('click', () => addCampaign());
+    document.getElementById('emptyAddCampaignBtn')?.addEventListener('click', () => addCampaign());
+    document.getElementById('saveCampaignBtn')?.addEventListener('click', saveSelectedCampaign);
+    document.getElementById('deleteCampaignBtn')?.addEventListener('click', deleteSelectedCampaign);
+    document.getElementById('addCampaignItemBtn')?.addEventListener('click', addCampaignItem);
+    const typeInput = document.getElementById('campaignTypeInput');
+    if (typeInput) typeInput.addEventListener('change', () => setFieldVisibility(typeInput.value));
+    ['campaignNameInput', 'campaignTypeInput', 'campaignStatusInput', 'campaignClientInput', 'campaignBrandInput', 'campaignCurrencyInput', 'campaignRateInput', 'campaignCapInput', 'campaignBudgetInput', 'campaignStartInput', 'campaignEndInput', 'campaignPlatformsInput', 'campaignSourceInput', 'campaignBriefInput', 'campaignRulesInput'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const markDirty = () => { if (selectedCampaignId) campaignEditorDirtyId = selectedCampaignId; };
+      field.addEventListener('input', markDirty);
+      field.addEventListener('change', markDirty);
+    });
+    const box = document.getElementById('campaignItems');
+    if (box) {
+      box.addEventListener('change', (event) => {
+        const target = event.target;
+        const row = target.closest('[data-item-id]');
+        const field = target.getAttribute('data-item-field');
+        if (!row || !field) return;
+        updateCampaignItemField(row.getAttribute('data-item-id'), field, target);
+      });
+      box.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-item-delete]');
+        if (!btn) return;
+        const row = btn.closest('[data-item-id]');
+        const id = row && row.getAttribute('data-item-id');
+        if (!id) return;
+        data.campaignItems = data.campaignItems.filter((it) => it.id !== id);
+        recordDeletion(id);
+        saveData();
+        box.dataset.campaignId = '';
+        renderCampaigns();
+      });
+    }
+  }
+
+  // --------------------------------------------------
   // Drafts
   // --------------------------------------------------
   function renderDraftsHeader() {
@@ -5207,7 +6029,7 @@ body::before {
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           throw new Error('Invalid file format.');
         }
-        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId'];
+        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId', 'campaigns', 'campaignItems'];
         const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
         if (!hasKnownKey) throw new Error('Not a Posterix backup.');
 
@@ -6165,6 +6987,7 @@ body::before {
   function renderAll() {
     renderClients();
     renderOutreach();
+    renderCampaigns();
     renderDraftsHeader();
     renderDraftsList();
     renderAccounts();
@@ -6290,6 +7113,7 @@ body::before {
       initDataActions();
       initClients();
       initOutreach();
+      initCampaigns();
       initDrafts();
       initAccounts();
       initOutbox();
