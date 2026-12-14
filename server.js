@@ -76,13 +76,19 @@ function readBody(req) {
 
 // The API lives in lib/api.js (shared with the Cloudflare worker and Vercel).
 // Here it is backed by one JSON file per workspace next to this script.
+// Other keys (Gmail connection, send counters) get their own "~" file names,
+// which a workspace key can never produce.
+function fileForStorageKey(storageKey) {
+  if (/^workspace:/.test(storageKey)) return keyFileFor(storageKey.replace(/^workspace:/, ''));
+  return path.join(ROOT, 'posterix-data-~' + String(storageKey).replace(/[^a-zA-Z0-9_-]/g, '_') + '.json');
+}
 const fileStore = {
   get: async (storageKey) => {
-    const file = keyFileFor(storageKey.replace(/^workspace:/, ''));
+    const file = fileForStorageKey(storageKey);
     try { return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null; } catch (e) { return null; }
   },
   put: async (storageKey, text) => {
-    fs.writeFileSync(keyFileFor(storageKey.replace(/^workspace:/, '')), text, 'utf8');
+    fs.writeFileSync(fileForStorageKey(storageKey), text, 'utf8');
   }
 };
 const apiModule = import('./lib/api.js');
@@ -90,8 +96,8 @@ const apiModule = import('./lib/api.js');
 async function handleApiRequest(req, res, url) {
   const { handleApi } = await apiModule;
   const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req);
-  const request = new Request(url.toString(), { method: req.method, headers: { 'Content-Type': 'application/json' }, body });
-  const response = await handleApi(request, fileStore);
+  const request = new Request(url.toString(), { method: req.method, headers: { 'Content-Type': 'application/json' }, body, redirect: 'manual' });
+  const response = await handleApi(request, fileStore, process.env);
   const headers = {};
   response.headers.forEach((value, name) => { headers[name] = value; });
   send(res, response.status, Buffer.from(await response.arrayBuffer()), headers);

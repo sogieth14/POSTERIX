@@ -21,7 +21,7 @@ export default {
 
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       try {
-        return await handleApi(request, kvStore(env));
+        return await handleApi(request, kvStore(env), env);
       } catch (err) {
         return json(500, { ok: false, error: 'Posterix server error: ' + (err && err.message ? err.message : 'unknown') });
       }

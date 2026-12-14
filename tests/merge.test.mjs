@@ -70,4 +70,10 @@ test('prompt notes: newest wins', () => {
   assert.equal(m.promptNotes, 'b');
 });
 
+test('templates saved on two devices are both kept, deletes stick', () => {
+  const tp = (id, m) => ({ id, name: id, body: 'x', createdAt: t(0), updatedAt: t(m) });
+  const m = mergeWorkspaces({ templates: [tp('a', 1)] }, { templates: [tp('b', 1), tp('c', 1)], deleted: { c: t(3) } });
+  assert.deepEqual(m.templates.map((x) => x.id).sort(), ['a', 'b']);
+});
+
 console.log(`\n${passed} tests passed`);
