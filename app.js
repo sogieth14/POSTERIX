@@ -66,6 +66,7 @@
       templates: [],
       campaigns: [],
       campaignItems: [],
+      leadLists: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -73,6 +74,28 @@
       updatedAt: new Date().toISOString()
     };
   }
+  function normalizeLead(l) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    return {
+      id: typeof l.id === 'string' ? l.id : uid(),
+      name: typeof l.name === 'string' ? l.name : 'Untitled lead',
+      handle: str(l.handle),
+      platform: str(l.platform),
+      stage: ['new', 'warm', 'replied', 'won', 'lost'].includes(l.stage) ? l.stage : 'new',
+      notes: str(l.notes),
+      listId: str(l.listId),
+      email: str(l.email),
+      company: str(l.company),
+      role: str(l.role),
+      website: str(l.website),
+      signal: str(l.signal),
+      detail: str(l.detail),
+      skippedAt: str(l.skippedAt),
+      createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
+      updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
+    };
+  }
+
   function normalizeData(raw) {
     const base = defaultData();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -100,6 +123,7 @@
     if (!Array.isArray(data.accounts)) data.accounts = [];
     if (!Array.isArray(data.outbox)) data.outbox = [];
     if (!Array.isArray(data.templates)) data.templates = [];
+    data.leadLists = (Array.isArray(data.leadLists) ? data.leadLists : []).filter((l) => l && typeof l === 'object').map(normalizeLeadList);
     data.campaigns = (Array.isArray(data.campaigns) ? data.campaigns : []).filter((c) => c && typeof c === 'object').map(normalizeCampaign);
     data.campaignItems = (Array.isArray(data.campaignItems) ? data.campaignItems : []).filter((it) => it && typeof it === 'object').map(normalizeCampaignItem);
     if (typeof data.promptNotes !== 'string') data.promptNotes = '';
@@ -145,16 +169,7 @@
     // Ensure leads have required fields.
     data.leads = data.leads
       .filter((l) => l && typeof l === 'object')
-      .map((l) => ({
-        id: typeof l.id === 'string' ? l.id : uid(),
-        name: typeof l.name === 'string' ? l.name : 'Untitled lead',
-        handle: typeof l.handle === 'string' ? l.handle : '',
-        platform: typeof l.platform === 'string' ? l.platform : '',
-        stage: ['new', 'warm', 'replied', 'won', 'lost'].includes(l.stage) ? l.stage : 'new',
-        notes: typeof l.notes === 'string' ? l.notes : '',
-        createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
-        updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
-      }));
+      .map(normalizeLead);
 
     // Ensure accounts have required fields.
     data.accounts = data.accounts
@@ -252,7 +267,7 @@
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -1256,10 +1271,16 @@
     if (platformInput) platformInput.value = lead.platform || '';
     if (stageInput) stageInput.value = leadStageMeta(lead.stage).id;
     if (notesInput) notesInput.value = lead.notes || '';
+    renderListSelect();
+    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail']].forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = lead[key] || '';
+    });
     if (saveMeta) saveMeta.textContent = relativeSavedLabel(lead.updatedAt);
   }
 
   function renderOutreach() {
+    renderLeadLists();
     renderOutreachFilters();
     renderLeadsList();
     renderLeadEditor();
@@ -1275,6 +1296,7 @@
       platform: '',
       stage: 'new',
       notes: '',
+      listId: selectedListId || '',
       createdAt: now,
       updatedAt: now
     };
@@ -1313,6 +1335,10 @@
     lead.platform = platform;
     lead.stage = LEAD_STAGES.some((item) => item.id === stage) ? stage : 'new';
     lead.notes = notes;
+    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail']].forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (el) lead[key] = String(el.value || '').trim();
+    });
     lead.updatedAt = new Date().toISOString();
     leadEditorDirtyId = '';
     saveData();
@@ -1352,7 +1378,8 @@
     if (channelEl) {
       if (platform.includes('linkedin')) channelEl.value = 'LinkedIn DM';
       else if (platform.includes('email') || extractEmail(lead.handle)) channelEl.value = 'Email';
-      else if (platform.includes('instagram')) channelEl.value = 'Other';
+      else if (platform.includes('instagram')) channelEl.value = 'Instagram DM';
+      else if (platform.includes('tiktok')) channelEl.value = 'TikTok DM';
       else if (!platform || platform.includes('x') || platform.includes('twitter')) channelEl.value = 'X DM';
       else channelEl.value = 'Other';
     }
@@ -1374,7 +1401,7 @@
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedLead);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedLead);
     if (messageBtn) messageBtn.addEventListener('click', messageSelectedLead);
-    ['leadNameInput', 'leadHandleInput', 'leadPlatformInput', 'leadStageInput', 'leadNotesInput'].forEach((fieldId) => {
+    ['leadNameInput', 'leadHandleInput', 'leadPlatformInput', 'leadStageInput', 'leadNotesInput', 'leadListInput', 'leadEmailInput', 'leadCompanyInput', 'leadRoleInput', 'leadWebsiteInput', 'leadSignalInput', 'leadDetailInput'].forEach((fieldId) => {
       const field = document.getElementById(fieldId);
       if (!field) return;
       const markDirty = () => { if (selectedLeadId) leadEditorDirtyId = selectedLeadId; };
@@ -1975,6 +2002,394 @@
   }
 
   // --------------------------------------------------
+  // Sniper lists + daily DM queue (sent by hand)
+  // --------------------------------------------------
+  // BEGIN POSTERIX OUTREACH QUEUE (pure functions, checked by tests/outreach.test.mjs)
+  var LEAD_CSV_COLUMNS = ['name', 'handle', 'platform', 'email', 'company', 'role', 'website', 'signal', 'detail'];
+
+  function splitCsvLine(line, sep) {
+    var out = [];
+    var cur = '';
+    var quoted = false;
+    for (var i = 0; i < line.length; i += 1) {
+      var ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+        else if (ch === '"') quoted = false;
+        else cur += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === sep) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  // Turns pasted rows (CSV or tab-separated, from a sheet) into lead fields.
+  // A header row is used when it names known columns; otherwise columns are
+  // read in LEAD_CSV_COLUMNS order.
+  function parseLeadRows(text) {
+    var lines = String(text || '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (!lines.length) return [];
+    var sep = lines[0].indexOf('\t') >= 0 ? '\t' : ',';
+    var first = splitCsvLine(lines[0], sep).map(function (h) { return h.toLowerCase().replace(/[^a-z]/g, ''); });
+    var aliases = { fullname: 'name', firstname: 'name', username: 'handle', instagram: 'handle', twitter: 'handle', x: 'handle', emailaddress: 'email', mail: 'email', title: 'role', jobtitle: 'role', site: 'website', url: 'website', trigger: 'signal', hook: 'detail', note: 'detail', notes: 'detail' };
+    var mapped = first.map(function (h) { return LEAD_CSV_COLUMNS.indexOf(h) >= 0 ? h : (aliases[h] || ''); });
+    var hasHeader = mapped.filter(Boolean).length >= 2 || mapped[0] === 'name';
+    var columns = hasHeader ? mapped : LEAD_CSV_COLUMNS;
+    var rows = hasHeader ? lines.slice(1) : lines;
+    return rows.map(function (line) {
+      var cells = splitCsvLine(line, sep);
+      var lead = {};
+      columns.forEach(function (col, i) { if (col && cells[i]) lead[col] = cells[i]; });
+      if (!lead.email && lead.handle && /@[^\s@]+\.[^\s@]+$/.test(lead.handle) && lead.handle.indexOf('@') > 0) {
+        lead.email = lead.handle;
+      }
+      return lead;
+    }).filter(function (lead) { return lead.name || lead.handle || lead.email; });
+  }
+
+  // The people to contact today from one list: never contacted, still New,
+  // oldest first, up to the daily target minus what was already sent today.
+  function buildDailyQueue(leads, outbox, listId, target, todayIso) {
+    var contacted = {};
+    var sentToday = 0;
+    (outbox || []).forEach(function (m) {
+      if (!m || !m.leadId) return;
+      contacted[m.leadId] = true;
+      if (m.status === 'sent' && String(m.sentAt || '').slice(0, 10) === todayIso && !m.followUpOf) {
+        var lead = (leads || []).find(function (l) { return l.id === m.leadId; });
+        if (lead && lead.listId === listId) sentToday += 1;
+      }
+    });
+    var waiting = (leads || []).filter(function (l) {
+      return l && l.listId === listId && l.stage === 'new' && !contacted[l.id] && !l.skippedAt;
+    }).sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
+    var room = Math.max(0, (Number(target) || 0) - sentToday);
+    return { sentToday: sentToday, waiting: waiting.length, queue: waiting.slice(0, room) };
+  }
+
+  function leadProfileUrl(lead) {
+    var l = lead || {};
+    var handle = String(l.handle || '').trim();
+    if (/^https?:\/\//i.test(handle)) return handle;
+    var bare = handle.replace(/^@/, '');
+    var platform = String(l.platform || '').toLowerCase();
+    if (!bare) return /^https?:\/\//i.test(l.website || '') ? l.website : '';
+    if (platform.indexOf('instagram') >= 0) return 'https://www.instagram.com/' + encodeURIComponent(bare) + '/';
+    if (platform.indexOf('tiktok') >= 0) return 'https://www.tiktok.com/@' + encodeURIComponent(bare);
+    if (platform.indexOf('linkedin') >= 0) return 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(l.name || bare);
+    if (platform === 'x' || platform.indexOf('twitter') >= 0 || platform.indexOf('x ') === 0) return 'https://x.com/' + encodeURIComponent(bare);
+    return '';
+  }
+
+  function channelForLead(lead) {
+    var platform = String((lead && lead.platform) || '').toLowerCase();
+    if (platform.indexOf('email') >= 0) return 'Email';
+    if (platform.indexOf('linkedin') >= 0) return 'LinkedIn DM';
+    if (platform.indexOf('instagram') >= 0) return 'Instagram DM';
+    if (platform.indexOf('tiktok') >= 0) return 'TikTok DM';
+    if (platform === 'x' || platform.indexOf('twitter') >= 0) return 'X DM';
+    return 'Other';
+  }
+  // END POSTERIX OUTREACH QUEUE
+
+  const DEFAULT_LIST_OPENER = 'Hey {first_name}! {detail}\n\nSaw that {signal}. We help {avatar} with {offer}. Worth a quick chat?';
+  let selectedListId = '';
+  let listEditorDirtyId = '';
+
+  function normalizeLeadList(l) {
+    const now = new Date().toISOString();
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const target = Number(l.dailyTarget);
+    return {
+      id: typeof l.id === 'string' ? l.id : uid(),
+      name: str(l.name) || 'Untitled list',
+      signal: str(l.signal),
+      avatar: str(l.avatar),
+      offer: str(l.offer),
+      opener: typeof l.opener === 'string' ? l.opener : DEFAULT_LIST_OPENER,
+      dailyTarget: Number.isFinite(target) && target > 0 ? Math.min(Math.round(target), 200) : 20,
+      createdAt: str(l.createdAt) || now,
+      updatedAt: str(l.updatedAt) || now
+    };
+  }
+
+  function selectedList() {
+    return (data.leadLists || []).find((l) => l.id === selectedListId) || null;
+  }
+
+  function listOpenerFor(list, lead) {
+    const firstSentence = (text) => String(text || '').trim().replace(/\s+/g, ' ');
+    const values = {
+      signal: firstSentence(lead.signal || list.signal),
+      detail: firstSentence(lead.detail),
+      avatar: firstSentence(list.avatar),
+      offer: firstSentence(list.offer),
+      company: firstSentence(lead.company),
+      role: firstSentence(lead.role)
+    };
+    let text = String(list.opener || DEFAULT_LIST_OPENER).replace(/\{(signal|detail|avatar|offer|company|role)\}/g, (w, key) => values[key] || '');
+    text = fillPlaceholders(text, lead, lead.handle);
+    // Tidy gaps left by empty fields ("saw . " -> "").
+    return text.replace(/ +([.,!?])/g, '$1').replace(/\bSaw that\s*\.\s*/i, '').replace(/^(Hey [^,\n]*), *\n/, '$1,\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
+  }
+
+  function aiPromptFor(list, lead) {
+    return [
+      'Write a short, friendly first DM (under 60 words) to this person. No hype, no emoji, one clear question at the end.',
+      '',
+      `Who we help: ${list.avatar || '(not set)'}`,
+      `What we offer them first: ${list.offer || '(not set)'}`,
+      `Why now (list signal): ${list.signal || '(not set)'}`,
+      '',
+      `Name: ${lead.name || ''}`,
+      lead.role || lead.company ? `Role / company: ${[lead.role, lead.company].filter(Boolean).join(' at ')}` : '',
+      lead.platform ? `Platform: ${lead.platform}` : '',
+      lead.website ? `Website: ${lead.website}` : '',
+      lead.signal ? `Their timing signal: ${lead.signal}` : '',
+      lead.detail ? `Personal detail to mention: ${lead.detail}` : ''
+    ].filter((line, i, all) => line !== '' || (all[i - 1] !== '')).join('\n').trim();
+  }
+
+  function renderListSelect() {
+    const select = document.getElementById('leadListSelect');
+    if (!select) return;
+    const lists = (data.leadLists || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    if (selectedListId && !lists.some((l) => l.id === selectedListId)) selectedListId = '';
+    if (!selectedListId && lists[0]) selectedListId = lists[0].id;
+    select.innerHTML = lists.length
+      ? lists.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)} (${data.leads.filter((x) => x.listId === l.id).length})</option>`).join('')
+      : '<option value="">No lists yet</option>';
+    select.value = selectedListId;
+    const leadListInput = document.getElementById('leadListInput');
+    if (leadListInput) {
+      const current = leadListInput.value;
+      leadListInput.innerHTML = '<option value="">No list</option>' + lists.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join('');
+      leadListInput.value = current;
+    }
+  }
+
+  function renderListEditor() {
+    const list = selectedList();
+    const editor = document.getElementById('leadListEditor');
+    const empty = document.getElementById('leadListEmpty');
+    if (editor) editor.style.display = list ? '' : 'none';
+    if (empty) empty.style.display = list ? 'none' : '';
+    if (!list || listEditorDirtyId === list.id) return;
+    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+    set('listNameInput', list.name);
+    set('listSignalInput', list.signal);
+    set('listAvatarInput', list.avatar);
+    set('listOfferInput', list.offer);
+    set('listTargetInput', String(list.dailyTarget));
+    set('listOpenerInput', list.opener);
+  }
+
+  function renderDmQueue(force) {
+    const box = document.getElementById('dmQueue');
+    const progress = document.getElementById('dmQueueProgress');
+    if (!box) return;
+    const list = selectedList();
+    if (!list) {
+      box.innerHTML = '<p class="field-hint">Create a list to get a daily queue of people to message.</p>';
+      if (progress) progress.textContent = '';
+      return;
+    }
+    if (!force && document.activeElement && document.activeElement.classList.contains('dm-message') && box.contains(document.activeElement)) return; // keep edits while typing
+    const q = buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO());
+    if (progress) progress.textContent = `${q.sentToday} of ${list.dailyTarget} sent today · ${q.waiting} waiting in this list`;
+    if (!q.queue.length) {
+      box.innerHTML = `<p class="field-hint">${q.waiting ? 'Daily target reached. Nice work. Follow-ups show up in the Outbox when they are due.' : 'Nobody new left in this list. Add or paste more people below.'}</p>`;
+      return;
+    }
+    box.innerHTML = q.queue.map((lead) => {
+      const url = leadProfileUrl(lead);
+      const meta = [lead.handle, lead.platform, [lead.role, lead.company].filter(Boolean).join(' at ')].filter(Boolean).join(' · ');
+      return `
+        <div class="dm-row" data-queue-lead="${escapeHtml(lead.id)}">
+          <div class="dm-row-head">
+            <div>
+              <strong>${escapeHtml(lead.name || lead.handle || 'Unnamed')}</strong>
+              <span>${escapeHtml(meta)}</span>
+            </div>
+            ${lead.signal ? `<span class="dm-signal">${escapeHtml(lead.signal)}</span>` : ''}
+          </div>
+          <textarea class="textarea dm-message" rows="5" aria-label="Message to ${escapeHtml(lead.name || 'this lead')}">${escapeHtml(listOpenerFor(list, lead))}</textarea>
+          <div class="dm-row-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-queue-action="copy-open">${url ? 'Copy &amp; open profile' : 'Copy message'}</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-queue-action="sent">Mark sent</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="prompt">Copy AI prompt</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="skip">Skip</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderLeadLists(force) {
+    if (!Array.isArray(data.leadLists)) return;
+    renderListSelect();
+    renderListEditor();
+    renderDmQueue(force);
+  }
+
+  function addLeadList() {
+    const now = new Date().toISOString();
+    const list = normalizeLeadList({ id: uid(), name: 'New list', createdAt: now, updatedAt: now });
+    data.leadLists.push(list);
+    selectedListId = list.id;
+    listEditorDirtyId = '';
+    saveData();
+    renderLeadLists();
+    showToast('List created. Name the timing signal and who it is for.', 'success');
+    const el = document.getElementById('listNameInput');
+    if (el) { el.focus(); el.select(); }
+  }
+
+  function saveLeadList() {
+    const list = selectedList();
+    if (!list) return;
+    const val = (id) => (document.getElementById(id)?.value || '');
+    Object.assign(list, normalizeLeadList({
+      ...list,
+      name: val('listNameInput').trim(),
+      signal: val('listSignalInput').trim(),
+      avatar: val('listAvatarInput').trim(),
+      offer: val('listOfferInput').trim(),
+      dailyTarget: Number(val('listTargetInput')),
+      opener: val('listOpenerInput').trim() || DEFAULT_LIST_OPENER,
+      updatedAt: new Date().toISOString()
+    }));
+    listEditorDirtyId = '';
+    saveData();
+    renderLeadLists();
+    showToast('List saved.', 'success');
+  }
+
+  function deleteLeadList() {
+    const list = selectedList();
+    if (!list) return;
+    if (!window.confirm(`Delete the list "${list.name}"? Its people stay in your pipeline.`)) return;
+    data.leads.forEach((l) => { if (l.listId === list.id) { l.listId = ''; l.updatedAt = new Date().toISOString(); } });
+    data.leadLists = data.leadLists.filter((l) => l.id !== list.id);
+    recordDeletion(list.id);
+    selectedListId = '';
+    listEditorDirtyId = '';
+    saveData();
+    renderOutreach();
+  }
+
+  function importLeadsToList() {
+    const list = selectedList();
+    const input = document.getElementById('listImportInput');
+    if (!list || !input) return;
+    const rows = parseLeadRows(input.value);
+    if (!rows.length) { showToast('Paste rows with at least a name, handle or email.', 'error'); return; }
+    const seen = new Set(data.leads.map((l) => (l.email || l.handle || '').toLowerCase()).filter(Boolean));
+    let added = 0;
+    let dupes = 0;
+    const now = new Date().toISOString();
+    rows.forEach((row, i) => {
+      const key = (row.email || row.handle || '').toLowerCase();
+      if (key && seen.has(key)) { dupes += 1; return; }
+      if (key) seen.add(key);
+      const stamp = new Date(Date.parse(now) + i).toISOString();
+      data.leads.push(normalizeLead({ id: uid(), name: row.name || row.handle || row.email, stage: 'new', listId: list.id, ...row, createdAt: stamp, updatedAt: stamp }));
+      added += 1;
+    });
+    input.value = '';
+    saveData();
+    renderOutreach();
+    renderToday();
+    showToast(`Added ${added} ${added === 1 ? 'person' : 'people'}${dupes ? `, skipped ${dupes} already in your pipeline` : ''}.`, 'success');
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => false);
+    return Promise.resolve(false);
+  }
+
+  function markQueueSent(lead, message) {
+    const now = new Date().toISOString();
+    data.outbox.unshift({
+      id: uid(),
+      accountId: '',
+      channel: channelForLead(lead),
+      recipient: lead.email && channelForLead(lead) === 'Email' ? lead.email : (lead.handle || lead.name),
+      message,
+      status: 'sent',
+      createdAt: now,
+      updatedAt: now,
+      approvedAt: now,
+      sentAt: now,
+      sendRequestedAt: '',
+      sendError: '',
+      subject: '',
+      leadId: lead.id,
+      followUpDays: 3,
+      followUpOf: '',
+      followUpStep: 0,
+      followUpClosedAt: '',
+      repliedAt: '',
+      bouncedAt: '',
+      sentVia: 'manual',
+      sentFrom: '',
+      gmailMessageId: '',
+      gmailThreadId: '',
+      rfcMessageId: ''
+    });
+    lead.stage = 'warm';
+    lead.updatedAt = now;
+    saveData();
+    renderOutreach();
+    renderDmQueue(true);
+    renderOutbox();
+    renderToday();
+    showToast('Logged as sent. A follow-up comes due in 3 days if they do not reply.', 'success');
+  }
+
+  function handleQueueAction(event) {
+    const btn = event.target.closest('[data-queue-action]');
+    if (!btn) return;
+    const row = btn.closest('[data-queue-lead]');
+    const lead = row && data.leads.find((l) => l.id === row.getAttribute('data-queue-lead'));
+    const list = selectedList();
+    if (!lead || !list) return;
+    const message = (row.querySelector('.dm-message')?.value || '').trim();
+    const action = btn.getAttribute('data-queue-action');
+    if (action === 'copy-open') {
+      copyToClipboard(message).then((ok) => showToast(ok ? 'Message copied. Paste it, send it, then click Mark sent.' : 'Copy the message from the box, send it, then click Mark sent.', 'success'));
+      const url = leadProfileUrl(lead);
+      if (url) window.open(url, '_blank', 'noopener');
+    } else if (action === 'prompt') {
+      copyToClipboard(aiPromptFor(list, lead)).then((ok) => showToast(ok ? 'AI prompt copied. Paste it into your AI tool, then paste its draft here.' : 'Could not reach the clipboard in this browser.', ok ? 'success' : 'error'));
+    } else if (action === 'sent') {
+      if (!message) { showToast('Write the message first.', 'error'); return; }
+      markQueueSent(lead, message);
+    } else if (action === 'skip') {
+      lead.skippedAt = new Date().toISOString();
+      lead.updatedAt = lead.skippedAt;
+      saveData();
+      renderDmQueue(true);
+    }
+  }
+
+  function initLeadLists() {
+    document.getElementById('addLeadListBtn')?.addEventListener('click', addLeadList);
+    document.getElementById('emptyAddLeadListBtn')?.addEventListener('click', addLeadList);
+    document.getElementById('saveLeadListBtn')?.addEventListener('click', saveLeadList);
+    document.getElementById('deleteLeadListBtn')?.addEventListener('click', deleteLeadList);
+    document.getElementById('listImportBtn')?.addEventListener('click', importLeadsToList);
+    document.getElementById('dmQueue')?.addEventListener('click', handleQueueAction);
+    const select = document.getElementById('leadListSelect');
+    if (select) select.addEventListener('change', () => { selectedListId = select.value; listEditorDirtyId = ''; renderLeadLists(); });
+    ['listNameInput', 'listSignalInput', 'listAvatarInput', 'listOfferInput', 'listTargetInput', 'listOpenerInput'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => { if (selectedListId) listEditorDirtyId = selectedListId; });
+    });
+  }
+
+  // --------------------------------------------------
   // Drafts
   // --------------------------------------------------
   function renderDraftsHeader() {
@@ -2360,7 +2775,7 @@
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           throw new Error('Invalid file format.');
         }
-        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId', 'templates', 'campaigns', 'campaignItems'];
+        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId', 'templates', 'campaigns', 'campaignItems', 'leadLists'];
         const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
         if (!hasKnownKey) throw new Error('Not a Posterix backup.');
 
@@ -4002,6 +4417,7 @@
       initDataActions();
       initClients();
       initOutreach();
+      initLeadLists();
       initCampaigns();
       initDrafts();
       initAccounts();
