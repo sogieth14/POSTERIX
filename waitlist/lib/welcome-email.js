@@ -17,6 +17,7 @@ function welcomeEmail({ siteUrl, replyTo }) {
     "The Posterix team",
     siteUrl,
     "",
+    "Posterix from Subaru Labs. Privacy: " + siteUrl + "/privacy",
     `Don't want these emails? Reply with "unsubscribe"${replyTo ? ` or write to ${replyTo}` : ""} and we'll remove you.`,
   ].join("\n");
 
@@ -41,7 +42,7 @@ function welcomeEmail({ siteUrl, replyTo }) {
 <a href="${siteUrl}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#a3154f;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">Visit posterix</a>
 </td></tr>
 </table>
-<p style="max-width:520px;margin:18px auto 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#76697b;">You’re getting this because you joined the Posterix waitlist. Don’t want these emails? Reply with “unsubscribe” and we’ll remove you.</p>
+<p style="max-width:520px;margin:18px auto 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#76697b;">You’re getting this because you joined the Posterix waitlist. Don’t want these emails? Reply with “unsubscribe” and we’ll remove you.<br>Posterix from Subaru Labs · <a href="${siteUrl}/privacy" style="color:inherit;">Privacy</a></p>
 </td></tr></table>
 </body></html>`;
 
