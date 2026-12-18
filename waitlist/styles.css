@@ -1,11 +1,16 @@
 :root {
-  --bg: #0b0810;
-  --card: #150f1b;
-  --card-2: #1c1424;
+  /* Dark ash background (experiment, Dec 2026). Old values: bg #0b0810, card #150f1b, card-2 #1c1424 */
+  --bg: #1b1a19;
+  --bg-rgb: 27, 26, 25;
+  --card: #262422;
+  --card-rgb: 38, 36, 34;
+  --card-2: #2d2b28;
+  --rail: #211f1e;
+  --faint: #958f87;
   --line: rgba(224, 98, 143, 0.14);
   --line-soft: rgba(255, 255, 255, 0.07);
-  --text: #f2eaf0;
-  --muted: #a99bab;
+  --text: #f1ede8;
+  --muted: #aca59c;
   --mag: #a3154f;
   --mag-deep: #6e0c35;
   --mag-light: #e0628f;
@@ -48,7 +53,7 @@ p { margin: 0; }
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between;
   padding: 18px clamp(20px, 5vw, 64px);
-  background: rgba(11, 8, 16, 0.72);
+  background: rgba(var(--bg-rgb), 0.72);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
@@ -66,7 +71,7 @@ p { margin: 0; }
 .signup.center { margin-left: auto; margin-right: auto; }
 .field {
   display: flex; gap: 6px; padding: 6px;
-  background: rgba(21, 15, 27, 0.85);
+  background: rgba(var(--card-rgb), 0.85);
   border: 1px solid var(--line); border-radius: 999px;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -75,7 +80,7 @@ p { margin: 0; }
   flex: 1; min-width: 0; border: 0; background: none; color: var(--text);
   font: inherit; font-size: 16px; padding: 10px 16px; outline: none;
 }
-.field input::placeholder { color: #75687a; }
+.field input::placeholder { color: var(--faint); }
 .field button {
   border: 0; cursor: pointer; white-space: nowrap;
   font: inherit; font-weight: 700; font-size: 15px; color: #fff;
@@ -150,7 +155,7 @@ section h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); max-width: 18ch; text-wrap: 
 .foot {
   display: flex; justify-content: space-between; gap: 16px;
   padding: 28px clamp(20px, 5vw, 64px) 40px;
-  border-top: 1px solid var(--line-soft); color: #76697b; font-size: 14px;
+  border-top: 1px solid var(--line-soft); color: var(--faint); font-size: 14px;
 }
 .foot a { text-decoration: none; }
 .foot a:hover { color: var(--text); }
@@ -170,7 +175,11 @@ section h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); max-width: 18ch; text-wrap: 
   padding: 110px clamp(20px, 5vw, 64px) 90px;
   perspective: 1400px;
   isolation: isolate;
+  /* the intro plays on near-black, then the room settles onto ash */
+  background-color: #0b0a09;
+  animation: ash 1.8s ease 4.6s forwards;
 }
+@keyframes ash { to { background-color: transparent; } }
 .cine::before {
   content: ""; position: absolute; inset: -20%; z-index: -2; pointer-events: none;
   background:
@@ -224,7 +233,7 @@ section h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); max-width: 18ch; text-wrap: 
 .card {
   position: absolute; width: 290px; padding: 16px;
   border-radius: 18px; font-size: 13px; line-height: 1.35;
-  background: linear-gradient(160deg, rgba(40, 26, 46, 0.82), rgba(21, 15, 27, 0.9));
+  background: linear-gradient(160deg, rgba(56, 52, 48, 0.82), rgba(var(--card-rgb), 0.9));
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
@@ -269,7 +278,7 @@ section h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); max-width: 18ch; text-wrap: 
 .final { position: relative; z-index: 2; text-align: center; max-width: 820px; }
 .final::before {
   content: ""; position: absolute; inset: -18% -14%; z-index: -1; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(11, 8, 16, 0.9), rgba(11, 8, 16, 0.55) 60%, transparent);
+  background: radial-gradient(closest-side, rgba(var(--bg-rgb), 0.9), rgba(var(--bg-rgb), 0.55) 60%, transparent);
 }
 .final > * { animation: up 1s var(--ease) both; }
 .final .mark { margin: 0 auto 26px; animation: markin 1.2s var(--ease) 5.55s both; }
@@ -302,7 +311,8 @@ section h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); max-width: 18ch; text-wrap: 
 /* Skip, and repeat visits, jump straight to the resolved state */
 body.no-intro .kin { display: none; }
 body.no-intro .skip-intro { display: none; }
-body.no-intro .cine *, body.no-intro .cine::before { animation-delay: 0s !important; }
+body.no-intro .cine, body.no-intro .cine *, body.no-intro .cine::before { animation-delay: 0s !important; }
+body.no-intro .cine { animation-duration: 0.01ms; }
 body.no-intro .card { animation-duration: 0.9s; }
 body.no-intro .final > *, body.no-intro .final .mark { animation-duration: 0.6s; }
 
@@ -357,3 +367,7 @@ body.no-intro .final > *, body.no-intro .final .mark { animation-duration: 0.6s;
   .skip-intro { bottom: 20px; }
   .scroll-cue { display: none; }
 }
+
+/* nav stays clear over the hero, and frosts once the page scrolls */
+.nav { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background 0.3s; }
+.nav.scrolled { background: rgba(var(--bg-rgb), 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }

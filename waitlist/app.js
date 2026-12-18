@@ -120,3 +120,12 @@
     });
   });
 })();
+
+// ---- frost the nav after scrolling ----
+(() => {
+  const nav = document.querySelector(".nav");
+  if (!nav) return;
+  const on = () => nav.classList.toggle("scrolled", scrollY > 40);
+  addEventListener("scroll", on, { passive: true });
+  on();
+})();

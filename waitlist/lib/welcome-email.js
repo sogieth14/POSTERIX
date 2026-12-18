@@ -23,10 +23,10 @@ function welcomeEmail({ siteUrl, replyTo }) {
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light"><title>${subject}</title></head>
-<body style="margin:0;padding:0;background:#0b0810;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0810;">
+<body style="margin:0;padding:0;background:#1b1a19;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1b1a19;">
 <tr><td align="center" style="padding:40px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#150f1b;border:1px solid #2a1b2c;border-radius:20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#262422;border:1px solid #3a3733;border-radius:20px;">
 <tr><td style="padding:36px 36px 8px;">
 <img src="${logo}" width="52" height="52" alt="Posterix" style="display:block;border-radius:12px;">
 </td></tr>
