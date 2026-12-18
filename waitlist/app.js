@@ -335,6 +335,7 @@ const dive = (() => {
   const tall = matchMedia("(max-width: 760px)").matches && matchMedia("(orientation: portrait)").matches;
   v.poster = tall ? v.dataset.posterTall : v.dataset.posterWide;
   v.src = tall ? v.dataset.tall : v.dataset.wide;
+  portal.style.backgroundImage = `url(${v.poster})`;
   let userPaused = still;
   const sync = () => { btn.textContent = v.paused ? "Play" : "Pause"; btn.setAttribute("aria-pressed", String(v.paused)); };
   v.addEventListener("play", sync); v.addEventListener("pause", sync); sync();
@@ -347,9 +348,11 @@ const dive = (() => {
     return { slotRect: () => slot.getBoundingClientRect() };
   }
 
-  let W = 0, H = 0, home = { x: 0, y: 0, k: 1 }, kEnd = 1, lastP = -1, playing = false;
+  let W = 0, H = 0, home = { x: 0, y: 0, k: 1 }, kEnd = 1, playing = false;
+  let target = 0, cur = 0, raf = 0, drawn = -1, span = 1, secTop = 0;
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => x * x * (3 - 2 * x);
+  const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   function measure() {
     W = stage.clientWidth; H = stage.clientHeight;
     svg.setAttribute("width", W); svg.setAttribute("height", H);
@@ -358,39 +361,54 @@ const dive = (() => {
     panel.style.transform = t;
     const k = r.width / 100;
     home = { x: r.left - s.left + EX * k, y: r.top - s.top + EY * k, k };
-    kEnd = (Math.hypot(W, H) / 2) * 1.08 / (ER * 0.78);
-    lastP = -1; frame();
+    kEnd = (Math.hypot(W, H) / 2) * 1.08 / (ER * 0.86);
+    secTop = sec.getBoundingClientRect().top + scrollY;
+    span = Math.max(1, sec.offsetHeight - stage.offsetHeight);
+    drawn = -1; read(); cur = target; draw(cur);
   }
-  function frame() {
-    const span = sec.offsetHeight - stage.offsetHeight;
-    const p = clamp(-sec.getBoundingClientRect().top / span);
-    if (p === lastP) return; lastP = p;
-    // 1) the hero steps back into a card while the mark glides to the middle
-    const a = ease(clamp(p / 0.3));
-    panel.style.transform = `translateY(${-a * 4}%) scale(${1 - a * 0.16})`;
-    panel.style.borderRadius = `${a * 32}px`;
-    panel.style.opacity = String(1 - clamp((p - 0.16) / 0.18));
-    const ex = home.x + (W / 2 - home.x) * ease(clamp(p / 0.36));
-    const ey = home.y + (H / 2 - home.y) * ease(clamp(p / 0.36));
-    // 2) zoom into the eye: constant speed in log space feels like flying
-    const z = clamp((p - 0.06) / 0.62);
-    const k = home.k * Math.pow(kEnd / home.k, z * z);
-    svg.setAttribute("viewBox", `${EX - ex / k} ${EY - ey / k} ${W / k} ${H / k}`);
+  // Scroll only sets a target; drawing eases toward it every frame, so uneven
+  // scroll events (iPhone momentum, trackpads) still give one smooth motion.
+  function read() { target = clamp((scrollY - secTop) / span); }
+  function draw(p) {
+    if (Math.abs(p - drawn) < 0.00005) return; drawn = p;
+    // 1) the hero steps back into a card and fades before the mark gets big
+    const a = ease(clamp(p / 0.2));
+    panel.style.transform = `translate3d(0, ${(-a * 3).toFixed(2)}%, 0) scale(${(1 - a * 0.14).toFixed(4)})`;
+    panel.style.borderRadius = `${(a * 32).toFixed(1)}px`;
+    panel.style.opacity = (1 - ease(clamp(p / 0.14))).toFixed(3);
+    // 2) the mark glides to the middle, then we fly into the eye (log-space zoom, eased at both ends)
+    const m = ease(clamp((p - 0.06) / 0.26));
+    const ex = home.x + (W / 2 - home.x) * m, ey = home.y + (H / 2 - home.y) * m;
+    const z = inOut(clamp((p - 0.08) / 0.6));
+    const k = home.k * Math.pow(kEnd / home.k, z);
+    svg.setAttribute("viewBox", `${(EX - ex / k).toFixed(3)} ${(EY - ey / k).toFixed(3)} ${(W / k).toFixed(3)} ${(H / k).toFixed(3)}`);
     // 3) the eye opens onto the film
-    const open = clamp((p - 0.1) / 0.12);
-    const r = ER * 0.78 * k * open;
+    const open = ease(clamp((p - 0.14) / 0.1));
+    const r = ER * 0.86 * k * open;
     portal.style.clipPath = `circle(${r.toFixed(1)}px at ${ex.toFixed(1)}px ${ey.toFixed(1)}px)`;
-    const full = r > Math.hypot(W, H) / 2;
+    const full = r > Math.hypot(W, H) / 2 + 2;
     svg.style.visibility = full ? "hidden" : "visible";
     portal.classList.toggle("open", full);
-    portal.style.setProperty("--cap", String(clamp((p - 0.72) / 0.12)));
+    portal.style.setProperty("--cap", clamp((p - 0.72) / 0.12).toFixed(3));
+    if (p > 0.02 && v.preload !== "auto") { v.preload = "auto"; v.load(); }
     const want = open > 0 && sec.getBoundingClientRect().bottom > H * 0.3;
     if (want && !playing && !userPaused) { playing = true; v.play().catch(() => {}); }
     else if (!want && playing) { playing = false; v.pause(); }
   }
-  let raf = 0;
-  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); }, { passive: true });
-  addEventListener("resize", measure);
+  function tick() {
+    raf = 0;
+    const d = target - cur;
+    cur = Math.abs(d) < 0.0004 ? target : cur + d * 0.22;
+    draw(cur);
+    if (cur !== target) raf = requestAnimationFrame(tick);
+  }
+  addEventListener("scroll", () => { read(); if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+  // iPhone resizes the viewport as its address bar slides; only re-measure for real size changes
+  let lastW = innerWidth, lastH = innerHeight;
+  addEventListener("resize", () => {
+    if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 140) return;
+    lastW = innerWidth; lastH = innerHeight; measure();
+  });
   if (document.fonts) document.fonts.ready.then(measure);
   measure();
   return { slotRect: () => slot.getBoundingClientRect(), measure };
@@ -458,4 +476,20 @@ const dive = (() => {
     out.textContent = n.value; rep.textContent = replies; cli.textContent = clients;
   };
   n.addEventListener("input", upd); upd();
+})();
+
+// ---------- launch film: tap to play with sound, inline on iPhone ----------
+(() => {
+  const box = document.querySelector(".launch-frame");
+  if (!box) return;
+  const v = box.querySelector("video");
+  const play = box.querySelector(".launch-play");
+  const start = () => {
+    box.classList.add("playing"); v.controls = true; v.muted = false;
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  };
+  play.addEventListener("click", start);
+  v.addEventListener("ended", () => { box.classList.remove("playing"); v.controls = false; v.currentTime = 0; });
+  new IntersectionObserver(([e]) => { if (!e.isIntersecting && !v.paused) v.pause(); }, { threshold: 0.2 }).observe(box);
+  document.querySelectorAll('a[href="#film"][data-play]').forEach((a) => a.addEventListener("click", () => setTimeout(start, 700)));
 })();
