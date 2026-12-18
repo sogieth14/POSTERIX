@@ -342,7 +342,7 @@ const dive = (() => {
   if (still) return { slotRect: () => slot.getBoundingClientRect() };
 
   let W = 0, H = 0, home = { x: 0, y: 0, k: 1 }, kFill = 1, kEnd = 1;
-  let target = 0, cur = 0, raf = 0, drawn = -1, span = 1, secTop = 0, lastW = 0;
+  let target = 0, cur = 0, raf = 0, drawn = -1, span = 1, lastW = 0;
   function measure() {
     W = stage.clientWidth; H = stage.clientHeight; lastW = innerWidth;
     svg.setAttribute("width", W); svg.setAttribute("height", H);
@@ -353,11 +353,12 @@ const dive = (() => {
     home = { x: r.left - s.left + EX * k, y: r.top - s.top + EY * k, k };
     kFill = Math.max(W, H) * 1.05 / 80;               // the elephant fills the screen
     kEnd = (Math.hypot(W, H) / 2) * 1.04 / (ER * 0.9); // the eye fills the screen
-    secTop = sec.getBoundingClientRect().top + scrollY;
     span = Math.max(1, sec.offsetHeight - stage.offsetHeight);
     drawn = -1; read(); cur = target; draw(cur);
   }
-  function read() { target = clamp((scrollY - secTop) / span); }
+  // Progress comes from where the section sits on screen, so it works whichever
+  // element scrolls the page (a plain browser tab, an app's in-app viewer, an embed).
+  function read() { target = clamp(-sec.getBoundingClientRect().top / span); }
   function draw(p) {
     if (Math.abs(p - drawn) < 0.00003) return; drawn = p;
     // 1) the hero minimises into a card, its words fade first
@@ -384,14 +385,19 @@ const dive = (() => {
     portal.style.setProperty("--cap", ease(clamp((p - 0.84) / 0.12)).toFixed(3));
     if (bg) { if (p > 0.45 && !bg.paused) bg.pause(); else if (p <= 0.45 && bg.paused) bg.play().catch(() => {}); }
   }
+  // While the dive is near the screen, run every frame: read where it is, ease toward it.
+  let near = true;
   function tick() {
     raf = 0;
+    read();
     const d = target - cur;
     cur = Math.abs(d) < 0.0003 ? target : cur + d * 0.2;
     draw(cur);
-    if (cur !== target) raf = requestAnimationFrame(tick);
+    if (near || cur !== target) raf = requestAnimationFrame(tick);
   }
-  addEventListener("scroll", () => { read(); if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  new IntersectionObserver(([e]) => { near = e.isIntersecting; if (near) kick(); }, { rootMargin: "50% 0px 50% 0px" }).observe(sec);
+  addEventListener("scroll", kick, { passive: true, capture: true });
   // iPhone resizes the viewport as its address bar slides: only re-measure when the width changes
   addEventListener("resize", () => { if (innerWidth !== lastW) measure(); });
   if (document.fonts) document.fonts.ready.then(measure);
