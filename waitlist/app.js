@@ -304,24 +304,6 @@ document.fonts && document.fonts.ready.then(() => document.querySelectorAll(".se
   }, { threshold: 0.25 }).observe(app);
 })();
 
-// ---------- two paths switch ----------
-(() => {
-  const seg = document.querySelector("[data-paths]");
-  if (!seg) return;
-  const tabs = [...seg.querySelectorAll('[role="tab"]')];
-  const select = (tab) => {
-    selectIn(seg, tab);
-    tabs.forEach((t) => { document.getElementById(t.getAttribute("aria-controls")).hidden = t !== tab; });
-  };
-  tabs.forEach((t, i) => {
-    t.addEventListener("click", () => select(t));
-    t.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + 1) % 2]; select(n); n.focus(); }
-    });
-  });
-  placeKnob(seg);
-})();
-
 // ---------- nav pills and dock follow the section on screen ----------
 (() => {
   const links = [...document.querySelectorAll(".pills a, .dock a:not(.dock-join)")];
@@ -336,22 +318,144 @@ document.fonts && document.fonts.ready.then(() => document.querySelectorAll(".se
   secs.forEach((s) => io.observe(s));
 })();
 
-// ---------- features film: right cut for the screen, plays only while on screen ----------
-(() => {
+// ---------- the dive: hero shrinks, we fly into the elephant-P's eye, the film plays inside ----------
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (still) document.documentElement.classList.add("still");
+const dive = (() => {
+  const sec = document.querySelector(".dive");
+  const stage = sec.querySelector(".stage");
+  const panel = sec.querySelector(".panel");
+  const slot = sec.querySelector(".mark-slot");
+  const svg = sec.querySelector(".zoom");
+  const portal = sec.querySelector(".portal");
   const v = document.getElementById("film-video");
-  if (!v) return;
+  const btn = portal.querySelector(".film-toggle");
+  const EX = 62, EY = 30, ER = 4; // the eye, in mark units (mark is 100 x 100)
+
   const tall = matchMedia("(max-width: 760px)").matches && matchMedia("(orientation: portrait)").matches;
   v.poster = tall ? v.dataset.posterTall : v.dataset.posterWide;
   v.src = tall ? v.dataset.tall : v.dataset.wide;
-  const btn = document.querySelector(".film-toggle");
-  let userPaused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let userPaused = still;
   const sync = () => { btn.textContent = v.paused ? "Play" : "Pause"; btn.setAttribute("aria-pressed", String(v.paused)); };
   v.addEventListener("play", sync); v.addEventListener("pause", sync); sync();
   btn.addEventListener("click", () => {
     if (v.paused) { userPaused = false; v.play().catch(() => {}); } else { userPaused = true; v.pause(); }
   });
-  new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !userPaused) v.play().catch(() => {});
-    else if (!e.isIntersecting) v.pause();
-  }, { threshold: 0.35 }).observe(v);
+
+  if (still) {
+    new IntersectionObserver(([e]) => { if (e.isIntersecting && !userPaused) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.35 }).observe(portal);
+    return { slotRect: () => slot.getBoundingClientRect() };
+  }
+
+  let W = 0, H = 0, home = { x: 0, y: 0, k: 1 }, kEnd = 1, lastP = -1, playing = false;
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => x * x * (3 - 2 * x);
+  function measure() {
+    W = stage.clientWidth; H = stage.clientHeight;
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const t = panel.style.transform; panel.style.transform = "none";
+    const r = slot.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    panel.style.transform = t;
+    const k = r.width / 100;
+    home = { x: r.left - s.left + EX * k, y: r.top - s.top + EY * k, k };
+    kEnd = (Math.hypot(W, H) / 2) * 1.08 / (ER * 0.78);
+    lastP = -1; frame();
+  }
+  function frame() {
+    const span = sec.offsetHeight - stage.offsetHeight;
+    const p = clamp(-sec.getBoundingClientRect().top / span);
+    if (p === lastP) return; lastP = p;
+    // 1) the hero steps back into a card while the mark glides to the middle
+    const a = ease(clamp(p / 0.3));
+    panel.style.transform = `translateY(${-a * 4}%) scale(${1 - a * 0.16})`;
+    panel.style.borderRadius = `${a * 32}px`;
+    panel.style.opacity = String(1 - clamp((p - 0.16) / 0.18));
+    const ex = home.x + (W / 2 - home.x) * ease(clamp(p / 0.36));
+    const ey = home.y + (H / 2 - home.y) * ease(clamp(p / 0.36));
+    // 2) zoom into the eye: constant speed in log space feels like flying
+    const z = clamp((p - 0.06) / 0.62);
+    const k = home.k * Math.pow(kEnd / home.k, z * z);
+    svg.setAttribute("viewBox", `${EX - ex / k} ${EY - ey / k} ${W / k} ${H / k}`);
+    // 3) the eye opens onto the film
+    const open = clamp((p - 0.1) / 0.12);
+    const r = ER * 0.78 * k * open;
+    portal.style.clipPath = `circle(${r.toFixed(1)}px at ${ex.toFixed(1)}px ${ey.toFixed(1)}px)`;
+    const full = r > Math.hypot(W, H) / 2;
+    svg.style.visibility = full ? "hidden" : "visible";
+    portal.classList.toggle("open", full);
+    portal.style.setProperty("--cap", String(clamp((p - 0.72) / 0.12)));
+    const want = open > 0 && sec.getBoundingClientRect().bottom > H * 0.3;
+    if (want && !playing && !userPaused) { playing = true; v.play().catch(() => {}); }
+    else if (!want && playing) { playing = false; v.pause(); }
+  }
+  let raf = 0;
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); }, { passive: true });
+  addEventListener("resize", measure);
+  if (document.fonts) document.fonts.ready.then(measure);
+  measure();
+  return { slotRect: () => slot.getBoundingClientRect(), measure };
+})();
+
+// ---------- opening: "Posterix" beams in, the elephant-P eats the screen, then lands in the hero ----------
+(() => {
+  const root = document.documentElement;
+  if (!root.classList.contains("intro-on")) return;
+  const intro = document.querySelector(".intro");
+  const letters = [...intro.querySelectorAll(".intro-word span")];
+  const word = intro.querySelector(".intro-word");
+  const mark = intro.querySelector(".intro-mark");
+  const anims = [];
+  const run = (el, kf, opt) => { const a = el.animate(kf, { fill: "both", ...opt }); anims.push(a); return a; };
+  let done = false;
+  function finish() {
+    if (done) return; done = true;
+    anims.forEach((a) => a.cancel());
+    try { sessionStorage.setItem("px-intro", "1"); } catch (e) {}
+    intro.remove(); root.classList.remove("intro-on");
+    dive.measure && dive.measure();
+  }
+  letters.forEach((l, i) => run(l, [
+    { opacity: 0, filter: "blur(16px)", transform: "translateY(14px) scale(1.08)" },
+    { opacity: 1, filter: "blur(0)", transform: "none" },
+  ], { duration: 900, delay: 120 + i * 70, easing: "cubic-bezier(.2,.8,.2,1)" }));
+  run(word, [{ opacity: 1, transform: "scale(1)", filter: "blur(0)" }, { opacity: 0, transform: "scale(0.9)", filter: "blur(10px)" }],
+    { duration: 420, delay: 1650, easing: "ease-in" });
+  run(mark, [{ opacity: 0, transform: "scale(0.5) rotate(-8deg)" }, { opacity: 1, transform: "scale(1) rotate(0)" }],
+    { duration: 520, delay: 1800, easing: "cubic-bezier(.34,1.5,.5,1)" });
+  // grow from inside the body until the screen is all magenta
+  const big = (Math.hypot(innerWidth, innerHeight) / 2) / (180 * 0.2) * 1.15;
+  run(mark, [{ transform: "scale(1)" }, { transform: `scale(${big})` }],
+    { duration: 650, delay: 2380, easing: "cubic-bezier(.6,0,.9,.4)", composite: "replace" }).ready.then(() => { mark.style.transformOrigin = "50% 40%"; });
+  mark.style.transformOrigin = "50% 40%";
+  // then shrink back down into the hero's mark while the backdrop falls away
+  setTimeout(() => {
+    if (done) return;
+    const r = dive.slotRect();
+    const s = r.width / 180;
+    const dx = r.left + r.width / 2 - innerWidth / 2, dy = r.top + r.height / 2 - innerHeight / 2;
+    run(intro, [{ backgroundColor: "rgba(14,13,12,1)" }, { backgroundColor: "rgba(14,13,12,0)" }], { duration: 10, easing: "linear" });
+    mark.style.transformOrigin = "50% 50%";
+    const land = run(mark, [
+      { transform: `scale(${big})` },
+      { transform: `translate(${dx}px, ${dy}px) scale(${s})` },
+    ], { duration: 900, easing: "cubic-bezier(.16,1,.3,1)", composite: "replace" });
+    land.finished.then(finish, finish);
+  }, 3060);
+  intro.addEventListener("click", finish);
+  addEventListener("keydown", finish, { once: true });
+  setTimeout(finish, 6000);
+})();
+
+// ---------- what you get: outreach estimate ----------
+(() => {
+  const n = document.getElementById("calc-n");
+  if (!n) return;
+  const out = document.getElementById("calc-n-out");
+  const rep = document.querySelector('[data-calc="replies"]');
+  const cli = document.querySelector('[data-calc="clients"]');
+  const upd = () => {
+    const msgs = +n.value * 22, replies = Math.round(msgs * 0.08), clients = Math.round(replies * 0.1);
+    out.textContent = n.value; rep.textContent = replies; cli.textContent = clients;
+  };
+  n.addEventListener("input", upd); upd();
 })();

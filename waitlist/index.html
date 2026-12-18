@@ -14,6 +14,12 @@
     document.documentElement.dataset.theme = t;
   } catch (e) {}
 </script>
+<script>
+  // Play the opening once per visit, and never for reduced motion.
+  try {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("px-intro")) document.documentElement.classList.add("intro-on");
+  } catch (e) {}
+</script>
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -30,16 +36,22 @@
 <body>
 <a class="skip" href="#join">Skip to the signup form</a>
 
+<!-- Opening: "Posterix" beams in, the elephant-P takes over the screen, then settles into the hero -->
+<div class="intro" aria-hidden="true">
+  <p class="intro-word"><span>P</span><span>o</span><span>s</span><span>t</span><span>e</span><span>r</span><span>i</span><span>x</span></p>
+  <svg class="intro-mark" viewBox="0 0 100 100"><defs><clipPath id="ic"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="#a3154f"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#6e0c35" clip-path="url(#ic)"/><circle cx="62" cy="30" r="4" fill="#9cb83a"/></svg>
+</div>
+
 <header class="nav">
   <a class="brand" href="/" aria-label="Posterix home">
     <img src="assets/mark.svg" alt="" width="34" height="34">
     <span><b>Posterix</b><small>Early access</small></span>
   </a>
   <nav class="pills" aria-label="Page sections">
-    <a href="#demo">Product</a>
-    <a href="#film">Film</a>
+    <a href="#inside">Inside</a>
+    <a href="#demo">Try it</a>
     <a href="#how">How it works</a>
-    <a href="#paths">Who it’s for</a>
+    <a href="#gains">What you get</a>
   </nav>
   <div class="nav-end">
     <button class="theme" type="button" data-theme-toggle aria-label="Switch to dark mode">
@@ -51,25 +63,48 @@
 </header>
 
 <main>
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="hero-copy">
-      <h1 id="hero-title">Find clients, win them, run their content and prove it worked.</h1>
-      <div class="hero-side">
-        <p class="lede">One workspace for social media managers, agencies, clippers and cold outreach, with AI built in. Priced for people who run lean.</p>
-        <form class="signup" id="join" data-signup novalidate>
-          <label class="sr-only" for="email-hero">Email address</label>
-          <div class="field">
-            <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
-            <button type="submit" class="go"><span class="go-label">Join the waitlist</span><i class="spin" aria-hidden="true"></i></button>
+  <!-- Hero, then the dive: scrolling shrinks the hero and flies into the elephant-P's eye, where the film plays. -->
+  <section class="dive" id="inside" aria-labelledby="hero-title">
+    <div class="stage">
+      <div class="panel">
+        <div class="hero-copy">
+          <div class="mark-slot" aria-hidden="true"><img src="assets/mark.svg" alt="" class="mark-static"></div>
+          <div class="hero-words">
+            <h1 id="hero-title">Find clients, win them, run their content and prove it worked.</h1>
+            <p class="lede">One workspace for social media managers, agencies, clippers and cold outreach, with AI built in. Priced for people who run lean.</p>
+            <form class="signup" id="join" data-signup novalidate>
+              <label class="sr-only" for="email-hero">Email address</label>
+              <div class="field">
+                <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
+                <button type="submit" class="go"><span class="go-label">Join the waitlist</span><i class="spin" aria-hidden="true"></i></button>
+              </div>
+              <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+              <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready.</p>
+            </form>
           </div>
-          <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready.</p>
-        </form>
+        </div>
+        <p class="cue" aria-hidden="true"><i></i>Scroll to step inside</p>
+      </div>
+      <svg class="zoom" aria-hidden="true" preserveAspectRatio="none"><defs><clipPath id="zc"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="#a3154f"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#6e0c35" clip-path="url(#zc)"/><circle cx="62" cy="30" r="4" fill="#9cb83a"/></svg>
+      <div class="portal">
+        <video id="film-video" muted playsinline loop preload="none"
+          data-wide="assets/film/features-16x9.mp4" data-tall="assets/film/features-9x16.mp4"
+          data-poster-wide="assets/film/poster-16x9.jpg" data-poster-tall="assets/film/poster-9x16.jpg"
+          poster="assets/film/poster-16x9.jpg" aria-label="A 30 second film showing Posterix features"></video>
+        <div class="portal-cap">
+          <p>Inside Posterix</p>
+          <button class="film-toggle" type="button" aria-pressed="false">Pause</button>
+        </div>
       </div>
     </div>
+  </section>
 
-    <!-- The centrepiece: a working, clickable Posterix dashboard with sample data. -->
-    <div class="demo" id="demo">
+  <section class="try" id="demo" aria-labelledby="try-title">
+    <div class="try-head">
+      <h2 id="try-title">Take it for a spin</h2>
+      <p>This is the real dashboard with sample data. Switch views, send a DM, change the report.</p>
+    </div>
+    <div class="demo">
       <div class="app" aria-label="Interactive Posterix dashboard with sample data">
         <div class="app-bar">
           <div class="ws"><img src="assets/mark.svg" alt="" width="22" height="22"><span><b>Northside Social</b><small>Agency workspace</small></span></div>
@@ -168,16 +203,6 @@
     </div>
   </section>
 
-  <section class="film" id="film" aria-label="Posterix in 30 seconds">
-    <div class="film-frame">
-      <video id="film-video" muted playsinline loop preload="none"
-        data-wide="assets/film/features-16x9.mp4" data-tall="assets/film/features-9x16.mp4"
-        data-poster-wide="assets/film/poster-16x9.jpg" data-poster-tall="assets/film/poster-9x16.jpg"
-        poster="assets/film/poster-16x9.jpg" aria-label="A 30 second film showing Posterix features"></video>
-      <button class="film-toggle" type="button" aria-pressed="false">Pause</button>
-    </div>
-  </section>
-
   <section class="how" id="how" aria-labelledby="how-title">
     <h2 id="how-title">From the first message to the monthly report</h2>
     <ol class="steps">
@@ -188,31 +213,44 @@
     </ol>
   </section>
 
-  <section class="paths" id="paths" aria-labelledby="paths-title">
-    <h2 id="paths-title">Two ways in, one workspace</h2>
-    <div class="seg big" role="tablist" aria-label="Choose how you work" data-paths>
-      <button role="tab" id="t-acc" aria-controls="p-acc" aria-selected="true">I manage accounts</button>
-      <button role="tab" id="t-out" aria-controls="p-out" aria-selected="false" tabindex="-1">I do outreach</button>
-      <i class="seg-knob" aria-hidden="true"></i>
+
+  <section class="gains" id="gains" aria-labelledby="gains-title">
+    <h2 id="gains-title">What Posterix does for you</h2>
+    <div class="bento">
+      <article class="g g-clients">
+        <h3>Land more clients</h3>
+        <p>A steady daily queue beats bursts of effort. Slide to see what your outreach could add up to.</p>
+        <div class="calc">
+          <label for="calc-n">Messages you send a day <output id="calc-n-out">20</output></label>
+          <input id="calc-n" type="range" min="5" max="60" step="1" value="20">
+          <div class="calc-out">
+            <div><b data-calc="replies">35</b><span>replies a month</span></div>
+            <div class="hi"><b data-calc="clients">3</b><span>new clients a month</span></div>
+          </div>
+          <p class="calc-note">An example, not a promise: 22 working days, 8% of messages get a reply, 1 in 10 replies becomes a client.</p>
+        </div>
+      </article>
+      <article class="g g-order">
+        <h3>One organised workspace</h3>
+        <p>Clients, posts, DMs, campaigns and reports live together, so nothing hides in another tab.</p>
+        <ul class="chips" aria-label="What lives in one workspace">
+          <li>Clients</li><li>Calendar</li><li>DM queue</li><li>Cold email</li><li>Campaigns</li><li>Clip ledger</li><li>Reports</li><li>AI drafts</li>
+        </ul>
+      </article>
+      <article class="g g-pro">
+        <h3>Look like a real agency</h3>
+        <p>Every client gets a private link with a clear breakdown of their accounts. No more screenshots in the group chat.</p>
+        <div class="linkcard" aria-hidden="true">
+          <div class="lc-url">posterix.app/r/ota-foods</div>
+          <div class="lc-body">
+            <b>Ota Foods, November</b>
+            <div class="lc-row"><span>Reach</span><i style="--w:86%"></i><em>+18%</em></div>
+            <div class="lc-row"><span>Followers</span><i style="--w:62%"></i><em>+6%</em></div>
+            <div class="lc-row"><span>Clip views</span><i style="--w:74%"></i><em>+31%</em></div>
+          </div>
+        </div>
+      </article>
     </div>
-    <article class="path" id="p-acc" role="tabpanel" aria-labelledby="t-acc">
-      <p class="for">For freelancers, agencies and clipping operators.</p>
-      <ul>
-        <li><b>A workspace per client</b><span>Work solo or bring your team, with roles.</span></li>
-        <li><b>One content calendar</b><span>Every platform and every client in one view.</span></li>
-        <li><b>Campaign board and clip ledger</b><span>Clipping, UGC and ad campaigns, with earnings tracked.</span></li>
-        <li><b>Client links</b><span>A private page that explains the numbers for you.</span></li>
-      </ul>
-    </article>
-    <article class="path" id="p-out" role="tabpanel" aria-labelledby="t-out" hidden>
-      <p class="for">For anyone who lands work through cold DMs and email.</p>
-      <ul>
-        <li><b>Sharp prospect lists</b><span>Built from real buying signals, not giant databases.</span></li>
-        <li><b>A daily send queue</b><span>You send each DM by hand, so your accounts stay safe.</span></li>
-        <li><b>Cold email that lands</b><span>Deliverability checks before anything goes out.</span></li>
-        <li><b>Follow-ups on time</b><span>A nudge before a lead goes cold.</span></li>
-      </ul>
-    </article>
   </section>
 
   <section class="close" aria-labelledby="close-title">
@@ -241,10 +279,10 @@
 
 <!-- Phone and tablet: a thumb-reach dock instead of the top pills -->
 <nav class="dock" aria-label="Page sections">
-  <a href="#demo" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M8 15v-3M12 15V9M16 15v-5"/></svg><span>Product</span></a>
-  <a href="#film"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="m10.5 9.5 4 2.5-4 2.5Z"/></svg><span>Film</span></a>
+  <a href="#inside" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M8 15v-3M12 15V9M16 15v-5"/></svg><span>Inside</span></a>
+  <a href="#demo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="m10.5 9.5 4 2.5-4 2.5Z"/></svg><span>Try it</span></a>
   <a href="#how"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h10M5 17h6"/></svg><span>How</span></a>
-  <a href="#paths"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6.5a3 3 0 0 1 0 5.6M17.5 19a5 5 0 0 0-2-4"/></svg><span>For you</span></a>
+  <a href="#gains"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6.5a3 3 0 0 1 0 5.6M17.5 19a5 5 0 0 0-2-4"/></svg><span>For you</span></a>
   <a href="#join" class="dock-join" aria-label="Join the waitlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Join</span></a>
 </nav>
 
