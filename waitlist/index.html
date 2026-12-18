@@ -1,11 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="ash">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Posterix: the workspace for social media managers</title>
 <meta name="description" content="Find clients, win them, run their content and prove it worked. Posterix is one workspace for social media managers, agencies, clippers and cold outreach. Join the waitlist.">
 <meta name="theme-color" content="#1b1a19">
+<script>
+  // Pick the theme before first paint so there is no flash.
+  try {
+    var t = localStorage.getItem("posterix-theme");
+    if (t !== "light" && t !== "ash") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "ash";
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -19,77 +27,150 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body class="intro">
+<body>
 <a class="skip" href="#join">Skip to the signup form</a>
 
 <header class="nav">
   <a class="brand" href="/" aria-label="Posterix home">
-    <img src="assets/mark.svg" alt="" width="30" height="30">
-    <span>Posterix</span>
+    <img src="assets/mark.svg" alt="" width="34" height="34">
+    <span><b>Posterix</b><small>Early access</small></span>
   </a>
-  <a class="nav-cta" href="#join">Join the waitlist</a>
+  <nav class="pills" aria-label="Page sections">
+    <a href="#demo">Product</a>
+    <a href="#film">Film</a>
+    <a href="#how">How it works</a>
+    <a href="#paths">Who it’s for</a>
+  </nav>
+  <div class="nav-end">
+    <button class="theme" type="button" data-theme-toggle aria-label="Switch to dark mode">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z"/></svg>
+    </button>
+    <a class="nav-cta" href="#join">Join the waitlist</a>
+  </div>
 </header>
 
 <main>
-  <section class="cine" aria-labelledby="hero-title">
-    <!-- Kinetic intro. When the launch film is ready it can replace .kin. -->
-    <div class="kin" aria-hidden="true">
-      <span>Finding clients.</span>
-      <span>Winning them.</span>
-      <span>Running their content.</span>
-      <span>Proving it worked.</span>
-      <span>Now it’s one workspace.</span>
-    </div>
-
-    <div class="space" aria-hidden="true">
-      <div class="card c-dm">
-        <h3>Outreach queue</h3>
-        <div class="li"><i class="av" style="--h:330">LS</i><p><b>Lumi Studio</b><span>Opener drafted from their last reel</span></p><em class="sent">Sent</em></div>
-        <div class="li"><i class="av" style="--h:200">KA</i><p><b>Kemi Ade</b><span>Follow-up, day 3</span></p><em>Send</em></div>
-      </div>
-      <div class="card c-cal">
-        <h3>This week</h3>
-        <div class="week">
-          <span>M<i class="m"></i></span><span>T<i class="m"></i><i class="b"></i></span><span>W</span><span>T<i class="b"></i></span><span>F<i class="m"></i><i class="m"></i></span><span>S<i class="l"></i></span><span>S</span>
-        </div>
-        <p class="sub">9 posts across 4 clients</p>
-      </div>
-      <div class="card c-clip">
-        <h3>Clip campaign</h3>
-        <b class="big">1.2M</b>
-        <p class="sub">views from 41 clips</p>
-        <div class="bar"><i></i></div>
-      </div>
-      <div class="card c-rep">
-        <h3>Client link</h3>
-        <b>Ota Foods, November</b>
-        <svg viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M0 34 L15 30 L30 31 L45 24 L60 26 L75 17 L90 19 L105 9 L120 6"/></svg>
-        <p class="sub"><strong>+38%</strong> reach this month</p>
-      </div>
-    </div>
-
-    <div class="final">
-      <img class="mark" src="assets/mark.svg" alt="" width="64" height="64">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
       <h1 id="hero-title">Find clients, win them, run their content and prove it worked.</h1>
-      <p class="lede">One workspace for social media managers, agencies, clippers and cold outreach, with AI built in. Priced for people who run lean.</p>
-      <form class="signup center" id="join" data-signup novalidate>
-        <label class="sr-only" for="email-hero">Email address</label>
-        <div class="field">
-          <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
-          <button type="submit">Join the waitlist</button>
-        </div>
-        <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready.</p>
-      </form>
+      <div class="hero-side">
+        <p class="lede">One workspace for social media managers, agencies, clippers and cold outreach, with AI built in. Priced for people who run lean.</p>
+        <form class="signup" id="join" data-signup novalidate>
+          <label class="sr-only" for="email-hero">Email address</label>
+          <div class="field">
+            <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
+            <button type="submit" class="go"><span class="go-label">Join the waitlist</span><i class="spin" aria-hidden="true"></i></button>
+          </div>
+          <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready.</p>
+        </form>
+      </div>
     </div>
 
-    <button class="skip-intro" type="button" data-skip>Skip intro</button>
-    <a class="scroll-cue" href="#how" aria-label="See how it works"><i></i></a>
+    <!-- The centrepiece: a working, clickable Posterix dashboard with sample data. -->
+    <div class="demo" id="demo">
+      <div class="app" aria-label="Interactive Posterix dashboard with sample data">
+        <div class="app-bar">
+          <div class="ws"><img src="assets/mark.svg" alt="" width="22" height="22"><span><b>Northside Social</b><small>Agency workspace</small></span></div>
+          <div class="app-tabs" role="tablist" aria-label="Dashboard views">
+            <button role="tab" data-go="today" aria-selected="false">Today</button>
+            <button role="tab" data-go="outreach" aria-selected="false">Outreach <i class="count">4</i></button>
+            <button role="tab" data-go="campaigns" aria-selected="false">Campaigns</button>
+            <button role="tab" data-go="reports" aria-selected="true">Reports</button>
+          </div>
+          <div class="app-search" aria-hidden="true"><span>Search</span><kbd>⌘K</kbd></div>
+        </div>
+
+        <section class="view v-reports" data-v="reports" aria-label="Reports">
+          <div class="v-head">
+            <div><h2>Reports</h2><p>How every client’s accounts are growing</p></div>
+            <button class="ghost-btn" type="button" data-toast="Client link copied for Ota Foods">Share client link</button>
+          </div>
+          <div class="v-tools">
+            <div class="seg" role="tablist" aria-label="Metric" data-seg="metric">
+              <button role="tab" aria-selected="true" data-metric="reach">Reach</button>
+              <button role="tab" aria-selected="false" data-metric="followers">Followers</button>
+              <button role="tab" aria-selected="false" data-metric="clips">Clip views</button>
+              <button role="tab" aria-selected="false" data-metric="replies">DM replies</button>
+              <i class="seg-knob" aria-hidden="true"></i>
+            </div>
+            <div class="seg small" role="tablist" aria-label="Range" data-seg="range">
+              <button role="tab" aria-selected="false" data-range="6">6 weeks</button>
+              <button role="tab" aria-selected="true" data-range="12">12 weeks</button>
+              <i class="seg-knob" aria-hidden="true"></i>
+            </div>
+          </div>
+          <div class="kpis">
+            <div class="kpi hero-kpi"><span data-k="label">Total reach</span><b data-k="total">0</b><p><em class="up" data-k="delta">↑ 0%</em> vs the weeks before</p></div>
+            <div class="kpi"><span>Best week</span><b data-k="best">0</b><p>Week of 9 Nov</p></div>
+            <div class="kpi"><span>Latest week</span><b data-k="latest">0</b><p>Week of 16 Nov</p></div>
+            <div class="kpi"><span>Per client</span><b data-k="per">0</b><p>A week, on average</p></div>
+          </div>
+          <div class="charts">
+            <div class="chart area">
+              <h3 data-k="chartTitle">Reach</h3><p>All clients, by week. Dashed: last period</p>
+              <svg viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+                <g class="grid"><line x1="0" y1="50" x2="600" y2="50"/><line x1="0" y1="100" x2="600" y2="100"/><line x1="0" y1="150" x2="600" y2="150"/></g>
+                <path class="fill" d=""/><path class="line dash" d=""/><path class="line" d=""/>
+              </svg>
+            </div>
+            <div class="chart bars">
+              <h3>By week</h3><p>Hover a bar to read it</p>
+              <div class="bar-row" data-bars></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view v-outreach" data-v="outreach" aria-label="Outreach" hidden>
+          <div class="v-head">
+            <div><h2>Outreach</h2><p>Today’s queue. You send each one yourself.</p></div>
+            <span class="chip lime">2 replies waiting</span>
+          </div>
+          <ul class="queue">
+            <li><i class="av" style="--h:330">LS</i><div><b>Lumi Studio</b><span>“Loved the behind-the-scenes reel. Want a plan to double its reach?”</span></div><button type="button" class="send" data-done="Sent" data-sent="DM sent to Lumi Studio">Send</button></li>
+            <li><i class="av" style="--h:200">KA</i><div><b>Kemi Ade</b><span>Follow-up, day 3. “Still keen to help with the launch.”</span></div><button type="button" class="send" data-done="Sent" data-sent="Follow-up sent to Kemi Ade">Send</button></li>
+            <li><i class="av" style="--h:80">NB</i><div><b>Northside Barbers</b><span>Replied: “Can we talk Thursday?”</span></div><button type="button" class="send alt" data-done="Booked" data-sent="Call booked with Northside Barbers, Thu 15:00">Book call</button></li>
+            <li><i class="av" style="--h:20">OF</i><div><b>Ota Foods</b><span>Signal: 3 reels this week, no captions</span></div><button type="button" class="send alt" data-done="Drafted" data-sent="Opener drafted for Ota Foods">Draft opener</button></li>
+          </ul>
+        </section>
+
+        <section class="view v-campaigns" data-v="campaigns" aria-label="Campaigns" hidden>
+          <div class="v-head">
+            <div><h2>Campaigns</h2><p>Clipping, UGC and ads on one board</p></div>
+            <span class="chip">2 live</span>
+          </div>
+          <div class="camps">
+            <div class="camp"><span class="chip lime">Live</span><b>Afrobeats launch clips</b><p>41 clips, 1.2M views</p><div class="meter"><i style="--w:72%"></i></div><small>$1,440 earned of $2,000</small></div>
+            <div class="camp"><span class="chip lime">Live</span><b>Lumi Studio UGC</b><p>12 creators, 30 videos</p><div class="meter"><i style="--w:46%"></i></div><small>14 of 30 approved</small></div>
+            <div class="camp"><span class="chip">Draft</span><b>Ota Foods holiday ads</b><p>Ad stats, read only</p><div class="meter"><i style="--w:12%"></i></div><small>Starts 1 Dec</small></div>
+          </div>
+        </section>
+
+        <section class="view v-today" data-v="today" aria-label="Today" hidden>
+          <div class="v-head">
+            <div><h2>Good morning</h2><p>Monday. 3 clients need you today.</p></div>
+            <button class="ghost-btn" type="button" data-toast="Week planned. 9 posts placed">Plan my week</button>
+          </div>
+          <div class="timeline">
+            <div class="tl-hours" aria-hidden="true"><span>08:00</span><span>11:00</span><span>14:00</span><span>17:00</span><span>20:00</span></div>
+            <div class="tl-row"><span>Ota Foods</span><div class="tl"><i style="--s:8%;--e:30%">Reel, 18:00</i><i class="b" style="--s:52%;--e:74%">Carousel</i></div></div>
+            <div class="tl-row"><span>Lumi Studio</span><div class="tl"><i class="b" style="--s:20%;--e:44%">Client approval</i><i style="--s:62%;--e:90%">UGC batch</i></div></div>
+            <div class="tl-row"><span>Kemi Ade</span><div class="tl"><i class="l" style="--s:34%;--e:58%">Report due</i></div></div>
+            <div class="tl-row"><span>Outreach</span><div class="tl"><i style="--s:4%;--e:22%">12 DMs</i><i style="--s:70%;--e:86%">Follow-ups</i></div></div>
+          </div>
+        </section>
+
+        <div class="toast" role="status" aria-live="polite"><span class="tick" aria-hidden="true">✓</span><span data-toast-text>Saved</span><button type="button" data-undo>Undo</button></div>
+      </div>
+      <p class="demo-note">Click around. It’s a working preview with sample data.</p>
+      <p class="swipe-hint">Swipe the dashboard to switch views</p>
+    </div>
   </section>
 
-  <section class="film" aria-label="Posterix in 30 seconds">
+  <section class="film" id="film" aria-label="Posterix in 30 seconds">
     <div class="film-frame">
-      <video id="film" muted playsinline loop preload="none"
+      <video id="film-video" muted playsinline loop preload="none"
         data-wide="assets/film/features-16x9.mp4" data-tall="assets/film/features-9x16.mp4"
         data-poster-wide="assets/film/poster-16x9.jpg" data-poster-tall="assets/film/poster-9x16.jpg"
         poster="assets/film/poster-16x9.jpg" aria-label="A 30 second film showing Posterix features"></video>
@@ -100,31 +181,19 @@
   <section class="how" id="how" aria-labelledby="how-title">
     <h2 id="how-title">From the first message to the monthly report</h2>
     <ol class="steps">
-      <li>
-        <h3>Find clients</h3>
-        <p>Build small, sharp prospect lists by signal instead of buying giant databases. Each lead comes with the context you need to write to them.</p>
-      </li>
-      <li>
-        <h3>Win them</h3>
-        <p>Work one daily queue of DMs and emails. AI drafts the opener in your voice, you send it yourself, and no follow-up slips.</p>
-      </li>
-      <li>
-        <h3>Run the work</h3>
-        <p>Plan and schedule posts across every client account, and run clipping, UGC and ad campaigns from one board.</p>
-      </li>
-      <li>
-        <h3>Prove results</h3>
-        <p>Send each client a private link with a full breakdown of their accounts. No more screenshots in the group chat.</p>
-      </li>
+      <li><h3>Find clients</h3><p>Build small, sharp prospect lists by signal instead of buying giant databases. Each lead comes with the context you need to write to them.</p></li>
+      <li><h3>Win them</h3><p>Work one daily queue of DMs and emails. AI drafts the opener in your voice, you send it yourself, and no follow-up slips.</p></li>
+      <li><h3>Run the work</h3><p>Plan and schedule posts across every client account, and run clipping, UGC and ad campaigns from one board.</p></li>
+      <li><h3>Prove results</h3><p>Send each client a private link with a full breakdown of their accounts. No more screenshots in the group chat.</p></li>
     </ol>
   </section>
 
-  <section class="paths" aria-labelledby="paths-title">
+  <section class="paths" id="paths" aria-labelledby="paths-title">
     <h2 id="paths-title">Two ways in, one workspace</h2>
-    <div class="switch" role="tablist" aria-label="Choose how you work">
+    <div class="seg big" role="tablist" aria-label="Choose how you work" data-paths>
       <button role="tab" id="t-acc" aria-controls="p-acc" aria-selected="true">I manage accounts</button>
       <button role="tab" id="t-out" aria-controls="p-out" aria-selected="false" tabindex="-1">I do outreach</button>
-      <i class="knob" aria-hidden="true"></i>
+      <i class="seg-knob" aria-hidden="true"></i>
     </div>
     <article class="path" id="p-acc" role="tabpanel" aria-labelledby="t-acc">
       <p class="for">For freelancers, agencies and clipping operators.</p>
@@ -147,18 +216,20 @@
   </section>
 
   <section class="close" aria-labelledby="close-title">
-    <img src="assets/mark.svg" alt="" width="56" height="56">
-    <h2 id="close-title">Get in before the doors open</h2>
-    <p>Waitlist members get first access and hear about pricing before anyone else.</p>
-    <form class="signup center" data-signup novalidate>
-      <label class="sr-only" for="email-close">Email address</label>
-      <div class="field">
-        <input id="email-close" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
-        <button type="submit">Join the waitlist</button>
-      </div>
-      <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <p class="form-note" data-note>One welcome email now, then only news worth opening.</p>
-    </form>
+    <div class="close-card">
+      <img src="assets/mark.svg" alt="" width="56" height="56">
+      <h2 id="close-title">Get in before the doors open</h2>
+      <p>Waitlist members get first access and hear about pricing before anyone else.</p>
+      <form class="signup center" data-signup novalidate>
+        <label class="sr-only" for="email-close">Email address</label>
+        <div class="field">
+          <input id="email-close" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
+          <button type="submit" class="go"><span class="go-label">Join the waitlist</span><i class="spin" aria-hidden="true"></i></button>
+        </div>
+        <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="form-note" data-note>One welcome email now, then only news worth opening.</p>
+      </form>
+    </div>
   </section>
 </main>
 
@@ -166,6 +237,16 @@
   <span>© 2026 Posterix</span>
   <a href="/privacy">Privacy</a>
 </footer>
+
+
+<!-- Phone and tablet: a thumb-reach dock instead of the top pills -->
+<nav class="dock" aria-label="Page sections">
+  <a href="#demo" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M8 15v-3M12 15V9M16 15v-5"/></svg><span>Product</span></a>
+  <a href="#film"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="m10.5 9.5 4 2.5-4 2.5Z"/></svg><span>Film</span></a>
+  <a href="#how"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h10M5 17h6"/></svg><span>How</span></a>
+  <a href="#paths"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6.5a3 3 0 0 1 0 5.6M17.5 19a5 5 0 0 0-2-4"/></svg><span>For you</span></a>
+  <a href="#join" class="dock-join" aria-label="Join the waitlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Join</span></a>
+</nav>
 
 <script src="app.js" defer></script>
 </body>
