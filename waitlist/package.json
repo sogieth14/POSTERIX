@@ -1,0 +1,10 @@
+{
+  "name": "posterix-waitlist",
+  "private": true,
+  "description": "Posterix waitlist landing page with email signup (Vercel)",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "test": "node test/subscribe.test.js"
+  },
+  "engines": { "node": ">=18" }
+}
