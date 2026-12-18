@@ -60,7 +60,7 @@ Resend → **Audiences / Contacts** shows everyone who joined, with export to CS
 **Broadcasts** sends launch emails to the whole list and handles unsubscribe links for you.
 
 ## Swapping in the launch film
-In `index.html`, replace the `<div class="mock">…</div>` inside `.frame` with
+The features film plays in the `.film` section (assets/film/, 16:9 on wide screens, 9:16 on phones). Web copies were re-encoded from the masters in project files video/. To use a film as the hero instead, replace `.kin` in `index.html` with
 `<video src="assets/launch-film.mp4" poster="assets/launch-poster.jpg" autoplay muted loop playsinline></video>`
 and drop the video files into `assets/`.
 
