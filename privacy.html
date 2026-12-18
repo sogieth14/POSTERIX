@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ash">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Posterix</title>
+<link rel="icon" href="icon-192.png" type="image/png">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<script>
+  try { var t = localStorage.getItem('posterix-theme'); if (t === 'light' || t === 'ash') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+<style>
+  :root { --bg: #1b1a19; --card: #282624; --line: #3a3733; --ink: #f1ede8; --muted: #aca59c; --link: #e0628f; color-scheme: dark; }
+  :root[data-theme="light"] { --bg: #e4e4dd; --card: #f3f3ef; --line: #d7d7cf; --ink: #121311; --muted: #55564f; --link: #a3154f; color-scheme: light; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 "Plus Jakarta Sans", system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 20px 80px; }
+  a { color: var(--link); }
+  .back { display: inline-block; margin-bottom: 28px; font-weight: 600; text-decoration: none; }
+  h1 { font-size: 2.4rem; letter-spacing: -0.04em; margin: 0 0 8px; }
+  h2 { font-size: 1.2rem; letter-spacing: -0.02em; margin: 32px 0 6px; }
+  p, li { color: var(--muted); }
+  ul { padding-left: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 4px 22px 14px; }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="posterix.html">&larr; Back to Posterix</a>
+  <h1>Privacy</h1>
+  <p>Posterix is built to keep you in control. Nothing is posted or sent without your approval.</p>
+  <div class="card">
+    <h2>What stays on your device</h2>
+    <p>Your clients, drafts, leads, campaigns and outbox are saved in this browser. If you clear your browser data, they are removed.</p>
+    <h2>Team sync</h2>
+    <p>If you join or create a team workspace, your workspace data is sent to the sync server so your team sees the same items. Anyone with your invite code can open that workspace, so keep it private.</p>
+    <h2>Connected accounts</h2>
+    <p>If you connect an email account, Posterix uses it only to send messages you approved and to check for replies to them. You can disconnect it at any time.</p>
+    <h2>What we never do</h2>
+    <ul>
+      <li>We don't sell your data.</li>
+      <li>We don't send or post anything you haven't approved.</li>
+    </ul>
+  </div>
+  <footer>Posterix from Subaru Labs</footer>
+</main>
+</body>
+</html>
