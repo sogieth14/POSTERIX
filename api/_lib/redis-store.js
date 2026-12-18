@@ -23,8 +23,12 @@ export function createStore() {
       const value = await redis(['GET', key]);
       return value == null ? null : String(value);
     },
-    async put(key, text) {
-      await redis(['SET', key, text]);
+    // Optional third argument: expire the key after this many seconds.
+    // An empty value deletes the key.
+    async put(key, text, ttlSeconds) {
+      if (text === '' || text == null) { await redis(['DEL', key]); return; }
+      const ttl = Math.floor(Number(ttlSeconds) || 0);
+      await redis(ttl > 0 ? ['SET', key, text, 'EX', String(ttl)] : ['SET', key, text]);
     }
   };
 }
