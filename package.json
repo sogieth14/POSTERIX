@@ -4,7 +4,7 @@
   "description": "Posterix server dependencies (only the built-in AI needs one).",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/merge.test.mjs && node tests/campaigns.test.mjs && node tests/outreach.test.mjs && node tests/ai.test.mjs && node tests/ai-gemini.test.mjs"
+    "test": "node tests/merge.test.mjs && node tests/campaigns.test.mjs && node tests/outreach.test.mjs && node tests/ai.test.mjs && node tests/ai-gemini.test.mjs && node tests/posting.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0"
