@@ -48,7 +48,6 @@
     <span><b>Posterix</b><small>Early access</small></span>
   </a>
   <nav class="pills" aria-label="Page sections">
-    <a href="#inside">Inside</a>
     <a href="#film">Film</a>
     <a href="#demo">Try it</a>
     <a href="#how">How it works</a>
@@ -65,9 +64,7 @@
 
 <main>
   <!-- Hero, then the dive: scrolling shrinks the hero and flies into the elephant-P's eye, where the film plays. -->
-  <section class="dive" id="inside" aria-labelledby="hero-title">
-    <div class="stage">
-      <div class="panel">
+  <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <div class="mark-slot" aria-hidden="true"><img src="assets/mark.svg" alt="" class="mark-static"></div>
           <div class="hero-words">
@@ -82,36 +79,29 @@
               <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
               <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready.</p>
             </form>
-            <a class="watch" href="#film" data-play><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg>Watch the launch film <small>1:09</small></a>
+            <a class="watch" href="#film"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg>Watch the launch film <small>1:07</small></a>
           </div>
         </div>
-        <p class="cue" aria-hidden="true"><i></i>Scroll to step inside</p>
-      </div>
-      <svg class="zoom" aria-hidden="true" preserveAspectRatio="none"><defs><clipPath id="zc"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="#a3154f"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#6e0c35" clip-path="url(#zc)"/><circle cx="62" cy="30" r="4" fill="#9cb83a"/></svg>
-      <div class="portal">
-        <video id="film-video" muted playsinline loop preload="none"
-          data-wide="assets/film/features-16x9.mp4" data-tall="assets/film/features-9x16.mp4"
-          data-poster-wide="assets/film/poster-16x9.jpg" data-poster-tall="assets/film/poster-9x16.jpg"
-          poster="assets/film/poster-16x9.jpg" aria-label="A 30 second film showing Posterix features"></video>
-        <div class="portal-cap">
-          <p>Inside Posterix</p>
-          <button class="film-toggle" type="button" aria-pressed="false">Pause</button>
-        </div>
-      </div>
-    </div>
   </section>
 
-  <section class="launch" id="film" aria-labelledby="film-title">
+  <!-- The one big moment: when this comes into view, we fly into the elephant-P's eye and the launch film opens inside it. -->
+  <section class="eye" id="film" aria-labelledby="film-title">
     <div class="try-head">
-      <h2 id="film-title">Watch the launch film</h2>
-      <p>A minute on what Posterix does. Sound on if you can.</p>
+      <h2 id="film-title">Step inside Posterix</h2>
+      <p>The launch film, just over a minute. Tap for sound.</p>
     </div>
-    <div class="launch-frame">
-      <video preload="metadata" playsinline webkit-playsinline poster="assets/film/launch-poster.jpg" aria-label="Posterix launch film, 1 minute 9 seconds">
-        <source src="assets/film/launch-16x9.mp4" type="video/mp4">
-      </video>
-      <button class="launch-play" type="button" aria-label="Play the launch film"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg><span>Play film</span><small>1:09</small></button>
-    </div>
+    <div class="eye-stage">
+        <svg class="zoom" aria-hidden="true" preserveAspectRatio="none"><defs><clipPath id="zc"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="#a3154f"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#6e0c35" clip-path="url(#zc)"/><circle cx="62" cy="30" r="4" fill="#9cb83a"/></svg>
+        <div class="portal">
+          <video id="film-video" muted playsinline webkit-playsinline loop preload="metadata" poster="assets/film/launch-poster.jpg" aria-label="Posterix launch film, 1 minute 7 seconds">
+            <source src="assets/film/launch-16x9.mp4" type="video/mp4">
+          </video>
+          <div class="portal-cap">
+            <button class="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sound on</span></button>
+            <button class="film-toggle" type="button" aria-pressed="false">Pause</button>
+          </div>
+        </div>
+      </div>
   </section>
 
   <section class="try" id="demo" aria-labelledby="try-title">

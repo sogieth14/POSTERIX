@@ -318,100 +318,93 @@ document.fonts && document.fonts.ready.then(() => document.querySelectorAll(".se
   secs.forEach((s) => io.observe(s));
 })();
 
-// ---------- the dive: hero shrinks, we fly into the elephant-P's eye, the film plays inside ----------
+// ---------- the eye: when the stage comes into view we fly into the elephant-P's eye,
+// and the launch film opens inside it. Time-based (not tied to scrolling), so it plays
+// the same smooth way on every phone and inside embedded previews.
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (still) document.documentElement.classList.add("still");
 const dive = (() => {
-  const sec = document.querySelector(".dive");
-  const stage = sec.querySelector(".stage");
-  const panel = sec.querySelector(".panel");
-  const slot = sec.querySelector(".mark-slot");
-  const svg = sec.querySelector(".zoom");
-  const portal = sec.querySelector(".portal");
+  const stage = document.querySelector(".eye-stage");
+  const slot = document.querySelector(".mark-slot");
+  const svg = stage.querySelector(".zoom");
+  const portal = stage.querySelector(".portal");
   const v = document.getElementById("film-video");
-  const btn = portal.querySelector(".film-toggle");
+  const toggle = stage.querySelector(".film-toggle");
+  const sound = stage.querySelector(".sound");
   const EX = 62, EY = 30, ER = 4; // the eye, in mark units (mark is 100 x 100)
-
-  const tall = matchMedia("(max-width: 760px)").matches && matchMedia("(orientation: portrait)").matches;
-  v.poster = tall ? v.dataset.posterTall : v.dataset.posterWide;
-  v.src = tall ? v.dataset.tall : v.dataset.wide;
-  portal.style.backgroundImage = `url(${v.poster})`;
-  let userPaused = still;
-  const sync = () => { btn.textContent = v.paused ? "Play" : "Pause"; btn.setAttribute("aria-pressed", String(v.paused)); };
-  v.addEventListener("play", sync); v.addEventListener("pause", sync); sync();
-  btn.addEventListener("click", () => {
-    if (v.paused) { userPaused = false; v.play().catch(() => {}); } else { userPaused = true; v.pause(); }
-  });
-
-  if (still) {
-    new IntersectionObserver(([e]) => { if (e.isIntersecting && !userPaused) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.35 }).observe(portal);
-    return { slotRect: () => slot.getBoundingClientRect() };
-  }
-
-  let W = 0, H = 0, home = { x: 0, y: 0, k: 1 }, kEnd = 1, playing = false;
-  let target = 0, cur = 0, raf = 0, drawn = -1, span = 1, secTop = 0;
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => x * x * (3 - 2 * x);
   const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-  function measure() {
-    W = stage.clientWidth; H = stage.clientHeight;
-    svg.setAttribute("width", W); svg.setAttribute("height", H);
-    const t = panel.style.transform; panel.style.transform = "none";
-    const r = slot.getBoundingClientRect(), s = stage.getBoundingClientRect();
-    panel.style.transform = t;
-    const k = r.width / 100;
-    home = { x: r.left - s.left + EX * k, y: r.top - s.top + EY * k, k };
-    kEnd = (Math.hypot(W, H) / 2) * 1.08 / (ER * 0.86);
-    secTop = sec.getBoundingClientRect().top + scrollY;
-    span = Math.max(1, sec.offsetHeight - stage.offsetHeight);
-    drawn = -1; read(); cur = target; draw(cur);
-  }
-  // Scroll only sets a target; drawing eases toward it every frame, so uneven
-  // scroll events (iPhone momentum, trackpads) still give one smooth motion.
-  function read() { target = clamp((scrollY - secTop) / span); }
-  function draw(p) {
-    if (Math.abs(p - drawn) < 0.00005) return; drawn = p;
-    // 1) the hero steps back into a card and fades before the mark gets big
-    const a = ease(clamp(p / 0.2));
-    panel.style.transform = `translate3d(0, ${(-a * 3).toFixed(2)}%, 0) scale(${(1 - a * 0.14).toFixed(4)})`;
-    panel.style.borderRadius = `${(a * 32).toFixed(1)}px`;
-    panel.style.opacity = (1 - ease(clamp(p / 0.14))).toFixed(3);
-    // 2) the mark glides to the middle, then we fly into the eye (log-space zoom, eased at both ends)
-    const m = ease(clamp((p - 0.06) / 0.26));
-    const ex = home.x + (W / 2 - home.x) * m, ey = home.y + (H / 2 - home.y) * m;
-    const z = inOut(clamp((p - 0.08) / 0.6));
-    const k = home.k * Math.pow(kEnd / home.k, z);
-    svg.setAttribute("viewBox", `${(EX - ex / k).toFixed(3)} ${(EY - ey / k).toFixed(3)} ${(W / k).toFixed(3)} ${(H / k).toFixed(3)}`);
-    // 3) the eye opens onto the film
-    const open = ease(clamp((p - 0.14) / 0.1));
-    const r = ER * 0.86 * k * open;
-    portal.style.clipPath = `circle(${r.toFixed(1)}px at ${ex.toFixed(1)}px ${ey.toFixed(1)}px)`;
-    const full = r > Math.hypot(W, H) / 2 + 2;
-    svg.style.visibility = full ? "hidden" : "visible";
-    portal.classList.toggle("open", full);
-    portal.style.setProperty("--cap", clamp((p - 0.72) / 0.12).toFixed(3));
-    if (p > 0.02 && v.preload !== "auto") { v.preload = "auto"; v.load(); }
-    const want = open > 0 && sec.getBoundingClientRect().bottom > H * 0.3;
-    if (want && !playing && !userPaused) { playing = true; v.play().catch(() => {}); }
-    else if (!want && playing) { playing = false; v.pause(); }
-  }
-  function tick() {
-    raf = 0;
-    const d = target - cur;
-    cur = Math.abs(d) < 0.0004 ? target : cur + d * 0.22;
-    draw(cur);
-    if (cur !== target) raf = requestAnimationFrame(tick);
-  }
-  addEventListener("scroll", () => { read(); if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
-  // iPhone resizes the viewport as its address bar slides; only re-measure for real size changes
-  let lastW = innerWidth, lastH = innerHeight;
-  addEventListener("resize", () => {
-    if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 140) return;
-    lastW = innerWidth; lastH = innerHeight; measure();
+  let state = "idle", userPaused = false;
+
+  const syncBtns = () => {
+    toggle.textContent = v.paused ? "Play" : "Pause";
+    toggle.setAttribute("aria-pressed", String(v.paused));
+    sound.setAttribute("aria-pressed", String(!v.muted));
+    sound.querySelector("span").textContent = v.muted ? "Sound on" : "Sound off";
+  };
+  ["play", "pause", "volumechange"].forEach((e) => v.addEventListener(e, syncBtns));
+  syncBtns();
+  toggle.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (v.paused) { userPaused = false; v.play().catch(() => {}); } else { userPaused = true; v.pause(); }
   });
-  if (document.fonts) document.fonts.ready.then(measure);
-  measure();
-  return { slotRect: () => slot.getBoundingClientRect(), measure };
+  sound.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (v.muted) { v.muted = false; v.currentTime = 0; userPaused = false; v.play().catch(() => {}); }
+    else v.muted = true;
+  });
+
+  function frame(t, W, H) {
+    // mark starts centred at 46% of the stage height, then the eye glides to the middle as we zoom
+    const size = Math.min(W, H) * 0.46;
+    const k0 = size / 100;
+    const sx = W / 2 - 50 * k0 + EX * k0, sy = H / 2 - 50 * k0 + EY * k0;
+    const m = ease(clamp(t / 0.35));
+    const ex = sx + (W / 2 - sx) * m, ey = sy + (H / 2 - sy) * m;
+    const kEnd = (Math.hypot(W, H) / 2) * 1.06 / (ER * 0.86);
+    const k = k0 * Math.pow(kEnd / k0, inOut(clamp(t / 0.9)));
+    svg.setAttribute("viewBox", `${(EX - ex / k).toFixed(3)} ${(EY - ey / k).toFixed(3)} ${(W / k).toFixed(3)} ${(H / k).toFixed(3)}`);
+    const r = ER * 0.86 * k * ease(clamp((t - 0.12) / 0.12));
+    portal.style.clipPath = `circle(${r.toFixed(1)}px at ${ex.toFixed(1)}px ${ey.toFixed(1)}px)`;
+  }
+  function rest() { frame(0, stage.clientWidth, stage.clientHeight); }
+  function finish() {
+    state = "done";
+    svg.style.display = "none";
+    portal.style.clipPath = "none";
+    stage.classList.add("done");
+    if (!userPaused) v.play().catch(() => {});
+  }
+  function fly() {
+    if (state !== "idle") return;
+    state = "flying"; stage.classList.add("flying");
+    if (v.readyState < 2) v.load();
+    const W = stage.clientWidth, H = stage.clientHeight, D = 1700;
+    let t0 = 0;
+    const step = (now) => {
+      if (!t0) t0 = now;
+      const t = clamp((now - t0) / D);
+      frame(t, W, H);
+      if (t < 1) requestAnimationFrame(step); else finish();
+    };
+    requestAnimationFrame(step);
+  }
+
+  if (still) { finish(); }
+  else {
+    rest();
+    addEventListener("resize", () => { if (state === "idle") rest(); });
+    stage.addEventListener("click", fly);
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) fly(); }, { threshold: 0.6 }).observe(stage);
+  }
+  // pause when it scrolls away, resume when it comes back
+  new IntersectionObserver(([e]) => {
+    if (state !== "done") return;
+    if (e.isIntersecting && !userPaused) v.play().catch(() => {}); else if (!e.isIntersecting) v.pause();
+  }, { threshold: 0.25 }).observe(stage);
+
+  return { slotRect: () => slot.getBoundingClientRect() };
 })();
 
 // ---------- opening: "Posterix" beams in, the elephant-P eats the screen, then lands in the hero ----------
@@ -430,7 +423,6 @@ const dive = (() => {
     anims.forEach((a) => a.cancel());
     try { sessionStorage.setItem("px-intro", "1"); } catch (e) {}
     intro.remove(); root.classList.remove("intro-on");
-    dive.measure && dive.measure();
   }
   letters.forEach((l, i) => run(l, [
     { opacity: 0, filter: "blur(16px)", transform: "translateY(14px) scale(1.08)" },
@@ -478,18 +470,3 @@ const dive = (() => {
   n.addEventListener("input", upd); upd();
 })();
 
-// ---------- launch film: tap to play with sound, inline on iPhone ----------
-(() => {
-  const box = document.querySelector(".launch-frame");
-  if (!box) return;
-  const v = box.querySelector("video");
-  const play = box.querySelector(".launch-play");
-  const start = () => {
-    box.classList.add("playing"); v.controls = true; v.muted = false;
-    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-  };
-  play.addEventListener("click", start);
-  v.addEventListener("ended", () => { box.classList.remove("playing"); v.controls = false; v.currentTime = 0; });
-  new IntersectionObserver(([e]) => { if (!e.isIntersecting && !v.paused) v.pause(); }, { threshold: 0.2 }).observe(box);
-  document.querySelectorAll('a[href="#film"][data-play]').forEach((a) => a.addEventListener("click", () => setTimeout(start, 700)));
-})();
