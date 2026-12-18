@@ -3317,6 +3317,11 @@ body::before {
   .client-switcher-label { display: none; }
   .select-compact { min-height: 36px; font-size: 12px; }
 }
+
+/* Credit line at the very end of the app */
+.footer-credit { font-size: 12px; color: var(--ink-dim); }
+.footer-credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.footer-credit a:hover { color: var(--ink); }
 </style>
 </head>
 <body>
@@ -4448,6 +4453,7 @@ body::before {
         <span id="saveStatus" class="save-status" aria-live="polite">All data is saved in this browser.</span>
       </div>
       <span class="footer-note">Local-first · Nothing sends without you</span>
+      <span class="footer-credit">Posterix from Subaru Labs · <a href="privacy.html">Privacy</a></span>
     </footer>
   </div>
 
