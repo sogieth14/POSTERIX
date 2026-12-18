@@ -2437,7 +2437,7 @@
 
   function aiOffMessage() {
     return syncEnabled()
-      ? 'AI is not switched on for this server yet. Add ANTHROPIC_API_KEY in your hosting settings (see AI-SETUP.md).'
+      ? 'AI is not switched on for this server yet. Add a free GEMINI_API_KEY in your hosting settings (see AI-SETUP.md).'
       : 'Turn on sync with a workspace key to use the built-in AI.';
   }
 
