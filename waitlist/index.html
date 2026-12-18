@@ -19,7 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="intro">
 <a class="skip" href="#join">Skip to the signup form</a>
 
 <header class="nav">
@@ -31,98 +31,63 @@
 </header>
 
 <main>
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="hero-copy">
-      <h1 id="hero-title">Find clients, win them, run their content and prove it worked.</h1>
-      <p class="lede">Posterix is one workspace for social media managers, agencies, clippers and cold outreach. Plan posts for every account, work a daily outreach queue, run clipping and UGC campaigns, and send each client a live link to their results. AI is built in, and it’s priced for people who run lean.</p>
+  <section class="cine" aria-labelledby="hero-title">
+    <!-- Kinetic intro. When the launch film is ready it can replace .kin. -->
+    <div class="kin" aria-hidden="true">
+      <span>Finding clients.</span>
+      <span>Winning them.</span>
+      <span>Running their content.</span>
+      <span>Proving it worked.</span>
+      <span>Now it’s one workspace.</span>
+    </div>
 
-      <form class="signup" id="join" data-signup novalidate>
+    <div class="space" aria-hidden="true">
+      <div class="card c-dm">
+        <h3>Outreach queue</h3>
+        <div class="li"><i class="av" style="--h:330">LS</i><p><b>Lumi Studio</b><span>Opener drafted from their last reel</span></p><em class="sent">Sent</em></div>
+        <div class="li"><i class="av" style="--h:200">KA</i><p><b>Kemi Ade</b><span>Follow-up, day 3</span></p><em>Send</em></div>
+      </div>
+      <div class="card c-cal">
+        <h3>This week</h3>
+        <div class="week">
+          <span>M<i class="m"></i></span><span>T<i class="m"></i><i class="b"></i></span><span>W</span><span>T<i class="b"></i></span><span>F<i class="m"></i><i class="m"></i></span><span>S<i class="l"></i></span><span>S</span>
+        </div>
+        <p class="sub">9 posts across 4 clients</p>
+      </div>
+      <div class="card c-clip">
+        <h3>Clip campaign</h3>
+        <b class="big">1.2M</b>
+        <p class="sub">views from 41 clips</p>
+        <div class="bar"><i></i></div>
+      </div>
+      <div class="card c-rep">
+        <h3>Client link</h3>
+        <b>Ota Foods, November</b>
+        <svg viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M0 34 L15 30 L30 31 L45 24 L60 26 L75 17 L90 19 L105 9 L120 6"/></svg>
+        <p class="sub"><strong>+38%</strong> reach this month</p>
+      </div>
+    </div>
+
+    <div class="final">
+      <img class="mark" src="assets/mark.svg" alt="" width="64" height="64">
+      <h1 id="hero-title">Find clients, win them, run their content and prove it worked.</h1>
+      <p class="lede">One workspace for social media managers, agencies, clippers and cold outreach, with AI built in. Priced for people who run lean.</p>
+      <form class="signup center" id="join" data-signup novalidate>
         <label class="sr-only" for="email-hero">Email address</label>
         <div class="field">
           <input id="email-hero" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@youragency.com" required>
           <button type="submit">Join the waitlist</button>
         </div>
         <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready, plus the odd build update. Unsubscribe any time.</p>
+        <p class="form-note" data-note>Early access opens in waves. We’ll email you when your spot is ready.</p>
       </form>
     </div>
 
-    <!-- Hero stage. When the launch film is ready, replace .mock with:
-         <video src="assets/launch-film.mp4" poster="assets/launch-poster.jpg" autoplay muted loop playsinline></video> -->
-    <figure class="stage" aria-label="A preview of the Posterix Today screen">
-      <div class="frame">
-        <div class="mock" aria-hidden="true">
-          <aside class="rail">
-            <img src="assets/mark.svg" alt="" width="22" height="22">
-            <i class="on"></i><i></i><i></i><i></i><i></i>
-          </aside>
-          <div class="board">
-            <div class="board-head">
-              <div>
-                <b>Today</b>
-                <span>Monday, 3 clients need you</span>
-              </div>
-              <span class="pill">Agency workspace</span>
-            </div>
-
-            <div class="cols">
-              <div class="col">
-                <h3>Outreach queue</h3>
-                <div class="row r1">
-                  <span class="av" style="--h:330">LS</span>
-                  <div><b>Lumi Studio</b><span>Opener drafted from their last reel</span></div>
-                  <em class="send">Send</em>
-                </div>
-                <div class="row r2">
-                  <span class="av" style="--h:200">KA</span>
-                  <div><b>Kemi Ade</b><span>Follow-up, day 3</span></div>
-                  <em>Send</em>
-                </div>
-                <div class="row r3">
-                  <span class="av" style="--h:80">NB</span>
-                  <div><b>Northside Barbers</b><span>Replied. Book a call</span></div>
-                  <em class="reply">Reply</em>
-                </div>
-              </div>
-
-              <div class="col">
-                <h3>Scheduled</h3>
-                <div class="row r4">
-                  <span class="slot">18:00</span>
-                  <div><b>Reel for Ota Foods</b><span>Instagram and TikTok</span></div>
-                </div>
-                <div class="row r5">
-                  <span class="slot">Tue</span>
-                  <div><b>Carousel for Lumi Studio</b><span>Waiting on client approval</span></div>
-                </div>
-                <h3 class="gap">Clip campaign</h3>
-                <div class="row r6 camp">
-                  <div><b>Afrobeats launch clips</b><span>41 clips posted, 1.2M views</span></div>
-                  <div class="bar"><i></i></div>
-                </div>
-              </div>
-
-              <div class="col report r7">
-                <h3>Client link</h3>
-                <b>Ota Foods, November</b>
-                <div class="spark">
-                  <svg viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M0 34 L15 30 L30 31 L45 24 L60 26 L75 17 L90 19 L105 9 L120 6"/></svg>
-                </div>
-                <dl>
-                  <div><dt>Reach</dt><dd>+38%</dd></div>
-                  <div><dt>Posts</dt><dd>24</dd></div>
-                </dl>
-                <span class="link">posterix.app/r/ota-foods</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <figcaption>A design preview. The launch film lands here soon.</figcaption>
-    </figure>
+    <button class="skip-intro" type="button" data-skip>Skip intro</button>
+    <a class="scroll-cue" href="#how" aria-label="See how it works"><i></i></a>
   </section>
 
-  <section class="how" aria-labelledby="how-title">
+  <section class="how" id="how" aria-labelledby="how-title">
     <h2 id="how-title">From the first message to the monthly report</h2>
     <ol class="steps">
       <li>
@@ -146,28 +111,29 @@
 
   <section class="paths" aria-labelledby="paths-title">
     <h2 id="paths-title">Two ways in, one workspace</h2>
-    <div class="path-grid">
-      <article class="path">
-        <h3>I manage accounts</h3>
-        <p>For freelancers, agencies and clipping operators.</p>
-        <ul>
-          <li>A workspace per client, solo or with your team</li>
-          <li>Content calendar across every platform</li>
-          <li>Campaign board and clip ledger with earnings</li>
-          <li>Client links that explain the numbers for you</li>
-        </ul>
-      </article>
-      <article class="path">
-        <h3>I do outreach</h3>
-        <p>For anyone who lands work through cold DMs and email.</p>
-        <ul>
-          <li>Prospect lists built from real buying signals</li>
-          <li>A daily send queue you work by hand, so accounts stay safe</li>
-          <li>Cold email with deliverability checks</li>
-          <li>Follow-ups that remind you before a lead goes cold</li>
-        </ul>
-      </article>
+    <div class="switch" role="tablist" aria-label="Choose how you work">
+      <button role="tab" id="t-acc" aria-controls="p-acc" aria-selected="true">I manage accounts</button>
+      <button role="tab" id="t-out" aria-controls="p-out" aria-selected="false" tabindex="-1">I do outreach</button>
+      <i class="knob" aria-hidden="true"></i>
     </div>
+    <article class="path" id="p-acc" role="tabpanel" aria-labelledby="t-acc">
+      <p class="for">For freelancers, agencies and clipping operators.</p>
+      <ul>
+        <li><b>A workspace per client</b><span>Work solo or bring your team, with roles.</span></li>
+        <li><b>One content calendar</b><span>Every platform and every client in one view.</span></li>
+        <li><b>Campaign board and clip ledger</b><span>Clipping, UGC and ad campaigns, with earnings tracked.</span></li>
+        <li><b>Client links</b><span>A private page that explains the numbers for you.</span></li>
+      </ul>
+    </article>
+    <article class="path" id="p-out" role="tabpanel" aria-labelledby="t-out" hidden>
+      <p class="for">For anyone who lands work through cold DMs and email.</p>
+      <ul>
+        <li><b>Sharp prospect lists</b><span>Built from real buying signals, not giant databases.</span></li>
+        <li><b>A daily send queue</b><span>You send each DM by hand, so your accounts stay safe.</span></li>
+        <li><b>Cold email that lands</b><span>Deliverability checks before anything goes out.</span></li>
+        <li><b>Follow-ups on time</b><span>A nudge before a lead goes cold.</span></li>
+      </ul>
+    </article>
   </section>
 
   <section class="close" aria-labelledby="close-title">

@@ -74,3 +74,49 @@
     });
   });
 })();
+
+// ---- cinematic intro: skip button, repeat visits, pointer parallax ----
+(() => {
+  const body = document.body;
+  const KEY = "posterix-intro-seen";
+  let seen = false;
+  try { seen = localStorage.getItem(KEY) === "1"; } catch (_) {}
+  const skip = () => { body.classList.add("no-intro"); };
+  if (seen || location.hash) skip();
+  try { setTimeout(() => localStorage.setItem(KEY, "1"), 6500); } catch (_) {}
+  const btn = document.querySelector("[data-skip]");
+  if (btn) btn.addEventListener("click", () => { skip(); document.getElementById("email-hero").focus({ preventScroll: true }); });
+
+  const space = document.querySelector(".space");
+  const cine = document.querySelector(".cine");
+  if (space && cine && matchMedia("(pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    cine.addEventListener("pointermove", (e) => {
+      const r = cine.getBoundingClientRect();
+      space.style.setProperty("--mx", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+      space.style.setProperty("--my", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+    });
+    cine.addEventListener("pointerleave", () => { space.style.setProperty("--mx", 0); space.style.setProperty("--my", 0); });
+  }
+})();
+
+// ---- two paths switch ----
+(() => {
+  const sw = document.querySelector(".switch");
+  if (!sw) return;
+  const tabs = [...sw.querySelectorAll('[role="tab"]')];
+  const select = (tab) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    sw.classList.toggle("out", tab === tabs[1]);
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + 1) % 2]; select(n); n.focus(); }
+    });
+  });
+})();
