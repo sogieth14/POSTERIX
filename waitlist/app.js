@@ -483,3 +483,19 @@ const dive = (() => {
   v.addEventListener("ended", () => { box.classList.remove("playing"); v.controls = false; v.currentTime = 0; });
   new IntersectionObserver(([e]) => { if (!e.isIntersecting && !v.paused) v.pause(); }, { threshold: 0.2 }).observe(box);
 })();
+
+// ---------- hero pills count up once ----------
+(() => {
+  const els = [...document.querySelectorAll(".pill [data-count]")];
+  if (!els.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  els.forEach((el) => {
+    const to = +el.dataset.count, pct = el.textContent.includes("%"), plus = el.textContent.startsWith("+");
+    const t0 = performance.now() + 600, D = 1400;
+    const step = (now) => {
+      const t = Math.max(0, Math.min(1, (now - t0) / D)), v = Math.round(to * (1 - Math.pow(1 - t, 3)));
+      el.textContent = (plus ? "+" : "") + v + (pct ? "%" : "");
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+})();
