@@ -38,6 +38,12 @@
   let settings = loadSettings();
   let data = defaultData();
   let selectedClientId = '';
+  // Id of the client / lead whose form has unsaved typing. Background sync
+  // will not overwrite those fields until the person saves or switches item.
+  let clientEditorDirtyId = '';
+  let leadEditorDirtyId = '';
+  let clientEditorShownId = '';
+  let leadEditorShownId = '';
 
   function todayISO() {
     const d = new Date();
@@ -57,11 +63,39 @@
       drafts: [],
       accounts: [],
       outbox: [],
+      templates: [],
+      campaigns: [],
+      campaignItems: [],
+      leadLists: [],
       promptNotes: '',
+      promptNotesUpdatedAt: '',
+      deleted: {},
       syncRevision: 0,
       updatedAt: new Date().toISOString()
     };
   }
+  function normalizeLead(l) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    return {
+      id: typeof l.id === 'string' ? l.id : uid(),
+      name: typeof l.name === 'string' ? l.name : 'Untitled lead',
+      handle: str(l.handle),
+      platform: str(l.platform),
+      stage: ['new', 'warm', 'replied', 'won', 'lost'].includes(l.stage) ? l.stage : 'new',
+      notes: str(l.notes),
+      listId: str(l.listId),
+      email: str(l.email),
+      company: str(l.company),
+      role: str(l.role),
+      website: str(l.website),
+      signal: str(l.signal),
+      detail: str(l.detail),
+      skippedAt: str(l.skippedAt),
+      createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
+      updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
+    };
+  }
+
   function normalizeData(raw) {
     const base = defaultData();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -88,7 +122,19 @@
     if (!Array.isArray(data.drafts)) data.drafts = [];
     if (!Array.isArray(data.accounts)) data.accounts = [];
     if (!Array.isArray(data.outbox)) data.outbox = [];
+    if (!Array.isArray(data.templates)) data.templates = [];
+    data.leadLists = (Array.isArray(data.leadLists) ? data.leadLists : []).filter((l) => l && typeof l === 'object').map(normalizeLeadList);
+    data.campaigns = (Array.isArray(data.campaigns) ? data.campaigns : []).filter((c) => c && typeof c === 'object').map(normalizeCampaign);
+    data.campaignItems = (Array.isArray(data.campaignItems) ? data.campaignItems : []).filter((it) => it && typeof it === 'object').map(normalizeCampaignItem);
     if (typeof data.promptNotes !== 'string') data.promptNotes = '';
+    if (typeof data.promptNotesUpdatedAt !== 'string') data.promptNotesUpdatedAt = '';
+    const deleted = {};
+    if (data.deleted && typeof data.deleted === 'object' && !Array.isArray(data.deleted)) {
+      Object.keys(data.deleted).forEach((id) => {
+        if (typeof data.deleted[id] === 'string') deleted[id] = data.deleted[id];
+      });
+    }
+    data.deleted = deleted;
     if (typeof data.activeClientId !== 'string') data.activeClientId = '';
     if (typeof data.activeAccountId !== 'string') data.activeAccountId = '';
 
@@ -123,16 +169,7 @@
     // Ensure leads have required fields.
     data.leads = data.leads
       .filter((l) => l && typeof l === 'object')
-      .map((l) => ({
-        id: typeof l.id === 'string' ? l.id : uid(),
-        name: typeof l.name === 'string' ? l.name : 'Untitled lead',
-        handle: typeof l.handle === 'string' ? l.handle : '',
-        platform: typeof l.platform === 'string' ? l.platform : '',
-        stage: ['new', 'warm', 'replied', 'won', 'lost'].includes(l.stage) ? l.stage : 'new',
-        notes: typeof l.notes === 'string' ? l.notes : '',
-        createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
-        updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
-      }));
+      .map(normalizeLead);
 
     // Ensure accounts have required fields.
     data.accounts = data.accounts
@@ -161,7 +198,33 @@
         approvedAt: typeof m.approvedAt === 'string' ? m.approvedAt : '',
         sentAt: typeof m.sentAt === 'string' ? m.sentAt : '',
         sendRequestedAt: typeof m.sendRequestedAt === 'string' ? m.sendRequestedAt : '',
-        sendError: typeof m.sendError === 'string' ? m.sendError : ''
+        sendError: typeof m.sendError === 'string' ? m.sendError : '',
+        subject: typeof m.subject === 'string' ? m.subject : '',
+        leadId: typeof m.leadId === 'string' ? m.leadId : '',
+        followUpDays: [0, 2, 3, 5, 7, 14].includes(Number(m.followUpDays)) ? Number(m.followUpDays) : 0,
+        followUpOf: typeof m.followUpOf === 'string' ? m.followUpOf : '',
+        followUpStep: Number.isInteger(m.followUpStep) && m.followUpStep > 0 ? m.followUpStep : 0,
+        followUpClosedAt: typeof m.followUpClosedAt === 'string' ? m.followUpClosedAt : '',
+        repliedAt: typeof m.repliedAt === 'string' ? m.repliedAt : '',
+        bouncedAt: typeof m.bouncedAt === 'string' ? m.bouncedAt : '',
+        sentVia: typeof m.sentVia === 'string' ? m.sentVia : '',
+        sentFrom: typeof m.sentFrom === 'string' ? m.sentFrom : '',
+        gmailMessageId: typeof m.gmailMessageId === 'string' ? m.gmailMessageId : '',
+        gmailThreadId: typeof m.gmailThreadId === 'string' ? m.gmailThreadId : '',
+        rfcMessageId: typeof m.rfcMessageId === 'string' ? m.rfcMessageId : ''
+      }));
+
+    // Ensure saved message templates have required fields.
+    data.templates = data.templates
+      .filter((t) => t && typeof t === 'object')
+      .map((t) => ({
+        id: typeof t.id === 'string' ? t.id : uid(),
+        name: typeof t.name === 'string' && t.name.trim() ? t.name : 'Untitled template',
+        channel: typeof t.channel === 'string' ? t.channel : '',
+        subject: typeof t.subject === 'string' ? t.subject : '',
+        body: typeof t.body === 'string' ? t.body : '',
+        createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
+        updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : new Date().toISOString()
       }));
 
     if (data.activeAccountId && !data.accounts.some((a) => a.id === data.activeAccountId)) {
@@ -199,11 +262,97 @@
     }
   }
 
+  // BEGIN POSTERIX MERGE (keep identical in posterix.html, app.js, _worker.js and server.js)
+  // Merges two copies of a workspace item by item, so edits from different
+  // people and devices are combined instead of one copy replacing the other.
+  // The newest version of each item wins (by updatedAt). Deleted items are
+  // remembered in `deleted` (id -> deletedAt) so they do not come back.
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists'];
+  var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+  function mergeTime(value) {
+    var t = Date.parse(value || '');
+    return Number.isNaN(t) ? 0 : t;
+  }
+
+  function mergeWorkspaces(local, remote) {
+    var a = local && typeof local === 'object' && !Array.isArray(local) ? local : {};
+    var b = remote && typeof remote === 'object' && !Array.isArray(remote) ? remote : {};
+    var merged = Object.assign({}, b, a);
+
+    var deleted = {};
+    [a.deleted, b.deleted].forEach(function (map) {
+      if (!map || typeof map !== 'object') return;
+      Object.keys(map).forEach(function (id) {
+        if (typeof map[id] !== 'string') return;
+        if (!deleted[id] || mergeTime(map[id]) > mergeTime(deleted[id])) deleted[id] = map[id];
+      });
+    });
+    var cutoff = Date.now() - TOMBSTONE_TTL_MS;
+    Object.keys(deleted).forEach(function (id) {
+      if (mergeTime(deleted[id]) < cutoff) delete deleted[id];
+    });
+    merged.deleted = deleted;
+
+    MERGE_COLLECTIONS.forEach(function (name) {
+      var byId = {};
+      var order = [];
+      [a[name], b[name]].forEach(function (list) {
+        if (!Array.isArray(list)) return;
+        list.forEach(function (item) {
+          if (!item || typeof item !== 'object' || typeof item.id !== 'string') return;
+          var existing = byId[item.id];
+          if (!existing) {
+            byId[item.id] = item;
+            order.push(item.id);
+          } else if (mergeTime(item.updatedAt) > mergeTime(existing.updatedAt)) {
+            byId[item.id] = item;
+          }
+        });
+      });
+      var items = order.map(function (id) { return byId[id]; }).filter(function (item) {
+        var gone = deleted[item.id];
+        return !gone || mergeTime(item.updatedAt) > mergeTime(gone);
+      });
+      if (name === 'drafts' || name === 'outbox') {
+        // Newest first, keeping the original order inside a batch.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
+      }
+      merged[name] = items;
+    });
+
+    if (mergeTime(b.promptNotesUpdatedAt) > mergeTime(a.promptNotesUpdatedAt)) {
+      merged.promptNotes = b.promptNotes;
+      merged.promptNotesUpdatedAt = b.promptNotesUpdatedAt;
+    }
+    merged.updatedAt = mergeTime(b.updatedAt) > mergeTime(a.updatedAt) ? b.updatedAt : a.updatedAt;
+    merged.syncRevision = Math.max(Number(a.syncRevision) || 0, Number(b.syncRevision) || 0);
+    return merged;
+  }
+
+  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  function workspaceSignature(ws) {
+    var w = ws || {};
+    var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
+    MERGE_COLLECTIONS.forEach(function (name) {
+      out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
+        return item && item.id + '@' + item.updatedAt;
+      });
+    });
+    out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
+    return JSON.stringify(out);
+  }
+  // END POSTERIX MERGE
+
   const PENDING_PUSH_KEY = 'posterix_pending_push';
 
   let saveTimer = null;
   let syncTimer = null;
   let syncInFlight = false;
+  let syncQueued = false;
+  let localChangeSeq = 0;
   let lastSyncAt = 0;
   let lastKnownApprovedIds = new Set();
   let backendAvailable = null; // null = not checked yet, true/false after /api/health
@@ -252,6 +401,10 @@
       data.accounts.length || data.outbox.length || data.promptNotes);
   }
 
+  function localItemCount() {
+    return data.clients.length + data.drafts.length + data.leads.length + data.accounts.length + data.outbox.length;
+  }
+
   async function detectBackend() {
     const base = getSyncBase();
     if (!base) { backendAvailable = false; return false; }
@@ -288,17 +441,49 @@
   }
 
   function markLocalChange() {
+    localChangeSeq += 1;
     data.syncRevision = (Number(data.syncRevision) || 0) + 1;
     data.updatedAt = new Date().toISOString();
     setPendingPush(true);
   }
 
-  async function pullFromServer(silent) {
-    if (!syncEnabled() || syncInFlight) return false;
+  // Remember a deleted item so the deletion reaches every device.
+  function recordDeletion(id) {
+    if (!id) return;
+    if (!data.deleted || typeof data.deleted !== 'object') data.deleted = {};
+    data.deleted[id] = new Date().toISOString();
+  }
+
+  // Apply a merged workspace locally. Re-renders only when something changed.
+  function applyMerged(merged) {
+    const next = normalizeData(merged);
+    if (workspaceSignature(next) === workspaceSignature(data)) return false;
+    data = next;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+    renderAll();
+    checkApprovedNotifications();
+    return true;
+  }
+
+  function workspaceUrl() {
+    return getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
+  }
+
+  // One sync round: fetch the shared copy, merge it with this device's copy,
+  // and send the result back if the server is missing anything.
+  let currentSync = null;
+
+  function syncNow(silent) {
+    if (!syncEnabled()) return Promise.resolve(false);
+    if (syncInFlight) { syncQueued = true; return currentSync; }
     syncInFlight = true;
+    currentSync = runSync(silent);
+    return currentSync;
+  }
+
+  async function runSync(silent) {
     try {
-      const url = getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
-      const res = await fetch(url, {
+      const res = await fetch(workspaceUrl(), {
         method: 'GET',
         headers: { Accept: 'application/json' },
         cache: 'no-store'
@@ -306,28 +491,20 @@
       if (!res.ok) throw new Error('Sync server unavailable');
       const payload = await res.json();
       const remote = payload && payload.data ? normalizeData(payload.data) : null;
+      if (remote) applyMerged(mergeWorkspaces(data, remote));
 
-      if (!remote) {
-        await pushToServer(true);
-      } else {
-        const remoteTime = Date.parse(remote.updatedAt || '') || 0;
-        const localTime = Date.parse(data.updatedAt || '') || 0;
-        const remoteRev = Number(remote.syncRevision) || 0;
-        const localRev = Number(data.syncRevision) || 0;
-        const localAhead = localRev > remoteRev || (localRev === remoteRev && localTime > remoteTime);
-
-        if (localDirty && localAhead) {
-          // This device has edits that are not on the server yet.
-          await pushToServer(true);
-        } else if (!localDirty && remoteRev < localRev) {
-          // KV can lag briefly after a write. Keep the newer local copy and wait.
-        } else {
-          data = remote;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-          setPendingPush(false);
-          renderAll();
-          checkApprovedNotifications();
-        }
+      if (!remote || localDirty || workspaceSignature(data) !== workspaceSignature(remote)) {
+        const seqAtPush = localChangeSeq;
+        const put = await fetch(workspaceUrl(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ data: data })
+        });
+        if (!put.ok) throw new Error('push failed');
+        const result = await put.json().catch(() => null);
+        if (result && result.data) applyMerged(mergeWorkspaces(data, result.data));
+        // Only clear the pending flag if nothing changed while the request was running.
+        if (localChangeSeq === seqAtPush) setPendingPush(false);
       }
 
       lastSyncAt = Date.now();
@@ -339,29 +516,10 @@
       return false;
     } finally {
       syncInFlight = false;
-    }
-  }
-
-  async function pushToServer(silent) {
-    if (!syncEnabled()) return false;
-    const pushedRev = Number(data.syncRevision) || 0;
-    try {
-      const url = getSyncBase() + '/api/data?key=' + encodeURIComponent(settings.workspaceKey);
-      const res = await fetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: data })
-      });
-      if (!res.ok) throw new Error('push failed');
-      // Only clear the pending flag if nothing changed while the request was running.
-      if ((Number(data.syncRevision) || 0) === pushedRev) setPendingPush(false);
-      lastSyncAt = Date.now();
-      setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
-      return true;
-    } catch (err) {
-      if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
-      setSyncMeta('Sync unavailable (saved locally).', 'error');
-      return false;
+      if (syncQueued) {
+        syncQueued = false;
+        window.setTimeout(function () { syncNow(true); }, 50);
+      }
     }
   }
 
@@ -373,7 +531,7 @@
       return;
     }
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { pushToServer(true); }, 900);
+    saveTimer = setTimeout(function () { syncNow(true); }, 900);
   }
 
   async function startSyncLoop() {
@@ -398,8 +556,8 @@
       const keyEl = document.getElementById('syncWorkspaceInput');
       if (keyEl) keyEl.value = settings.workspaceKey;
     }
-    await pullFromServer(true);
-    syncTimer = setInterval(function () { pullFromServer(true); }, SYNC_POLL_MS);
+    await syncNow(true);
+    syncTimer = setInterval(function () { syncNow(true); }, SYNC_POLL_MS);
   }
 
   function saveData(skipSync) {
@@ -742,6 +900,7 @@
     container.querySelectorAll('[data-client-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedClientId = btn.getAttribute('data-client-id') || '';
+        clientEditorDirtyId = '';
         renderClients();
       });
     });
@@ -782,6 +941,9 @@
     if (sub) sub.textContent = client.id === data.activeClientId
       ? 'This is the active client. Drafts will use this profile and voice.'
       : 'Save this profile, then set it as active to use it in Drafts.';
+    if (clientEditorShownId !== client.id) clientEditorDirtyId = '';
+    clientEditorShownId = client.id;
+    if (clientEditorDirtyId === client.id) return;
     if (nameInput) nameInput.value = client.name || '';
     if (typeInput) typeInput.value = client.clientType || '';
     if (platformInput) platformInput.value = client.platform || '';
@@ -861,6 +1023,7 @@
     client.tone = tone;
     client.voiceProfile = voiceProfile;
     client.updatedAt = new Date().toISOString();
+    clientEditorDirtyId = '';
     saveData();
     renderClients();
     renderToday();
@@ -875,6 +1038,8 @@
     if (!confirmed) return;
 
     data.clients = data.clients.filter((c) => c.id !== client.id);
+    recordDeletion(client.id);
+    clientEditorDirtyId = '';
     if (data.activeClientId === client.id) {
       data.activeClientId = data.clients[0] ? data.clients[0].id : '';
     }
@@ -910,6 +1075,13 @@
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedClient);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedClient);
     if (setActiveBtn) setActiveBtn.addEventListener('click', setSelectedClientAsActive);
+    ['clientNameInput', 'clientTypeInput', 'clientPlatformInput', 'clientGoalInput', 'clientToneInput', 'clientVoiceInput'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const markDirty = () => { if (selectedClientId) clientEditorDirtyId = selectedClientId; };
+      field.addEventListener('input', markDirty);
+      field.addEventListener('change', markDirty);
+    });
 
     if (globalSelect) {
       globalSelect.addEventListener('change', (e) => {
@@ -1038,6 +1210,7 @@
     container.querySelectorAll('[data-lead-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedLeadId = btn.getAttribute('data-lead-id') || '';
+        leadEditorDirtyId = '';
         container.querySelectorAll('[data-lead-id]').forEach((card) => {
           card.classList.toggle('selected', card === btn);
         });
@@ -1090,15 +1263,32 @@
       const parts = [lead.handle, lead.platform].filter(Boolean);
       sub.textContent = parts.length ? parts.join(' · ') : 'Add a handle or platform so follow-ups have a destination.';
     }
+    if (leadEditorShownId !== lead.id) {
+      leadEditorDirtyId = '';
+      const replyIn = document.getElementById('leadReplyInput');
+      const replyOut = document.getElementById('leadReplyOutput');
+      const replyUse = document.getElementById('leadReplyUseBtn');
+      if (replyIn) replyIn.value = '';
+      if (replyOut) { replyOut.value = ''; replyOut.parentElement.style.display = 'none'; }
+      if (replyUse) replyUse.style.display = 'none';
+    }
+    leadEditorShownId = lead.id;
+    if (leadEditorDirtyId === lead.id) return;
     if (nameInput) nameInput.value = lead.name || '';
     if (handleInput) handleInput.value = lead.handle || '';
     if (platformInput) platformInput.value = lead.platform || '';
     if (stageInput) stageInput.value = leadStageMeta(lead.stage).id;
     if (notesInput) notesInput.value = lead.notes || '';
+    renderListSelect();
+    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail']].forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = lead[key] || '';
+    });
     if (saveMeta) saveMeta.textContent = relativeSavedLabel(lead.updatedAt);
   }
 
   function renderOutreach() {
+    renderLeadLists();
     renderOutreachFilters();
     renderLeadsList();
     renderLeadEditor();
@@ -1114,6 +1304,7 @@
       platform: '',
       stage: 'new',
       notes: '',
+      listId: selectedListId || '',
       createdAt: now,
       updatedAt: now
     };
@@ -1152,7 +1343,12 @@
     lead.platform = platform;
     lead.stage = LEAD_STAGES.some((item) => item.id === stage) ? stage : 'new';
     lead.notes = notes;
+    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail']].forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (el) lead[key] = String(el.value || '').trim();
+    });
     lead.updatedAt = new Date().toISOString();
+    leadEditorDirtyId = '';
     saveData();
     renderOutreach();
     renderToday();
@@ -1165,6 +1361,8 @@
     const confirmed = window.confirm(`Delete "${lead.name || 'this lead'}"? This removes their notes from this workspace.`);
     if (!confirmed) return;
     data.leads = data.leads.filter((item) => item.id !== lead.id);
+    recordDeletion(lead.id);
+    leadEditorDirtyId = '';
     selectedLeadId = '';
     ensureLeadSelection();
     saveData();
@@ -1180,19 +1378,21 @@
       return;
     }
     if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
-    openOutboxComposer(null);
+    openOutboxComposer(null, { leadId: lead.id });
     const recipientEl = document.getElementById('outboxRecipientInput');
     const channelEl = document.getElementById('outboxChannelSelect');
     const platform = String(lead.platform || '').toLowerCase();
     if (recipientEl) recipientEl.value = lead.handle || lead.name || '';
     if (channelEl) {
       if (platform.includes('linkedin')) channelEl.value = 'LinkedIn DM';
-      else if (platform.includes('email')) channelEl.value = 'Email';
-      else if (platform.includes('instagram')) channelEl.value = 'Other';
+      else if (platform.includes('email') || extractEmail(lead.handle)) channelEl.value = 'Email';
+      else if (platform.includes('instagram')) channelEl.value = 'Instagram DM';
+      else if (platform.includes('tiktok')) channelEl.value = 'TikTok DM';
       else if (!platform || platform.includes('x') || platform.includes('twitter')) channelEl.value = 'X DM';
       else channelEl.value = 'Other';
     }
-    showToast('Lead loaded into a new message. Review before approving.', 'success');
+    updateComposerChannelFields();
+    showToast('Lead loaded into a new message. Pick a template or write it, then review before approving.', 'success');
     const messageEl = document.getElementById('outboxMessageInput');
     if (messageEl) messageEl.focus({ preventScroll: true });
   }
@@ -1209,6 +1409,1158 @@
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedLead);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedLead);
     if (messageBtn) messageBtn.addEventListener('click', messageSelectedLead);
+    ['leadNameInput', 'leadHandleInput', 'leadPlatformInput', 'leadStageInput', 'leadNotesInput', 'leadListInput', 'leadEmailInput', 'leadCompanyInput', 'leadRoleInput', 'leadWebsiteInput', 'leadSignalInput', 'leadDetailInput'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const markDirty = () => { if (selectedLeadId) leadEditorDirtyId = selectedLeadId; };
+      field.addEventListener('input', markDirty);
+      field.addEventListener('change', markDirty);
+    });
+  }
+
+  // --------------------------------------------------
+  // Campaigns (clipping, UGC, paid ads)
+  // --------------------------------------------------
+  // BEGIN POSTERIX CAMPAIGN MATH (pure functions, checked by tests/campaigns.test.mjs)
+  var CAMPAIGN_TYPES = [
+    { id: 'clipping', label: 'Clipping', itemLabel: 'clip', personLabel: 'Account' },
+    { id: 'ugc', label: 'UGC', itemLabel: 'deliverable', personLabel: 'Creator' },
+    { id: 'ads', label: 'Paid ads', itemLabel: 'ad', personLabel: 'Ad set' }
+  ];
+  var CAMPAIGN_STATUSES = [
+    { id: 'planning', label: 'Planning' },
+    { id: 'live', label: 'Live' },
+    { id: 'paused', label: 'Paused' },
+    { id: 'done', label: 'Done' }
+  ];
+  var CAMPAIGN_ITEM_STATUSES = {
+    clipping: [
+      { id: 'draft', label: 'Draft' },
+      { id: 'submitted', label: 'Submitted' },
+      { id: 'approved', label: 'Approved' },
+      { id: 'rejected', label: 'Rejected' },
+      { id: 'paid', label: 'Paid' }
+    ],
+    ugc: [
+      { id: 'briefed', label: 'Briefed' },
+      { id: 'in_review', label: 'In review' },
+      { id: 'changes', label: 'Changes asked' },
+      { id: 'approved', label: 'Approved' },
+      { id: 'posted', label: 'Posted' },
+      { id: 'paid', label: 'Paid' }
+    ],
+    ads: [
+      { id: 'planned', label: 'Planned' },
+      { id: 'live', label: 'Live' },
+      { id: 'paused', label: 'Paused' },
+      { id: 'ended', label: 'Ended' }
+    ]
+  };
+
+  function campaignNumber(value) {
+    var n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  // Money one item has earned (clipping: per 1,000 views up to the per-clip
+  // cap; UGC: its own fee, or the campaign's flat rate).
+  function campaignItemValue(campaign, item) {
+    var c = campaign || {};
+    var it = item || {};
+    if (c.type === 'clipping') {
+      var earned = campaignNumber(it.views) / 1000 * campaignNumber(c.rate);
+      var cap = campaignNumber(c.capPerItem);
+      if (cap && earned > cap) earned = cap;
+      return Math.round(earned * 100) / 100;
+    }
+    if (c.type === 'ugc') {
+      return campaignNumber(it.amount) || campaignNumber(c.rate);
+    }
+    return 0;
+  }
+
+  function campaignSummary(campaign, items) {
+    var c = campaign || {};
+    var list = (Array.isArray(items) ? items : []).filter(function (it) { return it && it.campaignId === c.id; });
+    var s = {
+      items: list.length,
+      views: 0,
+      expected: 0,
+      approved: 0,
+      paid: 0,
+      owed: 0,
+      spend: 0,
+      results: 0,
+      revenue: 0,
+      costPerResult: 0,
+      roas: 0,
+      budgetLeft: 0,
+      rulesMissing: 0
+    };
+    var counted = c.type === 'clipping'
+      ? ['approved', 'paid']
+      : ['approved', 'posted', 'paid'];
+    list.forEach(function (it) {
+      s.views += campaignNumber(it.views);
+      if (c.type === 'ads') {
+        s.spend += campaignNumber(it.spend);
+        s.results += campaignNumber(it.results);
+        s.revenue += campaignNumber(it.revenue);
+        return;
+      }
+      if (it.status === 'rejected') return;
+      var value = campaignItemValue(c, it);
+      s.expected += value;
+      if (counted.indexOf(it.status) >= 0) s.approved += value;
+      if (it.status === 'paid' || it.paid === true) s.paid += value;
+      if (c.rules && !it.rulesOk && it.status !== 'paid') s.rulesMissing += 1;
+    });
+    s.owed = Math.max(0, s.approved - s.paid);
+    if (s.results) s.costPerResult = s.spend / s.results;
+    if (s.spend) s.roas = s.revenue / s.spend;
+    var budget = campaignNumber(c.budget);
+    var used = c.type === 'ads' ? s.spend : s.approved;
+    s.budgetLeft = budget ? budget - used : 0;
+    ['expected', 'approved', 'paid', 'owed', 'spend', 'revenue', 'costPerResult', 'roas', 'budgetLeft'].forEach(function (k) {
+      s[k] = Math.round(s[k] * 100) / 100;
+    });
+    return s;
+  }
+  // END POSTERIX CAMPAIGN MATH
+
+  let selectedCampaignId = '';
+  let campaignTypeFilter = 'all';
+  let campaignEditorDirtyId = '';
+  let campaignEditorShownId = '';
+
+  function campaignTypeMeta(id) {
+    return CAMPAIGN_TYPES.find((t) => t.id === id) || CAMPAIGN_TYPES[0];
+  }
+
+  function campaignStatusMeta(id) {
+    return CAMPAIGN_STATUSES.find((s) => s.id === id) || CAMPAIGN_STATUSES[0];
+  }
+
+  function campaignItemStatuses(type) {
+    return CAMPAIGN_ITEM_STATUSES[type] || CAMPAIGN_ITEM_STATUSES.clipping;
+  }
+
+  function formatMoney(amount, currency) {
+    const code = /^[A-Z]{3}$/.test(currency || '') ? currency : 'USD';
+    try {
+      return new Intl.NumberFormat(undefined, { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(amount || 0);
+    } catch (e) {
+      return code + ' ' + (amount || 0).toFixed(2);
+    }
+  }
+
+  function formatCount(n) {
+    try { return new Intl.NumberFormat(undefined, { notation: n >= 100000 ? 'compact' : 'standard' }).format(n || 0); } catch (e) { return String(n || 0); }
+  }
+
+  function normalizeCampaign(c) {
+    const now = new Date().toISOString();
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    return {
+      id: typeof c.id === 'string' ? c.id : uid(),
+      name: str(c.name) || 'Untitled campaign',
+      type: CAMPAIGN_TYPES.some((t) => t.id === c.type) ? c.type : 'clipping',
+      status: CAMPAIGN_STATUSES.some((s) => s.id === c.status) ? c.status : 'planning',
+      clientId: str(c.clientId),
+      brand: str(c.brand),
+      currency: /^[A-Z]{3}$/.test(c.currency || '') ? c.currency : 'USD',
+      rate: num(c.rate),
+      capPerItem: num(c.capPerItem),
+      budget: num(c.budget),
+      startDate: str(c.startDate),
+      endDate: str(c.endDate),
+      platforms: str(c.platforms),
+      sourceLink: str(c.sourceLink),
+      brief: str(c.brief),
+      rules: str(c.rules),
+      createdAt: str(c.createdAt) || now,
+      updatedAt: str(c.updatedAt) || now
+    };
+  }
+
+  function normalizeCampaignItem(it) {
+    const now = new Date().toISOString();
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+    return {
+      id: typeof it.id === 'string' ? it.id : uid(),
+      campaignId: str(it.campaignId),
+      title: str(it.title),
+      person: str(it.person),
+      link: str(it.link),
+      status: str(it.status),
+      views: num(it.views),
+      amount: num(it.amount),
+      spend: num(it.spend),
+      results: num(it.results),
+      revenue: num(it.revenue),
+      rulesOk: it.rulesOk === true,
+      paid: it.paid === true,
+      caption: str(it.caption),
+      createdAt: str(it.createdAt) || now,
+      updatedAt: str(it.updatedAt) || now
+    };
+  }
+
+  function filteredCampaigns() {
+    const list = data.campaigns.slice().sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    if (campaignTypeFilter === 'all') return list;
+    return list.filter((c) => c.type === campaignTypeFilter);
+  }
+
+  function ensureCampaignSelection() {
+    const visible = filteredCampaigns();
+    if (selectedCampaignId && visible.some((c) => c.id === selectedCampaignId)) return;
+    selectedCampaignId = visible[0] ? visible[0].id : '';
+  }
+
+  function selectedCampaign() {
+    return data.campaigns.find((c) => c.id === selectedCampaignId) || null;
+  }
+
+  function renderCampaignFilters() {
+    const container = document.getElementById('campaignFilters');
+    if (!container) return;
+    const options = [{ id: 'all', label: 'All' }].concat(CAMPAIGN_TYPES);
+    container.innerHTML = options.map((option) => {
+      const count = option.id === 'all'
+        ? data.campaigns.length
+        : data.campaigns.filter((c) => c.type === option.id).length;
+      const active = campaignTypeFilter === option.id;
+      return `<button class="lead-filter ${active ? 'active' : ''}" type="button" data-campaign-filter="${option.id}" aria-pressed="${active}">${option.label}<span>${count}</span></button>`;
+    }).join('');
+    container.querySelectorAll('[data-campaign-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        campaignTypeFilter = btn.getAttribute('data-campaign-filter') || 'all';
+        campaignEditorDirtyId = '';
+        ensureCampaignSelection();
+        renderCampaigns();
+      });
+    });
+  }
+
+  function campaignHeadline(c, s) {
+    if (c.type === 'ads') {
+      return s.spend ? `${formatMoney(s.spend, c.currency)} spent` : 'No spend yet';
+    }
+    if (s.owed) return `${formatMoney(s.owed, c.currency)} owed`;
+    if (s.paid) return `${formatMoney(s.paid, c.currency)} paid`;
+    return `${s.items} ${campaignTypeMeta(c.type).itemLabel}${s.items === 1 ? '' : 's'}`;
+  }
+
+  function renderCampaignList() {
+    const container = document.getElementById('campaignsList');
+    if (!container) return;
+    ensureCampaignSelection();
+    const list = filteredCampaigns();
+    if (!list.length) {
+      const none = data.campaigns.length === 0;
+      container.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-title">${none ? 'No campaigns yet' : 'No campaigns of this type'}</p>
+          <p>${none ? 'Track a clipping bounty, a UGC brief or a paid ads push: the brief, who delivers what, approvals and the money.' : 'Try another filter, or start a new campaign.'}</p>
+          <button class="btn btn-primary btn-sm mt-16" type="button" data-add-campaign>New campaign</button>
+        </div>`;
+      container.querySelectorAll('[data-add-campaign]').forEach((btn) => btn.addEventListener('click', () => addCampaign()));
+      return;
+    }
+    container.innerHTML = list.map((c) => {
+      const s = campaignSummary(c, data.campaignItems);
+      const type = campaignTypeMeta(c.type);
+      const status = campaignStatusMeta(c.status);
+      const client = data.clients.find((cl) => cl.id === c.clientId);
+      const meta = [client ? client.name : c.brand, c.platforms].filter(Boolean).join(' · ');
+      return `
+        <button type="button" class="lead-card campaign-card ${c.id === selectedCampaignId ? 'selected' : ''}" data-campaign-id="${escapeHtml(c.id)}">
+          <span class="lead-avatar campaign-type-${type.id}" aria-hidden="true">${escapeHtml(type.label.slice(0, 2).toUpperCase())}</span>
+          <span class="lead-card-main">
+            <span class="lead-card-top">
+              <span class="lead-card-name">${escapeHtml(c.name)}</span>
+              <span class="campaign-status campaign-status-${status.id}">${status.label}</span>
+            </span>
+            <span class="lead-card-meta">${escapeHtml(type.label)}${meta ? ' · ' + escapeHtml(meta) : ''}</span>
+            <span class="lead-card-notes">${escapeHtml(campaignHeadline(c, s))}</span>
+          </span>
+        </button>`;
+    }).join('');
+    container.querySelectorAll('[data-campaign-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedCampaignId = btn.getAttribute('data-campaign-id') || '';
+        campaignEditorDirtyId = '';
+        renderCampaigns();
+        const card = document.querySelector('.campaign-detail-card');
+        if (card && window.matchMedia && window.matchMedia('(max-width: 1100px)').matches) {
+          card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        }
+      });
+    });
+    staggerChildren(container, 36);
+  }
+
+  function setFieldVisibility(type) {
+    document.querySelectorAll('[data-campaign-only]').forEach((el) => {
+      const kinds = (el.getAttribute('data-campaign-only') || '').split(' ');
+      el.style.display = kinds.includes(type) ? '' : 'none';
+    });
+    const rateLabel = document.getElementById('campaignRateLabel');
+    if (rateLabel) rateLabel.textContent = type === 'ugc' ? 'Fee per deliverable' : 'Pay per 1,000 views';
+  }
+
+  function renderCampaignEditor() {
+    const empty = document.getElementById('campaignEditorEmpty');
+    const editor = document.getElementById('campaignEditor');
+    const title = document.getElementById('campaignDetailTitle');
+    const sub = document.getElementById('campaignDetailSub');
+    const actions = document.getElementById('campaignDetailActions');
+    const c = selectedCampaign();
+    if (!c) {
+      if (empty) empty.style.display = 'block';
+      if (editor) editor.style.display = 'none';
+      if (actions) actions.style.display = 'none';
+      if (title) title.textContent = 'Campaign';
+      if (sub) sub.textContent = 'Pick a campaign to see its brief, deliverables and money.';
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+    if (editor) editor.style.display = 'block';
+    if (actions) actions.style.display = 'flex';
+    if (title) title.textContent = c.name;
+    if (sub) sub.textContent = `${campaignTypeMeta(c.type).label} campaign · ${campaignStatusMeta(c.status).label}`;
+
+    renderCampaignStats(c);
+    renderCampaignItems(c);
+
+    if (campaignEditorShownId !== c.id) campaignEditorDirtyId = '';
+    campaignEditorShownId = c.id;
+    if (campaignEditorDirtyId === c.id) return;
+
+    const clientSelect = document.getElementById('campaignClientInput');
+    if (clientSelect) {
+      const clients = data.clients.slice().sort((a, b) => a.name.localeCompare(b.name));
+      clientSelect.innerHTML = '<option value="">No client</option>' + clients.map((cl) => `<option value="${escapeHtml(cl.id)}">${escapeHtml(cl.name)}</option>`).join('');
+    }
+    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+    set('campaignNameInput', c.name);
+    set('campaignTypeInput', c.type);
+    set('campaignStatusInput', c.status);
+    set('campaignClientInput', c.clientId);
+    set('campaignBrandInput', c.brand);
+    set('campaignCurrencyInput', c.currency);
+    set('campaignRateInput', c.rate || '');
+    set('campaignCapInput', c.capPerItem || '');
+    set('campaignBudgetInput', c.budget || '');
+    set('campaignStartInput', c.startDate);
+    set('campaignEndInput', c.endDate);
+    set('campaignPlatformsInput', c.platforms);
+    set('campaignSourceInput', c.sourceLink);
+    set('campaignBriefInput', c.brief);
+    set('campaignRulesInput', c.rules);
+    setFieldVisibility(c.type);
+    const meta = document.getElementById('campaignSaveMeta');
+    if (meta) meta.textContent = relativeSavedLabel(c.updatedAt);
+  }
+
+  function renderCampaignStats(c) {
+    const box = document.getElementById('campaignStats');
+    if (!box) return;
+    const s = campaignSummary(c, data.campaignItems);
+    const money = (n) => formatMoney(n, c.currency);
+    let stats;
+    if (c.type === 'ads') {
+      stats = [
+        ['Spend', money(s.spend)],
+        ['Results', formatCount(s.results)],
+        ['Cost per result', s.results ? money(s.costPerResult) : '-'],
+        ['ROAS', s.spend ? s.roas.toFixed(2) + 'x' : '-']
+      ];
+    } else {
+      stats = [
+        [c.type === 'clipping' ? 'Views' : 'Deliverables', c.type === 'clipping' ? formatCount(s.views) : String(s.items)],
+        ['Expected', money(s.expected)],
+        ['Approved', money(s.approved)],
+        ['Owed', money(s.owed)]
+      ];
+    }
+    if (c.budget) stats.push(['Budget left', money(s.budgetLeft)]);
+    box.innerHTML = stats.map(([label, value]) => `<div class="campaign-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('')
+      + (s.rulesMissing ? `<p class="campaign-warn">${s.rulesMissing} ${s.rulesMissing === 1 ? 'item has' : 'items have'} not been checked against the campaign rules.</p>` : '');
+  }
+
+  function campaignItemRow(c, it) {
+    const statuses = campaignItemStatuses(c.type);
+    const type = campaignTypeMeta(c.type);
+    const statusOptions = statuses.map((s) => `<option value="${s.id}" ${s.id === it.status ? 'selected' : ''}>${s.label}</option>`).join('');
+    const field = (name, label, value, extra) => `<label class="campaign-item-field"><span>${label}</span><input class="input input-sm" data-item-field="${name}" value="${escapeHtml(value)}" ${extra || ''}></label>`;
+    const num = (name, label, value) => field(name, label, value ? String(value) : '', 'type="number" min="0" step="any" inputmode="decimal"');
+    let cols = '';
+    if (c.type === 'clipping') {
+      cols = num('views', 'Views', it.views) + `<div class="campaign-item-value"><span>Earned</span><strong>${escapeHtml(formatMoney(campaignItemValue(c, it), c.currency))}</strong></div>`;
+    } else if (c.type === 'ugc') {
+      cols = num('amount', 'Fee', it.amount || '') + num('views', 'Views', it.views);
+    } else {
+      cols = num('spend', 'Spend', it.spend) + num('results', 'Results', it.results) + num('revenue', 'Revenue', it.revenue);
+    }
+    const linkOpen = /^https?:\/\//i.test(it.link) ? `<a class="campaign-item-open" href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
+    const aiBtn = c.type !== 'ads' ? '<button class="btn btn-ghost btn-sm" type="button" data-item-ai>' + (it.caption ? 'New AI caption' : 'AI caption') + '</button>' : '';
+    const captionBox = it.caption
+      ? `<label class="campaign-item-field campaign-item-caption"><span>Hook and caption</span><textarea class="textarea" rows="4" data-item-field="caption">${escapeHtml(it.caption)}</textarea></label>`
+      : '';
+    const rules = c.rules && c.type !== 'ads'
+      ? `<label class="campaign-item-check"><input type="checkbox" data-item-field="rulesOk" ${it.rulesOk ? 'checked' : ''}> Rules checked</label>`
+      : '';
+    return `
+      <div class="campaign-item" data-item-id="${escapeHtml(it.id)}">
+        <div class="campaign-item-grid">
+          ${field('title', type.itemLabel.charAt(0).toUpperCase() + type.itemLabel.slice(1), it.title, 'placeholder="Name it"')}
+          ${field('person', type.personLabel, it.person, 'placeholder="' + (c.type === 'clipping' ? '@account' : c.type === 'ugc' ? 'Creator name' : 'Ad set') + '"')}
+          ${field('link', 'Link', it.link, 'type="url" placeholder="https://"')}
+          <label class="campaign-item-field"><span>Status</span><select class="select input-sm" data-item-field="status">${statusOptions}</select></label>
+          ${cols}
+        </div>
+        ${captionBox}
+        <div class="campaign-item-actions">
+          ${rules}
+          ${aiBtn}
+          ${linkOpen}
+          <button class="btn btn-ghost btn-sm" type="button" data-item-delete>Remove</button>
+        </div>
+      </div>`;
+  }
+
+  function renderCampaignItems(c) {
+    const box = document.getElementById('campaignItems');
+    const heading = document.getElementById('campaignItemsTitle');
+    const addBtn = document.getElementById('addCampaignItemBtn');
+    if (!box) return;
+    const type = campaignTypeMeta(c.type);
+    if (heading) heading.textContent = c.type === 'clipping' ? 'Clips' : c.type === 'ugc' ? 'Creators and deliverables' : 'Ads';
+    if (addBtn) addBtn.textContent = `+ Add ${type.itemLabel}`;
+    if (box.contains(document.activeElement) && box.dataset.campaignId === c.id) return; // don't clobber typing
+    box.dataset.campaignId = c.id;
+    const items = data.campaignItems.filter((it) => it.campaignId === c.id);
+    if (!items.length) {
+      box.innerHTML = `<p class="field-hint">No ${type.itemLabel}s yet. Add one for each ${c.type === 'clipping' ? 'clip you post' : c.type === 'ugc' ? 'video a creator owes you' : 'ad or creative you run'}.</p>`;
+      return;
+    }
+    box.innerHTML = items.map((it) => campaignItemRow(c, it)).join('');
+  }
+
+  function renderCampaigns() {
+    if (!Array.isArray(data.campaigns)) return;
+    renderCampaignFilters();
+    renderCampaignList();
+    renderCampaignEditor();
+  }
+
+  function addCampaign(type) {
+    const now = new Date().toISOString();
+    const kind = type || (campaignTypeFilter !== 'all' ? campaignTypeFilter : 'clipping');
+    const c = normalizeCampaign({
+      id: uid(),
+      name: `New ${campaignTypeMeta(kind).label} campaign`,
+      type: kind,
+      status: 'planning',
+      clientId: data.activeClientId || '',
+      createdAt: now,
+      updatedAt: now
+    });
+    data.campaigns.push(c);
+    selectedCampaignId = c.id;
+    campaignEditorDirtyId = '';
+    saveData();
+    renderCampaigns();
+    showToast('Campaign created. Add the brief and the money terms.', 'success');
+    const nameInput = document.getElementById('campaignNameInput');
+    if (nameInput) { nameInput.focus(); nameInput.select(); }
+  }
+
+  function saveSelectedCampaign() {
+    const c = selectedCampaign();
+    if (!c) { showToast('Choose a campaign first.', 'error'); return; }
+    const val = (id) => (document.getElementById(id)?.value || '').trim();
+    const name = val('campaignNameInput');
+    if (!name) {
+      showToast('Campaign name is required.', 'error');
+      document.getElementById('campaignNameInput')?.focus();
+      return;
+    }
+    const next = normalizeCampaign({
+      ...c,
+      name,
+      type: val('campaignTypeInput'),
+      status: val('campaignStatusInput'),
+      clientId: val('campaignClientInput'),
+      brand: val('campaignBrandInput'),
+      currency: val('campaignCurrencyInput').toUpperCase(),
+      rate: Number(val('campaignRateInput')) || 0,
+      capPerItem: Number(val('campaignCapInput')) || 0,
+      budget: Number(val('campaignBudgetInput')) || 0,
+      startDate: val('campaignStartInput'),
+      endDate: val('campaignEndInput'),
+      platforms: val('campaignPlatformsInput'),
+      sourceLink: val('campaignSourceInput'),
+      brief: val('campaignBriefInput'),
+      rules: val('campaignRulesInput'),
+      updatedAt: new Date().toISOString()
+    });
+    Object.assign(c, next);
+    campaignEditorDirtyId = '';
+    saveData();
+    renderCampaigns();
+    showToast('Campaign saved.', 'success');
+  }
+
+  function deleteSelectedCampaign() {
+    const c = selectedCampaign();
+    if (!c) return;
+    if (!window.confirm(`Delete "${c.name}" and its tracked items?`)) return;
+    data.campaignItems.filter((it) => it.campaignId === c.id).forEach((it) => recordDeletion(it.id));
+    data.campaignItems = data.campaignItems.filter((it) => it.campaignId !== c.id);
+    data.campaigns = data.campaigns.filter((x) => x.id !== c.id);
+    recordDeletion(c.id);
+    selectedCampaignId = '';
+    campaignEditorDirtyId = '';
+    ensureCampaignSelection();
+    saveData();
+    renderCampaigns();
+    showToast('Campaign deleted.', 'success');
+  }
+
+  function addCampaignItem() {
+    const c = selectedCampaign();
+    if (!c) return;
+    const now = new Date().toISOString();
+    const it = normalizeCampaignItem({
+      id: uid(),
+      campaignId: c.id,
+      status: campaignItemStatuses(c.type)[0].id,
+      createdAt: now,
+      updatedAt: now
+    });
+    data.campaignItems.push(it);
+    saveData();
+    const box = document.getElementById('campaignItems');
+    if (box) box.dataset.campaignId = '';
+    renderCampaigns();
+    const row = document.querySelector(`[data-item-id="${it.id}"] [data-item-field="title"]`);
+    if (row) row.focus();
+  }
+
+  function updateCampaignItemField(itemId, field, target) {
+    const it = data.campaignItems.find((x) => x.id === itemId);
+    if (!it) return;
+    if (field === 'rulesOk') it.rulesOk = !!target.checked;
+    else if (['views', 'amount', 'spend', 'results', 'revenue'].includes(field)) {
+      const n = Number(target.value);
+      it[field] = Number.isFinite(n) && n > 0 ? n : 0;
+    } else it[field] = String(target.value || '').trim();
+    if (field === 'status') it.paid = it.status === 'paid';
+    it.updatedAt = new Date().toISOString();
+    saveData();
+    const c = selectedCampaign();
+    if (!c) return;
+    renderCampaignStats(c);
+    renderCampaignList();
+    if (field === 'views' && c.type === 'clipping') {
+      const valueEl = target.closest('.campaign-item')?.querySelector('.campaign-item-value strong');
+      if (valueEl) valueEl.textContent = formatMoney(campaignItemValue(c, it), c.currency);
+    }
+    if (field === 'link') {
+      const box = document.getElementById('campaignItems');
+      if (box) { box.dataset.campaignId = ''; renderCampaignItems(c); }
+    }
+  }
+
+  function initCampaigns() {
+    document.getElementById('addCampaignBtn')?.addEventListener('click', () => addCampaign());
+    document.getElementById('emptyAddCampaignBtn')?.addEventListener('click', () => addCampaign());
+    document.getElementById('saveCampaignBtn')?.addEventListener('click', saveSelectedCampaign);
+    document.getElementById('deleteCampaignBtn')?.addEventListener('click', deleteSelectedCampaign);
+    document.getElementById('addCampaignItemBtn')?.addEventListener('click', addCampaignItem);
+    const typeInput = document.getElementById('campaignTypeInput');
+    if (typeInput) typeInput.addEventListener('change', () => setFieldVisibility(typeInput.value));
+    ['campaignNameInput', 'campaignTypeInput', 'campaignStatusInput', 'campaignClientInput', 'campaignBrandInput', 'campaignCurrencyInput', 'campaignRateInput', 'campaignCapInput', 'campaignBudgetInput', 'campaignStartInput', 'campaignEndInput', 'campaignPlatformsInput', 'campaignSourceInput', 'campaignBriefInput', 'campaignRulesInput'].forEach((fieldId) => {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+      const markDirty = () => { if (selectedCampaignId) campaignEditorDirtyId = selectedCampaignId; };
+      field.addEventListener('input', markDirty);
+      field.addEventListener('change', markDirty);
+    });
+    const box = document.getElementById('campaignItems');
+    if (box) {
+      box.addEventListener('change', (event) => {
+        const target = event.target;
+        const row = target.closest('[data-item-id]');
+        const field = target.getAttribute('data-item-field');
+        if (!row || !field) return;
+        updateCampaignItemField(row.getAttribute('data-item-id'), field, target);
+      });
+      box.addEventListener('click', (event) => {
+        const aiBtn = event.target.closest('[data-item-ai]');
+        if (aiBtn) {
+          const aiRow = aiBtn.closest('[data-item-id]');
+          if (aiRow) aiCaptionForItem(aiRow.getAttribute('data-item-id'), aiBtn);
+          return;
+        }
+        const btn = event.target.closest('[data-item-delete]');
+        if (!btn) return;
+        const row = btn.closest('[data-item-id]');
+        const id = row && row.getAttribute('data-item-id');
+        if (!id) return;
+        data.campaignItems = data.campaignItems.filter((it) => it.id !== id);
+        recordDeletion(id);
+        saveData();
+        box.dataset.campaignId = '';
+        renderCampaigns();
+      });
+    }
+  }
+
+  // --------------------------------------------------
+  // Sniper lists + daily DM queue (sent by hand)
+  // --------------------------------------------------
+  // BEGIN POSTERIX OUTREACH QUEUE (pure functions, checked by tests/outreach.test.mjs)
+  var LEAD_CSV_COLUMNS = ['name', 'handle', 'platform', 'email', 'company', 'role', 'website', 'signal', 'detail'];
+
+  function splitCsvLine(line, sep) {
+    var out = [];
+    var cur = '';
+    var quoted = false;
+    for (var i = 0; i < line.length; i += 1) {
+      var ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+        else if (ch === '"') quoted = false;
+        else cur += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === sep) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  // Turns pasted rows (CSV or tab-separated, from a sheet) into lead fields.
+  // A header row is used when it names known columns; otherwise columns are
+  // read in LEAD_CSV_COLUMNS order.
+  function parseLeadRows(text) {
+    var lines = String(text || '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (!lines.length) return [];
+    var sep = lines[0].indexOf('\t') >= 0 ? '\t' : ',';
+    var first = splitCsvLine(lines[0], sep).map(function (h) { return h.toLowerCase().replace(/[^a-z]/g, ''); });
+    var aliases = { fullname: 'name', firstname: 'name', username: 'handle', instagram: 'handle', twitter: 'handle', x: 'handle', emailaddress: 'email', mail: 'email', title: 'role', jobtitle: 'role', site: 'website', url: 'website', trigger: 'signal', hook: 'detail', note: 'detail', notes: 'detail' };
+    var mapped = first.map(function (h) { return LEAD_CSV_COLUMNS.indexOf(h) >= 0 ? h : (aliases[h] || ''); });
+    var hasHeader = mapped.filter(Boolean).length >= 2 || mapped[0] === 'name';
+    var columns = hasHeader ? mapped : LEAD_CSV_COLUMNS;
+    var rows = hasHeader ? lines.slice(1) : lines;
+    return rows.map(function (line) {
+      var cells = splitCsvLine(line, sep);
+      var lead = {};
+      columns.forEach(function (col, i) { if (col && cells[i]) lead[col] = cells[i]; });
+      if (!lead.email && lead.handle && /@[^\s@]+\.[^\s@]+$/.test(lead.handle) && lead.handle.indexOf('@') > 0) {
+        lead.email = lead.handle;
+      }
+      return lead;
+    }).filter(function (lead) { return lead.name || lead.handle || lead.email; });
+  }
+
+  // The people to contact today from one list: never contacted, still New,
+  // oldest first, up to the daily target minus what was already sent today.
+  function buildDailyQueue(leads, outbox, listId, target, todayIso) {
+    var contacted = {};
+    var sentToday = 0;
+    (outbox || []).forEach(function (m) {
+      if (!m || !m.leadId) return;
+      contacted[m.leadId] = true;
+      if (m.status === 'sent' && String(m.sentAt || '').slice(0, 10) === todayIso && !m.followUpOf) {
+        var lead = (leads || []).find(function (l) { return l.id === m.leadId; });
+        if (lead && lead.listId === listId) sentToday += 1;
+      }
+    });
+    var waiting = (leads || []).filter(function (l) {
+      return l && l.listId === listId && l.stage === 'new' && !contacted[l.id] && !l.skippedAt;
+    }).sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
+    var room = Math.max(0, (Number(target) || 0) - sentToday);
+    return { sentToday: sentToday, waiting: waiting.length, queue: waiting.slice(0, room) };
+  }
+
+  function leadProfileUrl(lead) {
+    var l = lead || {};
+    var handle = String(l.handle || '').trim();
+    if (/^https?:\/\//i.test(handle)) return handle;
+    var bare = handle.replace(/^@/, '');
+    var platform = String(l.platform || '').toLowerCase();
+    if (!bare) return /^https?:\/\//i.test(l.website || '') ? l.website : '';
+    if (platform.indexOf('instagram') >= 0) return 'https://www.instagram.com/' + encodeURIComponent(bare) + '/';
+    if (platform.indexOf('tiktok') >= 0) return 'https://www.tiktok.com/@' + encodeURIComponent(bare);
+    if (platform.indexOf('linkedin') >= 0) return 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(l.name || bare);
+    if (platform === 'x' || platform.indexOf('twitter') >= 0 || platform.indexOf('x ') === 0) return 'https://x.com/' + encodeURIComponent(bare);
+    return '';
+  }
+
+  function channelForLead(lead) {
+    var platform = String((lead && lead.platform) || '').toLowerCase();
+    if (platform.indexOf('email') >= 0) return 'Email';
+    if (platform.indexOf('linkedin') >= 0) return 'LinkedIn DM';
+    if (platform.indexOf('instagram') >= 0) return 'Instagram DM';
+    if (platform.indexOf('tiktok') >= 0) return 'TikTok DM';
+    if (platform === 'x' || platform.indexOf('twitter') >= 0) return 'X DM';
+    return 'Other';
+  }
+  // END POSTERIX OUTREACH QUEUE
+
+  const DEFAULT_LIST_OPENER = 'Hey {first_name}! {detail}\n\nSaw that {signal}. We help {avatar} with {offer}. Worth a quick chat?';
+  let selectedListId = '';
+  let listEditorDirtyId = '';
+
+  function normalizeLeadList(l) {
+    const now = new Date().toISOString();
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const target = Number(l.dailyTarget);
+    return {
+      id: typeof l.id === 'string' ? l.id : uid(),
+      name: str(l.name) || 'Untitled list',
+      signal: str(l.signal),
+      avatar: str(l.avatar),
+      offer: str(l.offer),
+      opener: typeof l.opener === 'string' ? l.opener : DEFAULT_LIST_OPENER,
+      dailyTarget: Number.isFinite(target) && target > 0 ? Math.min(Math.round(target), 200) : 20,
+      createdAt: str(l.createdAt) || now,
+      updatedAt: str(l.updatedAt) || now
+    };
+  }
+
+  function selectedList() {
+    return (data.leadLists || []).find((l) => l.id === selectedListId) || null;
+  }
+
+  function listOpenerFor(list, lead) {
+    const firstSentence = (text) => String(text || '').trim().replace(/\s+/g, ' ');
+    const values = {
+      signal: firstSentence(lead.signal || list.signal),
+      detail: firstSentence(lead.detail),
+      avatar: firstSentence(list.avatar),
+      offer: firstSentence(list.offer),
+      company: firstSentence(lead.company),
+      role: firstSentence(lead.role)
+    };
+    let text = String(list.opener || DEFAULT_LIST_OPENER).replace(/\{(signal|detail|avatar|offer|company|role)\}/g, (w, key) => values[key] || '');
+    text = fillPlaceholders(text, lead, lead.handle);
+    // Tidy gaps left by empty fields ("saw . " -> "").
+    return text.replace(/ +([.,!?])/g, '$1').replace(/\bSaw that\s*\.\s*/i, '').replace(/^(Hey [^,\n]*), *\n/, '$1,\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
+  }
+
+  function aiPromptFor(list, lead) {
+    return [
+      'Write a short, friendly first DM (under 60 words) to this person. No hype, no emoji, one clear question at the end.',
+      '',
+      `Who we help: ${list.avatar || '(not set)'}`,
+      `What we offer them first: ${list.offer || '(not set)'}`,
+      `Why now (list signal): ${list.signal || '(not set)'}`,
+      '',
+      `Name: ${lead.name || ''}`,
+      lead.role || lead.company ? `Role / company: ${[lead.role, lead.company].filter(Boolean).join(' at ')}` : '',
+      lead.platform ? `Platform: ${lead.platform}` : '',
+      lead.website ? `Website: ${lead.website}` : '',
+      lead.signal ? `Their timing signal: ${lead.signal}` : '',
+      lead.detail ? `Personal detail to mention: ${lead.detail}` : ''
+    ].filter((line, i, all) => line !== '' || (all[i - 1] !== '')).join('\n').trim();
+  }
+
+  function renderListSelect() {
+    const select = document.getElementById('leadListSelect');
+    if (!select) return;
+    const lists = (data.leadLists || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    if (selectedListId && !lists.some((l) => l.id === selectedListId)) selectedListId = '';
+    if (!selectedListId && lists[0]) selectedListId = lists[0].id;
+    select.innerHTML = lists.length
+      ? lists.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)} (${data.leads.filter((x) => x.listId === l.id).length})</option>`).join('')
+      : '<option value="">No lists yet</option>';
+    select.value = selectedListId;
+    const leadListInput = document.getElementById('leadListInput');
+    if (leadListInput) {
+      const current = leadListInput.value;
+      leadListInput.innerHTML = '<option value="">No list</option>' + lists.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join('');
+      leadListInput.value = current;
+    }
+  }
+
+  function renderListEditor() {
+    const list = selectedList();
+    const editor = document.getElementById('leadListEditor');
+    const empty = document.getElementById('leadListEmpty');
+    if (editor) editor.style.display = list ? '' : 'none';
+    if (empty) empty.style.display = list ? 'none' : '';
+    if (!list || listEditorDirtyId === list.id) return;
+    const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+    set('listNameInput', list.name);
+    set('listSignalInput', list.signal);
+    set('listAvatarInput', list.avatar);
+    set('listOfferInput', list.offer);
+    set('listTargetInput', String(list.dailyTarget));
+    set('listOpenerInput', list.opener);
+  }
+
+  function renderDmQueue(force) {
+    const box = document.getElementById('dmQueue');
+    const progress = document.getElementById('dmQueueProgress');
+    if (!box) return;
+    const list = selectedList();
+    if (!list) {
+      box.innerHTML = '<p class="field-hint">Create a list to get a daily queue of people to message.</p>';
+      if (progress) progress.textContent = '';
+      return;
+    }
+    if (!force && document.activeElement && document.activeElement.classList.contains('dm-message') && box.contains(document.activeElement)) return; // keep edits while typing
+    const q = buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO());
+    if (progress) progress.textContent = `${q.sentToday} of ${list.dailyTarget} sent today · ${q.waiting} waiting in this list`;
+    if (!q.queue.length) {
+      box.innerHTML = `<p class="field-hint">${q.waiting ? 'Daily target reached. Nice work. Follow-ups show up in the Outbox when they are due.' : 'Nobody new left in this list. Add or paste more people below.'}</p>`;
+      return;
+    }
+    box.innerHTML = q.queue.map((lead) => {
+      const url = leadProfileUrl(lead);
+      const meta = [lead.handle, lead.platform, [lead.role, lead.company].filter(Boolean).join(' at ')].filter(Boolean).join(' · ');
+      return `
+        <div class="dm-row" data-queue-lead="${escapeHtml(lead.id)}">
+          <div class="dm-row-head">
+            <div>
+              <strong>${escapeHtml(lead.name || lead.handle || 'Unnamed')}</strong>
+              <span>${escapeHtml(meta)}</span>
+            </div>
+            ${lead.signal ? `<span class="dm-signal">${escapeHtml(lead.signal)}</span>` : ''}
+          </div>
+          <textarea class="textarea dm-message" rows="5" aria-label="Message to ${escapeHtml(lead.name || 'this lead')}">${escapeHtml(listOpenerFor(list, lead))}</textarea>
+          <div class="dm-row-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-queue-action="copy-open">${url ? 'Copy &amp; open profile' : 'Copy message'}</button>
+            <button class="btn btn-secondary btn-sm" type="button" data-queue-action="sent">Mark sent</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="ai">Write with AI</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="skip">Skip</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderLeadLists(force) {
+    if (!Array.isArray(data.leadLists)) return;
+    renderListSelect();
+    renderListEditor();
+    renderDmQueue(force);
+  }
+
+  function addLeadList() {
+    const now = new Date().toISOString();
+    const list = normalizeLeadList({ id: uid(), name: 'New list', createdAt: now, updatedAt: now });
+    data.leadLists.push(list);
+    selectedListId = list.id;
+    listEditorDirtyId = '';
+    saveData();
+    renderLeadLists();
+    showToast('List created. Name the timing signal and who it is for.', 'success');
+    const el = document.getElementById('listNameInput');
+    if (el) { el.focus(); el.select(); }
+  }
+
+  function saveLeadList() {
+    const list = selectedList();
+    if (!list) return;
+    const val = (id) => (document.getElementById(id)?.value || '');
+    Object.assign(list, normalizeLeadList({
+      ...list,
+      name: val('listNameInput').trim(),
+      signal: val('listSignalInput').trim(),
+      avatar: val('listAvatarInput').trim(),
+      offer: val('listOfferInput').trim(),
+      dailyTarget: Number(val('listTargetInput')),
+      opener: val('listOpenerInput').trim() || DEFAULT_LIST_OPENER,
+      updatedAt: new Date().toISOString()
+    }));
+    listEditorDirtyId = '';
+    saveData();
+    renderLeadLists();
+    showToast('List saved.', 'success');
+  }
+
+  function deleteLeadList() {
+    const list = selectedList();
+    if (!list) return;
+    if (!window.confirm(`Delete the list "${list.name}"? Its people stay in your pipeline.`)) return;
+    data.leads.forEach((l) => { if (l.listId === list.id) { l.listId = ''; l.updatedAt = new Date().toISOString(); } });
+    data.leadLists = data.leadLists.filter((l) => l.id !== list.id);
+    recordDeletion(list.id);
+    selectedListId = '';
+    listEditorDirtyId = '';
+    saveData();
+    renderOutreach();
+  }
+
+  function importLeadsToList() {
+    const list = selectedList();
+    const input = document.getElementById('listImportInput');
+    if (!list || !input) return;
+    const rows = parseLeadRows(input.value);
+    if (!rows.length) { showToast('Paste rows with at least a name, handle or email.', 'error'); return; }
+    const seen = new Set(data.leads.map((l) => (l.email || l.handle || '').toLowerCase()).filter(Boolean));
+    let added = 0;
+    let dupes = 0;
+    const now = new Date().toISOString();
+    rows.forEach((row, i) => {
+      const key = (row.email || row.handle || '').toLowerCase();
+      if (key && seen.has(key)) { dupes += 1; return; }
+      if (key) seen.add(key);
+      const stamp = new Date(Date.parse(now) + i).toISOString();
+      data.leads.push(normalizeLead({ id: uid(), name: row.name || row.handle || row.email, stage: 'new', listId: list.id, ...row, createdAt: stamp, updatedAt: stamp }));
+      added += 1;
+    });
+    input.value = '';
+    saveData();
+    renderOutreach();
+    renderToday();
+    showToast(`Added ${added} ${added === 1 ? 'person' : 'people'}${dupes ? `, skipped ${dupes} already in your pipeline` : ''}.`, 'success');
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => false);
+    return Promise.resolve(false);
+  }
+
+  function markQueueSent(lead, message) {
+    const now = new Date().toISOString();
+    data.outbox.unshift({
+      id: uid(),
+      accountId: '',
+      channel: channelForLead(lead),
+      recipient: lead.email && channelForLead(lead) === 'Email' ? lead.email : (lead.handle || lead.name),
+      message,
+      status: 'sent',
+      createdAt: now,
+      updatedAt: now,
+      approvedAt: now,
+      sentAt: now,
+      sendRequestedAt: '',
+      sendError: '',
+      subject: '',
+      leadId: lead.id,
+      followUpDays: 3,
+      followUpOf: '',
+      followUpStep: 0,
+      followUpClosedAt: '',
+      repliedAt: '',
+      bouncedAt: '',
+      sentVia: 'manual',
+      sentFrom: '',
+      gmailMessageId: '',
+      gmailThreadId: '',
+      rfcMessageId: ''
+    });
+    lead.stage = 'warm';
+    lead.updatedAt = now;
+    saveData();
+    renderOutreach();
+    renderDmQueue(true);
+    renderOutbox();
+    renderToday();
+    showToast('Logged as sent. A follow-up comes due in 3 days if they do not reply.', 'success');
+  }
+
+  function handleQueueAction(event) {
+    const btn = event.target.closest('[data-queue-action]');
+    if (!btn) return;
+    const row = btn.closest('[data-queue-lead]');
+    const lead = row && data.leads.find((l) => l.id === row.getAttribute('data-queue-lead'));
+    const list = selectedList();
+    if (!lead || !list) return;
+    const message = (row.querySelector('.dm-message')?.value || '').trim();
+    const action = btn.getAttribute('data-queue-action');
+    if (action === 'copy-open') {
+      copyToClipboard(message).then((ok) => showToast(ok ? 'Message copied. Paste it, send it, then click Mark sent.' : 'Copy the message from the box, send it, then click Mark sent.', 'success'));
+      const url = leadProfileUrl(lead);
+      if (url) window.open(url, '_blank', 'noopener');
+    } else if (action === 'prompt') {
+      copyToClipboard(aiPromptFor(list, lead)).then((ok) => showToast(ok ? 'AI prompt copied. Paste it into your AI tool, then paste its draft here.' : 'Could not reach the clipboard in this browser.', ok ? 'success' : 'error'));
+    } else if (action === 'ai') {
+      aiOpenerForQueueRow(lead, list, row, btn);
+    } else if (action === 'sent') {
+      if (!message) { showToast('Write the message first.', 'error'); return; }
+      markQueueSent(lead, message);
+    } else if (action === 'skip') {
+      lead.skippedAt = new Date().toISOString();
+      lead.updatedAt = lead.skippedAt;
+      saveData();
+      renderDmQueue(true);
+    }
+  }
+
+  function initLeadLists() {
+    document.getElementById('addLeadListBtn')?.addEventListener('click', addLeadList);
+    document.getElementById('emptyAddLeadListBtn')?.addEventListener('click', addLeadList);
+    document.getElementById('saveLeadListBtn')?.addEventListener('click', saveLeadList);
+    document.getElementById('deleteLeadListBtn')?.addEventListener('click', deleteLeadList);
+    document.getElementById('listImportBtn')?.addEventListener('click', importLeadsToList);
+    document.getElementById('dmQueue')?.addEventListener('click', handleQueueAction);
+    const select = document.getElementById('leadListSelect');
+    if (select) select.addEventListener('change', () => { selectedListId = select.value; listEditorDirtyId = ''; renderLeadLists(); });
+    ['listNameInput', 'listSignalInput', 'listAvatarInput', 'listOfferInput', 'listTargetInput', 'listOpenerInput'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => { if (selectedListId) listEditorDirtyId = selectedListId; });
+    });
+  }
+
+  // --------------------------------------------------
+  // Built-in AI (runs on the server; see lib/ai.js and AI-SETUP.md)
+  // --------------------------------------------------
+  let aiState = { checked: false, configured: false, usedToday: 0, dailyCap: 0 };
+  const aiBusy = {};
+
+  async function refreshAiStatus() {
+    if (!syncEnabled() || backendAvailable !== true) {
+      aiState = { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
+    } else {
+      try {
+        const res = await fetch(gmailUrl('/api/ai/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => null);
+        aiState = res.ok && payload && payload.ok
+          ? { checked: true, configured: !!payload.configured, usedToday: Number(payload.usedToday) || 0, dailyCap: Number(payload.dailyCap) || 0 }
+          : { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
+      } catch (e) {
+        aiState = { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
+      }
+    }
+    document.body.classList.toggle('ai-on', aiState.configured);
+  }
+
+  function aiOffMessage() {
+    return syncEnabled()
+      ? 'AI is not switched on for this server yet. Add ANTHROPIC_API_KEY in your hosting settings (see AI-SETUP.md).'
+      : 'Turn on sync with a workspace key to use the built-in AI.';
+  }
+
+  // Runs one AI task. Returns the text, or '' after showing why it failed.
+  async function runAi(task, input, busyKey, button) {
+    if (!aiState.configured) { showToast(aiOffMessage(), 'error'); return ''; }
+    if (aiBusy[busyKey]) return '';
+    aiBusy[busyKey] = true;
+    const label = button ? button.textContent : '';
+    if (button) { button.disabled = true; button.textContent = 'Writing...'; }
+    try {
+      const r = await gmailPost('/api/ai/run', { task, input });
+      if (!r.ok) {
+        showToast((r.payload && r.payload.error) || 'The AI could not help right now.', 'error');
+        if (r.payload && r.payload.code === 'NOT_CONFIGURED') refreshAiStatus();
+        return '';
+      }
+      aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday + 1;
+      return String(r.payload.text || '').trim();
+    } catch (e) {
+      showToast('Could not reach the server for AI. Check your connection.', 'error');
+      return '';
+    } finally {
+      aiBusy[busyKey] = false;
+      if (button && button.isConnected) { button.disabled = false; button.textContent = label; }
+    }
+  }
+
+  function lastMessageToLead(leadId) {
+    return (data.outbox || []).filter((m) => m.leadId === leadId && m.status === 'sent')
+      .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0] || null;
+  }
+
+  async function coachLeadReply() {
+    const lead = data.leads.find((l) => l.id === selectedLeadId);
+    const replyEl = document.getElementById('leadReplyInput');
+    const outEl = document.getElementById('leadReplyOutput');
+    const useBtn = document.getElementById('leadReplyUseBtn');
+    if (!lead || !replyEl || !outEl) return;
+    const reply = replyEl.value.trim();
+    if (!reply) { showToast('Paste what they replied first.', 'error'); replyEl.focus(); return; }
+    const list = (data.leadLists || []).find((l) => l.id === lead.listId) || {};
+    const sent = lastMessageToLead(lead.id);
+    const text = await runAi('reply', {
+      avatar: list.avatar || '', offer: list.offer || '', name: lead.name || '',
+      sent: sent ? sent.message : '', reply
+    }, 'reply-' + lead.id, document.getElementById('leadReplyBtn'));
+    if (!text) return;
+    outEl.value = text;
+    outEl.parentElement.style.display = '';
+    if (useBtn) useBtn.style.display = '';
+    const label = (text.split('\n')[0] || '').trim();
+    if (/^not interested$/i.test(label)) showToast('They are not interested. Consider moving them to Lost.', 'success');
+    else if (/^interested$/i.test(label)) showToast('Good sign. Reply soon while it is warm.', 'success');
+  }
+
+  function useCoachedReply() {
+    const outEl = document.getElementById('leadReplyOutput');
+    const text = outEl ? outEl.value.split('\n').slice(1).join('\n').trim() || outEl.value.trim() : '';
+    if (!text) return;
+    messageSelectedLead();
+    const messageEl = document.getElementById('outboxMessageInput');
+    if (messageEl) messageEl.value = text;
+  }
+
+  async function aiBriefForCampaign(button) {
+    const c = selectedCampaign();
+    if (!c) return;
+    const val = (id) => (document.getElementById(id)?.value || '').trim();
+    const text = await runAi('brief', {
+      campaign: val('campaignNameInput') || c.name,
+      type: campaignTypeMeta(val('campaignTypeInput') || c.type).label,
+      brand: val('campaignBrandInput'),
+      platforms: val('campaignPlatformsInput'),
+      source: val('campaignSourceInput'),
+      brief: val('campaignBriefInput')
+    }, 'brief-' + c.id, button);
+    if (!text) return;
+    const briefEl = document.getElementById('campaignBriefInput');
+    if (briefEl) briefEl.value = text;
+    campaignEditorDirtyId = c.id;
+    showToast('Brief drafted. Edit it, then Save campaign.', 'success');
+  }
+
+  async function aiCaptionForItem(itemId, button) {
+    const c = selectedCampaign();
+    const it = data.campaignItems.find((x) => x.id === itemId);
+    if (!c || !it) return;
+    const text = await runAi('caption', {
+      campaign: c.name, brand: c.brand, platforms: c.platforms, rules: c.rules, brief: c.brief,
+      title: it.title, person: it.person
+    }, 'caption-' + it.id, button);
+    if (!text) return;
+    it.caption = text;
+    it.updatedAt = new Date().toISOString();
+    saveData();
+    const box = document.getElementById('campaignItems');
+    if (box) { box.dataset.campaignId = ''; renderCampaignItems(c); }
+  }
+
+  async function aiOpenerForQueueRow(lead, list, row, button) {
+    if (!aiState.configured) {
+      copyToClipboard(aiPromptFor(list, lead)).then((ok) => showToast(ok
+        ? 'Built-in AI is not on yet, so a prompt was copied instead. Paste it into any AI tool.'
+        : aiOffMessage(), ok ? 'success' : 'error'));
+      return;
+    }
+    const text = await runAi('opener', {
+      avatar: list.avatar, offer: list.offer, listSignal: list.signal,
+      name: lead.name, role: lead.role, company: lead.company, platform: lead.platform,
+      signal: lead.signal, detail: lead.detail,
+      draft: row.querySelector('.dm-message')?.value || ''
+    }, 'opener-' + lead.id, button);
+    if (!text) return;
+    const box = row.querySelector('.dm-message');
+    if (box) box.value = text;
+  }
+
+  function initAi() {
+    document.getElementById('leadReplyBtn')?.addEventListener('click', coachLeadReply);
+    document.getElementById('leadReplyUseBtn')?.addEventListener('click', useCoachedReply);
+    const briefBtn = document.getElementById('campaignBriefAiBtn');
+    if (briefBtn) briefBtn.addEventListener('click', () => aiBriefForCampaign(briefBtn));
   }
 
   // --------------------------------------------------
@@ -1298,7 +2650,10 @@
     }
 
     // Save notes for convenience.
-    data.promptNotes = notes;
+    if (data.promptNotes !== notes) {
+      data.promptNotes = notes;
+      data.promptNotesUpdatedAt = new Date().toISOString();
+    }
     saveData();
     showToast('Prompt built. Copy it into your AI tool.', 'success');
   }
@@ -1315,14 +2670,14 @@
       navigator.clipboard.writeText(text).then(() => {
         showToast('Prompt copied to clipboard.', 'success');
       }).catch(() => {
-        fallbackCopy(text);
+        fallbackCopy(text, 'Prompt copied to clipboard.');
       });
     } else {
-      fallbackCopy(text);
+      fallbackCopy(text, 'Prompt copied to clipboard.');
     }
   }
 
-  function fallbackCopy(text) {
+  function fallbackCopy(text, successMessage) {
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
@@ -1332,7 +2687,7 @@
     ta.select();
     try {
       document.execCommand('copy');
-      showToast('Prompt copied to clipboard.', 'success');
+      showToast(successMessage || 'Copied to clipboard.', 'success');
     } catch (_) {
       showToast('Could not copy automatically. Select the text and copy it manually.', 'error');
     }
@@ -1420,6 +2775,7 @@
     const ok = window.confirm('Delete this draft?');
     if (!ok) return;
     data.drafts = data.drafts.filter((d) => d.id !== id);
+    recordDeletion(id);
     saveData();
     renderDraftsList();
     showToast('Draft deleted.', 'success');
@@ -1448,9 +2804,9 @@
     if (!draft) return;
     const text = draft.content || '';
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast('Draft copied.', 'success')).catch(() => fallbackCopy(text));
+      navigator.clipboard.writeText(text).then(() => showToast('Draft copied.', 'success')).catch(() => fallbackCopy(text, 'Draft copied.'));
     } else {
-      fallbackCopy(text);
+      fallbackCopy(text, 'Draft copied.');
     }
   }
 
@@ -1593,11 +2949,13 @@
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           throw new Error('Invalid file format.');
         }
-        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId'];
+        const knownKeys = ['leads', 'voicePosts', 'drafts', 'promptNotes', 'version', 'clients', 'activeClientId', 'accounts', 'outbox', 'activeAccountId', 'templates', 'campaigns', 'campaignItems', 'leadLists'];
         const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
         if (!hasKnownKey) throw new Error('Not a Posterix backup.');
 
-        const confirmed = window.confirm('Import this backup? This will replace the data currently saved in this browser.');
+        const confirmed = window.confirm(syncEnabled()
+          ? 'Import this backup? Its items will be added to this workspace. Newer versions of the same items are kept.'
+          : 'Import this backup? This will replace the data currently saved in this browser.');
         if (!confirmed) return;
 
         data = normalizeData(parsed);
@@ -1653,6 +3011,193 @@
     wireGoTabButtons(document);
   }
 
+  // --------------------------------------------------
+  // Workspaces: a private one for each person, plus any team ones they join
+  // --------------------------------------------------
+  const WORKSPACE_DATA_PREFIX = 'posterix_data@';
+
+  function ensureWorkspaces() {
+    if (!Array.isArray(settings.workspaces)) settings.workspaces = [];
+    settings.workspaces = settings.workspaces.filter((w) => w && typeof w.key === 'string' && w.key);
+    if (!settings.workspaceKey) settings.workspaceKey = randomWorkspaceKey();
+    if (!findWorkspace(settings.workspaceKey)) {
+      const first = settings.workspaces.length === 0;
+      addWorkspaceEntry(settings.workspaceKey, first ? 'My workspace' : 'Team workspace', first ? 'solo' : 'team');
+    }
+    saveSettings();
+  }
+
+  function findWorkspace(key) {
+    return (settings.workspaces || []).find((w) => w.key === key) || null;
+  }
+
+  function addWorkspaceEntry(key, name, kind) {
+    if (!Array.isArray(settings.workspaces)) settings.workspaces = [];
+    const entry = { key, name: name || 'Workspace', kind: kind === 'solo' ? 'solo' : 'team' };
+    settings.workspaces.push(entry);
+    saveSettings();
+    return entry;
+  }
+
+  function workspaceName(key) {
+    const w = findWorkspace(key);
+    return w ? w.name : 'Workspace';
+  }
+
+  function workspaceLabel(w) {
+    return w.name + (w.kind === 'solo' ? ' (just you)' : ' (team)');
+  }
+
+  async function switchWorkspace(key, options) {
+    const opts = options || {};
+    const oldKey = settings.workspaceKey;
+    if (!key || key === oldKey) return;
+    // Send anything not yet synced before leaving this workspace.
+    if (syncEnabled()) await syncNow(true);
+    const oldEntry = findWorkspace(oldKey);
+    if (oldEntry) oldEntry.pending = localDirty;
+    try { localStorage.setItem(WORKSPACE_DATA_PREFIX + oldKey, JSON.stringify(data)); } catch (e) { /* ignore */ }
+
+    const carried = opts.copyItems ? data : null;
+    let next = null;
+    try {
+      const raw = localStorage.getItem(WORKSPACE_DATA_PREFIX + key);
+      next = raw ? normalizeData(JSON.parse(raw)) : null;
+    } catch (e) { next = null; }
+    data = next || defaultData();
+    if (carried) {
+      // Fresh copies with new ids, so the original workspace is untouched.
+      const now = new Date().toISOString();
+      const idMap = {};
+      const copy = (item) => { const id = uid(); idMap[item.id] = id; return { ...item, id, updatedAt: now }; };
+      data.clients = data.clients.concat(carried.clients.map(copy));
+      data.accounts = data.accounts.concat(carried.accounts.map(copy));
+      data.leads = data.leads.concat(carried.leads.map(copy));
+      data.drafts = carried.drafts.map((d) => ({ ...copy(d), clientId: idMap[d.clientId] || d.clientId })).concat(data.drafts);
+      data.outbox = carried.outbox.map((m) => ({ ...copy(m), accountId: idMap[m.accountId] || m.accountId })).concat(data.outbox);
+      data.activeClientId = idMap[carried.activeClientId] || data.activeClientId;
+      data.activeAccountId = idMap[carried.activeAccountId] || data.activeAccountId;
+      data = normalizeData(data);
+    }
+    const newEntry = findWorkspace(key);
+    settings.workspaceKey = key;
+    saveSettings();
+    setPendingPush(!!carried || !!(newEntry && newEntry.pending));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
+
+    selectedClientId = data.activeClientId || '';
+    selectedLeadId = '';
+    clientEditorDirtyId = '';
+    leadEditorDirtyId = '';
+    lastKnownApprovedIds = new Set(data.outbox.filter((m) => m.status === 'approved').map((m) => m.id));
+    closeOutboxComposer();
+    const keyEl = document.getElementById('syncWorkspaceInput');
+    if (keyEl) keyEl.value = key;
+    const notesEl = document.getElementById('promptNotes');
+    if (notesEl) notesEl.value = data.promptNotes || '';
+    const outputEl = document.getElementById('promptOutput');
+    if (outputEl) outputEl.value = '';
+    renderAll();
+    renderWorkspaces();
+    await startSyncLoop();
+    afterSyncStart();
+  }
+
+  async function createTeamWorkspace() {
+    const name = window.prompt('Name your team workspace:', 'Team');
+    if (name === null) return;
+    const key = 'team-' + randomWorkspaceKey().replace(/^posterix-/, '');
+    const current = findWorkspace(settings.workspaceKey);
+    let copyItems = false;
+    if (hasLocalContent()) {
+      copyItems = window.confirm('Copy the ' + localItemCount() + ' item(s) from "' + (current ? current.name : 'this workspace') +
+        '" into the new team workspace?\n\nOK = copy them. Cancel = start empty.\nEither way, "' + (current ? current.name : 'this workspace') + '" stays as it is.');
+    }
+    addWorkspaceEntry(key, name.trim() || 'Team', 'team');
+    await switchWorkspace(key, { copyItems });
+    showToast('Team workspace created. Copy the invite code and send it to your team.', 'success');
+  }
+
+  async function joinTeamWorkspace() {
+    const code = window.prompt('Paste the invite code your teammate shared:');
+    if (code === null) return;
+    const key = sanitizeWorkspaceKey(code);
+    if (key.length < 3) { showToast('That invite code does not look right.', 'error'); return; }
+    if (!findWorkspace(key)) {
+      const name = window.prompt('What should this workspace be called on your device?', 'Team');
+      if (name === null) return;
+      addWorkspaceEntry(key, name.trim() || 'Team', 'team');
+    }
+    await switchWorkspace(key);
+    showToast('Joined "' + workspaceName(key) + '".', 'success');
+  }
+
+  function renameWorkspace() {
+    const w = findWorkspace(settings.workspaceKey);
+    if (!w) return;
+    const name = window.prompt('Rename this workspace (only on this device):', w.name);
+    if (name === null || !name.trim()) return;
+    w.name = name.trim();
+    saveSettings();
+    renderWorkspaces();
+    showToast('Workspace renamed.', 'success');
+  }
+
+  async function leaveWorkspace() {
+    const w = findWorkspace(settings.workspaceKey);
+    const others = (settings.workspaces || []).filter((x) => x.key !== settings.workspaceKey);
+    if (!w || !others.length) { showToast('This is your only workspace, so it cannot be removed.', 'error'); return; }
+    const ok = window.confirm('Remove "' + w.name + '" from this device?\n\n' +
+      (w.kind === 'team' ? 'Your team keeps all its items. You can join again with the invite code.' :
+        'Its items stay on the sync server. Keep the key (' + w.key + ') if you want to come back.'));
+    if (!ok) return;
+    const leavingKey = w.key;
+    await switchWorkspace(others[0].key);
+    settings.workspaces = settings.workspaces.filter((x) => x.key !== leavingKey);
+    saveSettings();
+    try { localStorage.removeItem(WORKSPACE_DATA_PREFIX + leavingKey); } catch (e) { /* ignore */ }
+    renderWorkspaces();
+    showToast('Removed "' + w.name + '" from this device.', 'success');
+  }
+
+  function renderWorkspaces() {
+    const current = findWorkspace(settings.workspaceKey);
+    const select = document.getElementById('globalWorkspaceSelect');
+    if (select) {
+      select.innerHTML = (settings.workspaces || []).map((w) =>
+        `<option value="${escapeHtml(w.key)}">${escapeHtml(workspaceLabel(w))}</option>`).join('') +
+        '<option value="__new">+ New team workspace</option>' +
+        '<option value="__join">+ Join a team</option>';
+      select.value = settings.workspaceKey;
+    }
+    const nameEl = document.getElementById('currentWorkspaceName');
+    if (nameEl && current) nameEl.textContent = workspaceLabel(current);
+  }
+
+  function initWorkspaces() {
+    ensureWorkspaces();
+    const select = document.getElementById('globalWorkspaceSelect');
+    if (select) {
+      select.addEventListener('change', async () => {
+        const value = select.value;
+        select.value = settings.workspaceKey;
+        if (value === '__new') await createTeamWorkspace();
+        else if (value === '__join') await joinTeamWorkspace();
+        else if (value && value !== settings.workspaceKey) {
+          await switchWorkspace(value);
+          showToast('Switched to "' + workspaceName(value) + '".', 'success');
+        }
+        renderWorkspaces();
+      });
+    }
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    bind('newTeamWorkspaceBtn', createTeamWorkspace);
+    bind('joinTeamWorkspaceBtn', joinTeamWorkspace);
+    bind('renameWorkspaceBtn', renameWorkspace);
+    bind('leaveWorkspaceBtn', leaveWorkspace);
+    renderWorkspaces();
+  }
+
   function initSyncUI() {
     const keyEl = document.getElementById('syncWorkspaceInput');
     const urlEl = document.getElementById('syncUrlInput');
@@ -1668,7 +3213,7 @@
     if (keyEl) keyEl.value = settings.workspaceKey;
     if (urlEl) urlEl.value = settings.syncUrl || '';
 
-    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => copyText(settings.workspaceKey, 'Workspace key copied.'));
+    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => copyText(settings.workspaceKey, 'Invite code copied. Send it only to people you trust.'));
     if (saveBtn) saveBtn.addEventListener('click', () => { saveSyncFromForm(true); });
     if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
       await saveSyncFromForm(false);
@@ -1676,7 +3221,7 @@
         showToast('No sync backend found. Host Posterix with the included Cloudflare worker, or run node server.js.', 'error');
         return;
       }
-      await pullFromServer(false);
+      await syncNow(false);
     });
     if (notifBtn) notifBtn.addEventListener('click', enableNotifications);
     updateNotificationButton();
@@ -1687,17 +3232,28 @@
     const urlEl = document.getElementById('syncUrlInput');
     let key = sanitizeWorkspaceKey(keyEl ? keyEl.value : '');
     if (key.length < 3) key = settings.workspaceKey || randomWorkspaceKey();
-    settings.workspaceKey = key;
+    const oldKey = settings.workspaceKey;
+
     settings.syncUrl = (urlEl ? urlEl.value : '').trim();
     settings.syncEnabled = true;
     saveSettings();
-    if (keyEl) keyEl.value = key;
 
-    // If this device already has data, make sure it reaches the server first.
-    if (hasLocalContent()) setPendingPush(true);
+    if (oldKey && key !== oldKey) {
+      // A different key means joining (or returning to) another workspace.
+      // Each workspace keeps its own items; nothing is copied across.
+      if (!findWorkspace(key)) addWorkspaceEntry(key, 'Team workspace', 'team');
+      await switchWorkspace(key);
+      if (showMessage) showToast('Switched to "' + workspaceName(key) + '".', 'success');
+      return;
+    }
+
+    settings.workspaceKey = key;
+    saveSettings();
+    if (keyEl) keyEl.value = key;
 
     backendAvailable = null;
     await startSyncLoop();
+    afterSyncStart();
 
     if (showMessage) {
       if (backendAvailable) showToast('Sync settings saved.', 'success');
@@ -1797,6 +3353,7 @@
           </div>
           <div class="account-actions">
             <button class="btn btn-ghost btn-sm" type="button" data-account-action="active" data-id="${escapeHtml(a.id)}">${isActive ? 'Active' : 'Set active'}</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-account-action="toggle-connected" data-id="${escapeHtml(a.id)}">${connected ? 'Mark not connected' : 'Mark connected'}</button>
             <button class="btn btn-ghost btn-sm" type="button" data-account-action="delete" data-id="${escapeHtml(a.id)}">Remove</button>
           </div>
         </div>`;
@@ -1809,6 +3366,16 @@
         showToast('Active account updated.', 'success');
       });
     });
+    list.querySelectorAll('[data-account-action="toggle-connected"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = data.accounts.find((x) => x.id === btn.getAttribute('data-id'));
+        if (!a) return;
+        a.status = a.status === 'connected' ? 'not_connected' : 'connected';
+        a.updatedAt = new Date().toISOString();
+        saveData(); renderAccounts(); renderToday();
+        showToast(a.status === 'connected' ? 'Marked as connected.' : 'Marked as not connected.', 'success');
+      });
+    });
     list.querySelectorAll('[data-account-action="delete"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
@@ -1816,6 +3383,7 @@
         if (!a) return;
         if (!window.confirm(`Remove ${a.platform || 'this account'}${a.handle ? ' (' + a.handle + ')' : ''}?`)) return;
         data.accounts = data.accounts.filter((x) => x.id !== id);
+        recordDeletion(id);
         if (data.activeAccountId === id) data.activeAccountId = data.accounts[0] ? data.accounts[0].id : '';
         saveData(); renderAccounts(); renderOutbox(); renderToday();
       });
@@ -1864,7 +3432,165 @@
     return `${a.platform || 'Account'}${a.handle ? ' · ' + a.handle : ''}`;
   }
 
-  function openOutboxComposer(item) {
+  let composerLeadId = '';
+  let composerFollowUpOf = '';
+  let composerFollowUpStep = 0;
+
+  // Starter templates ship with the app and are never stored, so they do not
+  // multiply when several devices sync. Saved templates live in data.templates.
+  const STARTER_TEMPLATES = [
+    { id: 'starter-intro-email', name: 'Cold email: short intro', channel: 'Email', subject: 'Quick idea for {first_name}',
+      body: 'Hi {first_name},\n\nI came across your work and had one idea that could help your content reach more people this month.\n\n[One specific, concrete observation about them]\n\nWould it be worth a 10-minute chat this week?\n\nThanks,\n[Your name]' },
+    { id: 'starter-follow-up', name: 'Follow-up: gentle bump', channel: 'Email', subject: '',
+      body: 'Hi {first_name},\n\nJust bumping this up in case it got buried. Happy to send a quick example first if that is easier.\n\n[Your name]' },
+    { id: 'starter-last-touch', name: 'Follow-up: last touch', channel: 'Email', subject: '',
+      body: 'Hi {first_name},\n\nI will not keep filling your inbox. If now is not the right time, no worries at all. If it ever is, just reply to this and I will pick it up.\n\n[Your name]' },
+    { id: 'starter-dm-opener', name: 'DM: friendly opener', channel: 'X DM', subject: '',
+      body: 'Hey {first_name}, loved [specific post]. Quick question: are you open to help with [specific outcome]?' }
+  ];
+
+  function allTemplates() {
+    return (data.templates || []).concat(STARTER_TEMPLATES);
+  }
+
+  function extractEmail(value) {
+    const m = String(value || '').match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+/);
+    return m ? m[0] : '';
+  }
+
+  function isEmailChannel(channel) {
+    return /email/i.test(String(channel || ''));
+  }
+
+  function findLeadForRecipient(recipient) {
+    const r = String(recipient || '').trim().toLowerCase();
+    if (!r) return null;
+    return (data.leads || []).find((l) => {
+      const handle = String(l.handle || '').trim().toLowerCase();
+      const name = String(l.name || '').trim().toLowerCase();
+      return (handle && (handle === r || handle.replace(/^@/, '') === r.replace(/^@/, ''))) || (name && name === r);
+    }) || null;
+  }
+
+  // Fills {first_name}, {name}, {handle} and {platform} from the lead.
+  function fillPlaceholders(text, lead, recipient) {
+    const fromRecipient = String(recipient || '').replace(/<[^>]*>/g, '').replace(extractEmail(recipient), '').replace(/["']/g, '').replace(/^@/, '').trim();
+    const name = String((lead && lead.name) || '').trim() || fromRecipient;
+    const values = {
+      first_name: name ? name.split(/\s+/)[0] : '',
+      name,
+      handle: String((lead && lead.handle) || recipient || '').trim(),
+      platform: String((lead && lead.platform) || '').trim()
+    };
+    return String(text || '').replace(/\{(first_name|name|handle|platform)\}/g, (whole, key) => values[key] || whole);
+  }
+
+  function unfilledPlaceholders(text) {
+    const found = String(text || '').match(/\{(first_name|name|handle|platform)\}|\[(Your name|One specific[^\]]*|specific[^\]]*)\]/g);
+    return found ? Array.from(new Set(found)) : [];
+  }
+
+  function renderTemplateSelect() {
+    const select = document.getElementById('outboxTemplateSelect');
+    if (!select) return;
+    const current = select.value;
+    const saved = (data.templates || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    let html = '<option value="">Choose a template...</option>';
+    if (saved.length) {
+      html += '<optgroup label="Your templates">' + saved.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('') + '</optgroup>';
+    }
+    html += '<optgroup label="Starter templates">' + STARTER_TEMPLATES.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('') + '</optgroup>';
+    select.innerHTML = html;
+    if (current && allTemplates().some((t) => t.id === current)) select.value = current;
+    const delBtn = document.getElementById('deleteOutboxTemplateBtn');
+    if (delBtn) delBtn.style.display = select.value && (data.templates || []).some((t) => t.id === select.value) ? '' : 'none';
+  }
+
+  function updateComposerChannelFields() {
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const subjectField = document.getElementById('outboxSubjectField');
+    const recipientLabel = document.getElementById('outboxRecipientLabel');
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    const email = isEmailChannel(channelEl ? channelEl.value : '');
+    if (subjectField) subjectField.style.display = email ? '' : 'none';
+    if (recipientLabel) recipientLabel.textContent = email ? 'Recipient email' : 'Recipient (name or @handle)';
+    if (recipientEl) recipientEl.placeholder = email ? 'e.g. jane@company.com or Jane Doe <jane@company.com>' : 'e.g. @janedoe or Jane Doe';
+  }
+
+  function applySelectedTemplate() {
+    const select = document.getElementById('outboxTemplateSelect');
+    const delBtn = document.getElementById('deleteOutboxTemplateBtn');
+    const id = select ? select.value : '';
+    if (delBtn) delBtn.style.display = id && (data.templates || []).some((t) => t.id === id) ? '' : 'none';
+    if (!id) return;
+    const template = allTemplates().find((t) => t.id === id);
+    if (!template) return;
+    const messageEl = document.getElementById('outboxMessageInput');
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const recipientEl = document.getElementById('outboxRecipientInput');
+    if (messageEl && messageEl.value.trim() && !window.confirm('Replace the current message with this template?')) {
+      select.value = '';
+      return;
+    }
+    const recipient = recipientEl ? recipientEl.value : '';
+    const lead = (composerLeadId && data.leads.find((l) => l.id === composerLeadId)) || findLeadForRecipient(recipient);
+    if (channelEl && template.channel && !composerFollowUpOf) {
+      if (Array.from(channelEl.options).some((o) => o.value === template.channel)) channelEl.value = template.channel;
+    }
+    if (messageEl) messageEl.value = fillPlaceholders(template.body, lead, recipient);
+    if (subjectEl && template.subject && !(composerFollowUpOf && subjectEl.value.trim())) {
+      subjectEl.value = fillPlaceholders(template.subject, lead, recipient);
+    }
+    updateComposerChannelFields();
+    const left = unfilledPlaceholders((subjectEl ? subjectEl.value : '') + ' ' + (messageEl ? messageEl.value : ''));
+    showToast(left.length ? 'Template added. Fill in: ' + left.join(', ') : 'Template added. Review it before approving.', 'success');
+    if (messageEl) messageEl.focus({ preventScroll: true });
+  }
+
+  function saveComposerAsTemplate() {
+    const messageEl = document.getElementById('outboxMessageInput');
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const channelEl = document.getElementById('outboxChannelSelect');
+    const body = messageEl ? messageEl.value.trim() : '';
+    if (!body) { showToast('Write the message first, then save it as a template.', 'error'); return; }
+    const name = window.prompt('Name this template (tip: use {first_name}, {name} or {handle} in the text so it fills itself in):', '');
+    if (name === null) return;
+    const now = new Date().toISOString();
+    const channel = channelEl ? channelEl.value : '';
+    const template = {
+      id: uid(),
+      name: name.trim() || 'Untitled template',
+      channel,
+      subject: isEmailChannel(channel) && subjectEl ? subjectEl.value.trim() : '',
+      body,
+      createdAt: now,
+      updatedAt: now
+    };
+    data.templates.push(template);
+    saveData();
+    renderTemplateSelect();
+    const select = document.getElementById('outboxTemplateSelect');
+    if (select) select.value = template.id;
+    renderTemplateSelect();
+    showToast('Template saved for the whole workspace.', 'success');
+  }
+
+  function deleteSelectedTemplate() {
+    const select = document.getElementById('outboxTemplateSelect');
+    const id = select ? select.value : '';
+    const template = (data.templates || []).find((t) => t.id === id);
+    if (!template) return;
+    if (!window.confirm('Delete the template "' + template.name + '"?')) return;
+    data.templates = data.templates.filter((t) => t.id !== id);
+    recordDeletion(id);
+    saveData();
+    if (select) select.value = '';
+    renderTemplateSelect();
+    showToast('Template deleted.', 'success');
+  }
+
+  function openOutboxComposer(item, preset) {
     const card = document.getElementById('outboxComposerCard');
     const title = document.getElementById('outboxComposerTitle');
     const meta = document.getElementById('outboxComposerMeta');
@@ -1880,6 +3606,26 @@
     if (channelEl) channelEl.value = item ? (item.channel || 'X DM') : 'X DM';
     if (recipientEl) recipientEl.value = item ? (item.recipient || '') : '';
     if (messageEl) messageEl.value = item ? (item.message || '') : '';
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const followEl = document.getElementById('outboxFollowUpSelect');
+    const templateEl = document.getElementById('outboxTemplateSelect');
+    const p = preset || {};
+    composerLeadId = item ? (item.leadId || '') : (p.leadId || '');
+    composerFollowUpOf = item ? (item.followUpOf || '') : (p.followUpOf || '');
+    composerFollowUpStep = item ? (item.followUpStep || 0) : (p.followUpStep || 0);
+    if (!item) {
+      if (p.accountId !== undefined && accountEl) accountEl.value = p.accountId;
+      if (p.channel && channelEl) channelEl.value = p.channel;
+      if (p.recipient !== undefined && recipientEl) recipientEl.value = p.recipient;
+      if (p.message !== undefined && messageEl) messageEl.value = p.message;
+    }
+    if (subjectEl) subjectEl.value = item ? (item.subject || '') : (p.subject || '');
+    if (followEl) followEl.value = String(item ? (item.followUpDays || 0) : (p.followUpDays !== undefined ? p.followUpDays : 3));
+    renderTemplateSelect();
+    if (templateEl) templateEl.value = '';
+    renderTemplateSelect();
+    if (title && !item && composerFollowUpOf) title.textContent = 'Follow-up ' + composerFollowUpStep;
+    updateComposerChannelFields();
     card.style.display = 'block';
     card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -1888,6 +3634,9 @@
     const card = document.getElementById('outboxComposerCard');
     if (card) card.style.display = 'none';
     editingOutboxId = '';
+    composerLeadId = '';
+    composerFollowUpOf = '';
+    composerFollowUpStep = 0;
     const meta = document.getElementById('outboxComposerMeta');
     if (meta) meta.textContent = '';
   }
@@ -1914,8 +3663,84 @@
     const recipient = String(item.recipient || '');
     if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
     if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-    if (/email/i.test(channel) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return 'mailto:' + recipient;
+    if (isEmailChannel(channel)) return getEmailLinks(item).mailto;
     return '';
+  }
+
+  // Links that open a ready-to-send email (to, subject and body filled in).
+  function getEmailLinks(item) {
+    const to = extractEmail(item.recipient);
+    if (!to) return { to: '', mailto: '', gmail: '', outlook: '' };
+    const subject = String(item.subject || '');
+    const body = String(item.message || '');
+    const q = [];
+    if (subject) q.push('subject=' + encodeURIComponent(subject));
+    if (body) q.push('body=' + encodeURIComponent(body));
+    return {
+      to,
+      mailto: 'mailto:' + encodeURIComponent(to).replace(/%40/g, '@') + (q.length ? '?' + q.join('&') : ''),
+      gmail: 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body),
+      outlook: 'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(to) + '&subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
+    };
+  }
+
+  function openMailApp(url) {
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // Follow-ups: a sent message with followUpDays set becomes due that many
+  // days after it was sent, unless a reply was logged or follow-ups stopped.
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function followUpDueAt(item) {
+    if (!item || item.status !== 'sent' || !item.followUpDays || item.repliedAt || item.bouncedAt || item.followUpClosedAt) return 0;
+    const sent = Date.parse(item.sentAt || item.updatedAt || '');
+    if (Number.isNaN(sent)) return 0;
+    return sent + item.followUpDays * DAY_MS;
+  }
+
+  function isFollowUpDue(item, now) {
+    const due = followUpDueAt(item);
+    return due > 0 && due <= (now || Date.now());
+  }
+
+  function followUpsDue() {
+    const now = Date.now();
+    return (data.outbox || []).filter((m) => isFollowUpDue(m, now));
+  }
+
+  function setLeadStage(leadId, stage) {
+    const lead = leadId ? data.leads.find((l) => l.id === leadId) : null;
+    if (!lead || !stage || lead.stage === 'won' || lead.stage === 'lost') return;
+    lead.stage = stage;
+    lead.updatedAt = new Date().toISOString();
+  }
+
+  function writeFollowUp(item) {
+    const subject = String(item.subject || '').trim();
+    if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
+    openOutboxComposer(null, {
+      accountId: item.accountId || '',
+      channel: item.channel,
+      recipient: item.recipient,
+      subject: subject ? (/^re:/i.test(subject) ? subject : 'Re: ' + subject) : '',
+      message: '',
+      leadId: item.leadId || '',
+      followUpOf: item.id,
+      followUpStep: (item.followUpStep || 0) + 1,
+      followUpDays: (item.followUpStep || 0) + 1 >= 3 ? 0 : Math.max(item.followUpDays || 3, 3)
+    });
+    const select = document.getElementById('outboxTemplateSelect');
+    if (select) {
+      select.value = (item.followUpStep || 0) + 1 >= 2 ? 'starter-last-touch' : 'starter-follow-up';
+      applySelectedTemplate();
+    }
   }
 
   function copyText(text, successMessage) {
@@ -1924,13 +3749,9 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(value)
         .then(() => showToast(successMessage || 'Copied.', 'success'))
-        .catch(() => {
-          fallbackCopy(value);
-          showToast(successMessage || 'Copied.', 'success');
-        });
+        .catch(() => fallbackCopy(value, successMessage || 'Copied.'));
     } else {
-      fallbackCopy(value);
-      showToast(successMessage || 'Copied.', 'success');
+      fallbackCopy(value, successMessage || 'Copied.');
     }
   }
 
@@ -1965,7 +3786,16 @@
     renderToday();
     pulseOutboxCard(item.id);
     const destination = getOutboxDestination(item);
-    if (destination && destination.indexOf('mailto:') !== 0) {
+    if (isEmailChannel(item.channel)) {
+      if (destination) {
+        openMailApp(destination);
+        showToast('Opening your mail app with the email filled in. Send it there, then come back and mark it sent.', 'success');
+      } else {
+        showToast('This email has no valid address. Edit it and add one.', 'error');
+      }
+      return;
+    }
+    if (destination) {
       window.open(destination, '_blank', 'noopener');
     }
     showToast('Marked as sending. Copy the message, send it, then mark it sent.', 'success');
@@ -1980,9 +3810,21 @@
     const message = (messageEl ? messageEl.value : '').trim();
     const accountId = accountEl ? accountEl.value : '';
     const channel = channelEl ? channelEl.value : 'X DM';
+    const subjectEl = document.getElementById('outboxSubjectInput');
+    const followEl = document.getElementById('outboxFollowUpSelect');
+    const email = isEmailChannel(channel);
+    const subject = email && subjectEl ? subjectEl.value.trim() : '';
+    const followUpDays = followEl ? (Number(followEl.value) || 0) : 0;
 
-    if (!recipient) { showToast('Add a recipient name or handle.', 'error'); if (recipientEl) recipientEl.focus(); return; }
+    if (!recipient) { showToast(email ? 'Add the recipient email address.' : 'Add a recipient name or handle.', 'error'); if (recipientEl) recipientEl.focus(); return; }
+    if (email && !extractEmail(recipient)) { showToast('That does not look like an email address. Use something like jane@company.com.', 'error'); if (recipientEl) recipientEl.focus(); return; }
     if (!message) { showToast('Write the message first.', 'error'); if (messageEl) messageEl.focus(); return; }
+    if (status === 'approved') {
+      if (email && !subject) { showToast('Add a subject line before approving this email.', 'error'); if (subjectEl) subjectEl.focus(); return; }
+      const left = unfilledPlaceholders(subject + ' ' + message);
+      if (left.length) { showToast('Fill these in before approving: ' + left.join(', '), 'error'); if (messageEl) messageEl.focus(); return; }
+    }
+    const leadId = composerLeadId || ((findLeadForRecipient(recipient) || {}).id || '');
 
     const now = new Date().toISOString();
     let savedId = editingOutboxId;
@@ -1993,6 +3835,9 @@
         item.channel = channel;
         item.recipient = recipient;
         item.message = message;
+        item.subject = subject;
+        item.followUpDays = followUpDays;
+        item.leadId = leadId;
         item.status = status;
         item.updatedAt = now;
         if (status === 'approved') {
@@ -2019,10 +3864,23 @@
         approvedAt: status === 'approved' ? now : '',
         sentAt: '',
         sendRequestedAt: '',
-        sendError: ''
+        sendError: '',
+        subject,
+        leadId,
+        followUpDays,
+        followUpOf: composerFollowUpOf,
+        followUpStep: composerFollowUpStep,
+        followUpClosedAt: '',
+        repliedAt: ''
       };
       data.outbox.unshift(newItem);
       savedId = newItem.id;
+      // The new follow-up takes over the reminder from the message it follows.
+      const parent = composerFollowUpOf ? data.outbox.find((x) => x.id === composerFollowUpOf) : null;
+      if (parent && !parent.followUpClosedAt) {
+        parent.followUpClosedAt = now;
+        parent.updatedAt = now;
+      }
     }
 
     saveData();
@@ -2041,14 +3899,21 @@
     const filter = filterEl ? filterEl.value : 'all';
 
     const items = (data.outbox || []).slice();
-    const filtered = filter === 'all' ? items : items.filter((i) => i.status === filter);
+    const filtered = filter === 'all' ? items
+      : filter === 'followup' ? items.filter((i) => isFollowUpDue(i))
+      : items.filter((i) => i.status === filter);
+    const followUpCount = followUpsDue().length;
+    if (filterEl) {
+      const opt = filterEl.querySelector('option[value="followup"]');
+      if (opt) opt.textContent = followUpCount ? `Follow-ups due (${followUpCount})` : 'Follow-ups due';
+    }
 
     if (list) {
       if (filtered.length === 0) {
         list.innerHTML = `
           <div class="empty-state">
             <p class="empty-title">No messages here</p>
-            <p>${filter === 'all' ? 'Create a message draft, review it, then approve it before sending.' : 'No messages match this filter.'}</p>
+            <p>${filter === 'all' ? 'Create a message draft, review it, then approve it before sending.' : filter === 'followup' ? 'No follow-ups due. Sent messages with a follow-up reminder show up here when it is time.' : 'No messages match this filter.'}</p>
           </div>`;
       } else {
         list.innerHTML = filtered.map((item) => outboxCardHtml(item)).join('');
@@ -2058,7 +3923,7 @@
     }
 
     if (preview) {
-      const pending = items.filter((i) => ['draft', 'approved', 'sending', 'failed'].includes(i.status)).slice(0, 4);
+      const pending = items.filter((i) => ['draft', 'approved', 'sending', 'failed'].includes(i.status) || isFollowUpDue(i)).slice(0, 4);
       if (pending.length === 0) {
         preview.innerHTML = `
           <div class="empty-state">
@@ -2108,31 +3973,65 @@
     const previewMsg = compact && msg.length > 180 ? msg.slice(0, 180) + '...' : msg;
     const errorBlock = item.sendError ? `<p class="outbox-error">${escapeHtml(item.sendError)}</p>` : '';
     const destination = getOutboxDestination(item);
-    const openLink = destination && destination.indexOf('mailto:') !== 0
-      ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`
-      : '';
+    const email = isEmailChannel(item.channel);
+    let openLink = '';
+    if (email && item.status !== 'sent') {
+      const links = getEmailLinks(item);
+      openLink = links.mailto
+        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
+          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+        : '';
+    } else if (destination && item.status !== 'sent') {
+      openLink = `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
+    }
+    const subjectLine = email && item.subject ? `<p class="outbox-subject"><strong>Subject:</strong> ${escapeHtml(item.subject)}</p>` : '';
+    let followNote = '';
+    if (item.status === 'sent') {
+      const due = followUpDueAt(item);
+      if (item.bouncedAt) followNote = `<span class="status-badge status-failed">Bounced</span>`;
+      else if (item.repliedAt) followNote = `<span class="status-badge status-sent">Replied</span>`;
+      else if (due && due <= Date.now()) followNote = `<span class="status-badge status-failed">Follow-up due</span>`;
+      else if (due) followNote = `<span class="outbox-channel">Follow up ${escapeHtml(new Date(due).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))} if no reply</span>`;
+    }
+    const stepNote = (item.followUpStep ? `<span class="outbox-channel">Follow-up ${item.followUpStep}</span>` : '')
+      + (item.sentVia === 'gmail' && item.sentFrom ? `<span class="outbox-channel">Sent from ${escapeHtml(item.sentFrom)}</span>` : '');
 
-    let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">Copy</button>`;
+    let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">${email ? 'Copy body' : 'Copy'}</button>`;
+    if (email && item.subject) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy-subject" data-id="${escapeHtml(item.id)}">Copy subject</button>`;
+    const gmailButton = email && gmailState.connected && ['approved', 'sending', 'failed'].includes(item.status)
+      ? `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="gmail-send" data-id="${escapeHtml(item.id)}"${gmailSending[item.id] ? ' disabled' : ''}>${gmailSending[item.id] ? 'Sending...' : 'Send with Gmail'}</button>`
+      : '';
     actions += openLink;
     if (item.status === 'draft') {
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="approve" data-id="${escapeHtml(item.id)}">Approve</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'approved') {
-      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">Start sending</button>`;
+      actions += gmailButton;
+      actions += `<button class="btn ${gmailButton ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">${gmailButton ? 'Send manually' : 'Start sending'}</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sending') {
+      actions += gmailButton;
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="sent" data-id="${escapeHtml(item.id)}">Mark sent</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="failed" data-id="${escapeHtml(item.id)}">Mark failed</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
     } else if (item.status === 'failed') {
-      actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">Retry sending</button>`;
+      actions += gmailButton;
+      actions += `<button class="btn ${gmailButton ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">${gmailButton ? 'Send manually' : 'Retry sending'}</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sent') {
+      if (!item.repliedAt && !item.bouncedAt) {
+        actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="replied" data-id="${escapeHtml(item.id)}">Got a reply</button>`;
+        if (!item.followUpClosedAt) {
+          actions += `<button class="btn ${isFollowUpDue(item) ? 'btn-primary' : 'btn-ghost'} btn-sm" type="button" data-outbox-action="follow-up" data-id="${escapeHtml(item.id)}">Write follow-up</button>`;
+          if (item.followUpDays) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="stop-follow-up" data-id="${escapeHtml(item.id)}">Stop follow-ups</button>`;
+        }
+      }
       actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     }
 
@@ -2144,10 +4043,13 @@
               <span class="outbox-recipient">${escapeHtml(item.recipient || 'No recipient')}</span>
               <span class="outbox-channel">${escapeHtml(item.channel || 'Message')}</span>
               <span class="status-badge ${meta.className}">${meta.label}</span>
+              ${stepNote}
+              ${followNote}
             </div>
           </div>
           <span class="outbox-account-label">${escapeHtml(accountLabel)}</span>
         </div>
+        ${subjectLine}
         <p class="outbox-message">${escapeHtml(previewMsg)}</p>
         ${errorBlock}
         <div class="outbox-footer">
@@ -2170,6 +4072,29 @@
 
         if (action === 'copy') {
           copyText(item.message, 'Message copied.');
+        } else if (action === 'copy-subject') {
+          copyText(item.subject, 'Subject copied.');
+        } else if (action === 'replied') {
+          item.repliedAt = now;
+          item.updatedAt = now;
+          setLeadStage(item.leadId, 'replied');
+          saveData();
+          renderOutbox();
+          renderOutreach();
+          renderToday();
+          pulseOutboxCard(item.id);
+          showToast(item.leadId ? 'Reply logged and the lead moved to Replied.' : 'Reply logged. No more follow-up reminders for this one.', 'success');
+        } else if (action === 'gmail-send') {
+          sendWithGmail(item);
+        } else if (action === 'follow-up') {
+          writeFollowUp(item);
+        } else if (action === 'stop-follow-up') {
+          item.followUpClosedAt = now;
+          item.updatedAt = now;
+          saveData();
+          renderOutbox();
+          renderToday();
+          showToast('Follow-up reminders stopped for this message.', 'success');
         } else if (action === 'approve') {
           item.status = 'approved';
           item.approvedAt = now;
@@ -2196,6 +4121,7 @@
           item.sentAt = now;
           item.updatedAt = now;
           item.sendError = '';
+          if (!item.followUpStep) setLeadStage(item.leadId, data.leads.some((l) => l.id === item.leadId && l.stage === 'new') ? 'warm' : '');
           saveData();
           renderOutbox();
           renderToday();
@@ -2218,6 +4144,7 @@
         } else if (action === 'delete') {
           if (!window.confirm('Delete this message?')) return;
           data.outbox = data.outbox.filter((x) => x.id !== id);
+          recordDeletion(id);
           saveData();
           renderOutbox();
           renderToday();
@@ -2239,6 +4166,14 @@
     if (saveDraftBtn) saveDraftBtn.addEventListener('click', () => saveOutbox('draft'));
     if (saveApprovedBtn) saveApprovedBtn.addEventListener('click', () => saveOutbox('approved'));
     if (filterEl) filterEl.addEventListener('change', renderOutbox);
+    const channelSel = document.getElementById('outboxChannelSelect');
+    if (channelSel) channelSel.addEventListener('change', updateComposerChannelFields);
+    const templateSel = document.getElementById('outboxTemplateSelect');
+    if (templateSel) templateSel.addEventListener('change', applySelectedTemplate);
+    const saveTplBtn = document.getElementById('saveOutboxTemplateBtn');
+    if (saveTplBtn) saveTplBtn.addEventListener('click', saveComposerAsTemplate);
+    const delTplBtn = document.getElementById('deleteOutboxTemplateBtn');
+    if (delTplBtn) delTplBtn.addEventListener('click', deleteSelectedTemplate);
     if (senderBtn) senderBtn.addEventListener('click', openSenderQueue);
     if (senderBtn2) senderBtn2.addEventListener('click', openSenderQueue);
   }
@@ -2261,7 +4196,7 @@
       }, 140);
       let ok = false;
       try {
-        ok = await pullFromServer(false);
+        ok = await syncNow(false);
       } finally {
         window.clearTimeout(skeletonTimer);
       }
@@ -2269,6 +4204,193 @@
       if (ok) showToast('Queue synced.', 'success');
     });
     if (standaloneBtn) standaloneBtn.addEventListener('click', openStandaloneSender);
+  }
+
+  // --------------------------------------------------
+  // Gmail: send approved emails from your own inbox, track replies
+  // --------------------------------------------------
+  const REPLY_CHECK_MS = 10 * 60 * 1000;
+  let gmailState = { checked: false, configured: false, connected: false, email: '', canReadReplies: false, sentToday: 0, dailyCap: 0 };
+  let gmailSending = {};
+  let replyTimer = null;
+
+  function gmailUrl(route) {
+    return getSyncBase() + route + (route.indexOf('?') === -1 ? '?' : '&') + 'key=' + encodeURIComponent(settings.workspaceKey);
+  }
+
+  async function gmailPost(route, body) {
+    const res = await fetch(gmailUrl(route), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    const payload = await res.json().catch(() => ({}));
+    return { ok: res.ok && payload.ok !== false, status: res.status, payload };
+  }
+
+  async function refreshGmailStatus() {
+    if (!syncEnabled() || backendAvailable !== true) {
+      gmailState = { checked: true, configured: false, connected: false, email: '', canReadReplies: false, sentToday: 0, dailyCap: 0 };
+    } else {
+      try {
+        const res = await fetch(gmailUrl('/api/google/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload && payload.ok) {
+          gmailState = {
+            checked: true,
+            configured: !!payload.configured,
+            connected: !!payload.connected,
+            email: payload.email || '',
+            canReadReplies: !!payload.canReadReplies,
+            sentToday: Number(payload.sentToday) || 0,
+            dailyCap: Number(payload.dailyCap) || 0
+          };
+        } else {
+          gmailState = { ...gmailState, checked: true, configured: false, connected: false };
+        }
+      } catch (e) {
+        gmailState = { ...gmailState, checked: true };
+      }
+    }
+    renderGmailCard();
+    renderOutbox();
+    return gmailState;
+  }
+
+  function renderGmailCard() {
+    const status = document.getElementById('gmailStatusText');
+    const meta = document.getElementById('gmailMeta');
+    const connectBtn = document.getElementById('connectGmailBtn');
+    const disconnectBtn = document.getElementById('disconnectGmailBtn');
+    const checkBtn = document.getElementById('checkRepliesBtn');
+    const pill = document.getElementById('gmailPill');
+    if (!status) return;
+    const show = (el, on) => { if (el) el.style.display = on ? '' : 'none'; };
+    if (!syncEnabled() || backendAvailable !== true) {
+      status.textContent = 'Turn on sync (above) first. Gmail connects to a shared workspace, so the whole team can send from the inbox you connect.';
+      show(connectBtn, false); show(disconnectBtn, false); show(checkBtn, false);
+      if (pill) { pill.textContent = 'Not connected'; pill.className = 'sync-pill'; }
+      if (meta) meta.textContent = '';
+      return;
+    }
+    if (gmailState.connected) {
+      status.innerHTML = 'Approved emails send from <strong>' + escapeHtml(gmailState.email || 'your Gmail') + '</strong> when someone presses <strong>Send with Gmail</strong>. '
+        + (gmailState.canReadReplies ? 'Replies are checked every 10 minutes: the lead moves to Replied and follow-up reminders stop.' : 'Reply tracking is off because read permission was not granted. Reconnect to turn it on.');
+      show(connectBtn, true); if (connectBtn) connectBtn.textContent = 'Reconnect';
+      show(disconnectBtn, true); show(checkBtn, gmailState.canReadReplies);
+      if (pill) { pill.textContent = 'Connected'; pill.className = 'sync-pill on'; }
+      if (meta) meta.textContent = gmailState.dailyCap ? `${gmailState.sentToday} of ${gmailState.dailyCap} sent today` : '';
+    } else {
+      status.textContent = gmailState.configured
+        ? 'Connect a Gmail or Google Workspace inbox to send approved emails straight from Posterix and track replies automatically. Nothing sends until you press Send.'
+        : 'Gmail sending is not set up on this server yet. The owner adds a Google sign-in key (see GMAIL-SETUP.md), then a Connect button appears here.';
+      show(connectBtn, gmailState.configured); if (connectBtn) connectBtn.textContent = 'Connect Gmail';
+      show(disconnectBtn, false); show(checkBtn, false);
+      if (pill) { pill.textContent = 'Not connected'; pill.className = 'sync-pill'; }
+      if (meta) meta.textContent = '';
+    }
+  }
+
+  async function connectGmail() {
+    if (!syncEnabled()) { showToast('Turn on sync first, then connect Gmail.', 'error'); return; }
+    await syncNow(true);
+    const back = location.origin + location.pathname;
+    window.location.href = gmailUrl('/api/google/connect?return=' + encodeURIComponent(back));
+  }
+
+  async function disconnectGmail() {
+    if (!window.confirm('Disconnect ' + (gmailState.email || 'Gmail') + '? Posterix will stop sending and checking replies for this workspace.')) return;
+    const r = await gmailPost('/api/google/disconnect');
+    showToast(r.ok ? 'Gmail disconnected.' : 'Could not disconnect right now.', r.ok ? 'success' : 'error');
+    refreshGmailStatus();
+  }
+
+  async function sendWithGmail(item) {
+    if (gmailSending[item.id]) return;
+    const to = extractEmail(item.recipient);
+    if (!gmailState.connected) { showToast('Connect Gmail in Accounts first.', 'error'); return; }
+    if (!to || !String(item.subject || '').trim()) { showToast('This email needs an address and a subject. Edit it first.', 'error'); return; }
+    if (!window.confirm(`Send this email now?\n\nFrom: ${gmailState.email}\nTo: ${to}\nSubject: ${item.subject}`)) return;
+    gmailSending[item.id] = true;
+    renderOutbox();
+    try {
+      await syncNow(true); // make sure the server has the approved version
+      const r = await gmailPost('/api/email/send', { id: item.id });
+      await syncNow(true);
+      if (r.ok) {
+        if (r.payload.dailyCap) { gmailState.sentToday = r.payload.sentToday; renderGmailCard(); }
+        pulseOutboxCard(item.id);
+        showToast('Sent from ' + gmailState.email + '.', 'success');
+      } else {
+        if (r.payload.code === 'NOT_CONNECTED') refreshGmailStatus();
+        showToast(r.payload.error || 'Could not send with Gmail.', 'error');
+      }
+    } catch (e) {
+      showToast('Could not reach the server. Nothing was sent.', 'error');
+    } finally {
+      delete gmailSending[item.id];
+      renderOutbox();
+    }
+  }
+
+  async function checkGmailReplies(silent) {
+    if (!gmailState.connected || !gmailState.canReadReplies || !syncEnabled()) return;
+    const hasWaiting = (data.outbox || []).some((m) => m.status === 'sent' && m.gmailThreadId && !m.repliedAt && !m.bouncedAt);
+    if (silent && !hasWaiting) return;
+    try {
+      const r = await gmailPost('/api/email/check-replies');
+      if (!r.ok) { if (!silent) showToast(r.payload.error || 'Could not check replies.', 'error'); return; }
+      const { replies, bounces } = r.payload;
+      if (replies || bounces) await syncNow(true);
+      if (replies || bounces || !silent) {
+        const parts = [];
+        parts.push(replies ? `${replies} new repl${replies === 1 ? 'y' : 'ies'}` : 'No new replies');
+        if (bounces) parts.push(`${bounces} bounced`);
+        showToast(parts.join(', ') + '.', replies ? 'success' : (bounces ? 'error' : 'success'));
+      }
+    } catch (e) {
+      if (!silent) showToast('Could not check replies right now.', 'error');
+    }
+  }
+
+  async function afterSyncStart() {
+    refreshAiStatus();
+    await refreshGmailStatus();
+    clearInterval(replyTimer);
+    if (gmailState.connected) {
+      checkGmailReplies(true);
+      replyTimer = setInterval(function () { checkGmailReplies(true); }, REPLY_CHECK_MS);
+    }
+  }
+
+  function handleGmailReturn() {
+    const params = new URLSearchParams(location.search);
+    const result = params.get('gmail');
+    if (!result) return;
+    params.delete('gmail');
+    const qs = params.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+    const messages = {
+      connected: ['Gmail connected. Approved emails can now be sent from Posterix.', 'success'],
+      cancelled: ['Gmail was not connected.', 'error'],
+      expired: ['That sign-in link expired. Press Connect Gmail again.', 'error'],
+      'missing-permission': ['Gmail needs permission to send. Connect again and allow it.', 'error'],
+      error: ['Could not connect Gmail. Try again.', 'error']
+    };
+    const m = messages[result] || messages.error;
+    if (initTabs.activate) initTabs.activate('accounts', { scroll: false });
+    showToast(m[0], m[1]);
+  }
+
+  function initGmail() {
+    const connectBtn = document.getElementById('connectGmailBtn');
+    const disconnectBtn = document.getElementById('disconnectGmailBtn');
+    const checkBtn = document.getElementById('checkRepliesBtn');
+    if (connectBtn) connectBtn.addEventListener('click', connectGmail);
+    if (disconnectBtn) disconnectBtn.addEventListener('click', disconnectGmail);
+    if (checkBtn) checkBtn.addEventListener('click', () => checkGmailReplies(false));
+    renderGmailCard();
+    handleGmailReturn();
   }
 
   // --------------------------------------------------
@@ -2344,6 +4466,7 @@
   function renderAll() {
     renderClients();
     renderOutreach();
+    renderCampaigns();
     renderDraftsHeader();
     renderDraftsList();
     renderAccounts();
@@ -2469,16 +4592,21 @@
       initDataActions();
       initClients();
       initOutreach();
+      initLeadLists();
+      initAi();
+      initCampaigns();
       initDrafts();
       initAccounts();
       initOutbox();
       initSender();
+      initWorkspaces();
       initSyncUI();
       initPWA();
       renderAll();
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
-      startSyncLoop();
+      initGmail();
+      startSyncLoop().then(afterSyncStart);
     } catch (err) {
       console.error('Posterix init failed', err);
       showToast('Posterix hit a script error. Refresh after the fix.', 'error');

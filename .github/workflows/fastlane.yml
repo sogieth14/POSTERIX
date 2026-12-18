@@ -1,0 +1,69 @@
+# Posterix fast lane checks.
+# Vercel does the shipping (every branch -> preview link, main -> live).
+# This workflow checks every push and pull request, then smoke-tests each
+# deployment Vercel reports back to GitHub.
+
+name: Fast lane
+
+on:
+  push:
+  pull_request:
+  deployment_status:
+
+jobs:
+  check:
+    if: github.event_name != 'deployment_status'
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Required files are present
+        run: |
+          for f in index.html posterix.html manifest.webmanifest sw.js icon-192.png icon-512.png vercel.json; do
+            test -f "$f" || { echo "::error::Missing $f"; exit 1; }
+          done
+      - name: JavaScript parses
+        run: |
+          for f in $(git ls-files '*.js' '*.mjs'); do
+            node --check "$f" 2>/dev/null || node --input-type=module --check < "$f" || { echo "::error file=$f::Syntax error"; exit 1; }
+          done
+      - name: JSON files are valid
+        run: |
+          for f in manifest.webmanifest vercel.json $(git ls-files '*package.json'); do
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8').replace(/^\uFEFF/,''))" || { echo "::error file=$f::Invalid JSON"; exit 1; }
+          done
+      - name: Every API route has a Vercel function
+        run: |
+          [ -f lib/api.js ] || { echo "lib/api.js not here yet; skipping"; exit 0; }
+          for r in $(grep -oE "'/api/[a-z/-]+'" lib/api.js | tr -d "'" | sort -u); do
+            f="${r#/}"
+            test -f "$f.js" || test -f "$(dirname "$f")/[action].js" || { echo "::error::Route $r has no file $f.js"; exit 1; }
+          done
+
+  smoke:
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success'
+    name: Smoke test (${{ github.event.deployment.environment }})
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      ENVIRONMENT: ${{ github.event.deployment.environment }}
+    steps:
+      - name: App and API respond
+        run: |
+          echo "Testing $URL ($ENVIRONMENT)"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL/")
+          if [ "$CODE" = "401" ] && [ "$ENVIRONMENT" != "Production" ]; then
+            echo "::notice::Preview is behind Vercel login (401). Open it while signed in to Vercel."
+            exit 0
+          fi
+          [ "$CODE" = "200" ] || { echo "::error::App page returned $CODE"; exit 1; }
+          HEALTH=$(curl -fsS "$URL/api/health")
+          echo "Health: $HEALTH"
+          echo "$HEALTH" | grep -q '"ok":true' || { echo "::error::Health check failed"; exit 1; }
+          if [ "$ENVIRONMENT" = "Production" ]; then
+            echo "$HEALTH" | grep -q '"storage":true' || { echo "::error::Live app has no sync storage. Add Upstash Redis in Vercel > Storage."; exit 1; }
+          fi
+          echo "### $ENVIRONMENT is up: $URL" >> "$GITHUB_STEP_SUMMARY"
