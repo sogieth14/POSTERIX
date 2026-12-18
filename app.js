@@ -1263,7 +1263,15 @@
       const parts = [lead.handle, lead.platform].filter(Boolean);
       sub.textContent = parts.length ? parts.join(' · ') : 'Add a handle or platform so follow-ups have a destination.';
     }
-    if (leadEditorShownId !== lead.id) leadEditorDirtyId = '';
+    if (leadEditorShownId !== lead.id) {
+      leadEditorDirtyId = '';
+      const replyIn = document.getElementById('leadReplyInput');
+      const replyOut = document.getElementById('leadReplyOutput');
+      const replyUse = document.getElementById('leadReplyUseBtn');
+      if (replyIn) replyIn.value = '';
+      if (replyOut) { replyOut.value = ''; replyOut.parentElement.style.display = 'none'; }
+      if (replyUse) replyUse.style.display = 'none';
+    }
     leadEditorShownId = lead.id;
     if (leadEditorDirtyId === lead.id) return;
     if (nameInput) nameInput.value = lead.name || '';
@@ -1594,6 +1602,7 @@
       revenue: num(it.revenue),
       rulesOk: it.rulesOk === true,
       paid: it.paid === true,
+      caption: str(it.caption),
       createdAt: str(it.createdAt) || now,
       updatedAt: str(it.updatedAt) || now
     };
@@ -1798,6 +1807,10 @@
       cols = num('spend', 'Spend', it.spend) + num('results', 'Results', it.results) + num('revenue', 'Revenue', it.revenue);
     }
     const linkOpen = /^https?:\/\//i.test(it.link) ? `<a class="campaign-item-open" href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
+    const aiBtn = c.type !== 'ads' ? '<button class="btn btn-ghost btn-sm" type="button" data-item-ai>' + (it.caption ? 'New AI caption' : 'AI caption') + '</button>' : '';
+    const captionBox = it.caption
+      ? `<label class="campaign-item-field campaign-item-caption"><span>Hook and caption</span><textarea class="textarea" rows="4" data-item-field="caption">${escapeHtml(it.caption)}</textarea></label>`
+      : '';
     const rules = c.rules && c.type !== 'ads'
       ? `<label class="campaign-item-check"><input type="checkbox" data-item-field="rulesOk" ${it.rulesOk ? 'checked' : ''}> Rules checked</label>`
       : '';
@@ -1810,8 +1823,10 @@
           <label class="campaign-item-field"><span>Status</span><select class="select input-sm" data-item-field="status">${statusOptions}</select></label>
           ${cols}
         </div>
+        ${captionBox}
         <div class="campaign-item-actions">
           ${rules}
+          ${aiBtn}
           ${linkOpen}
           <button class="btn btn-ghost btn-sm" type="button" data-item-delete>Remove</button>
         </div>
@@ -1987,6 +2002,12 @@
         updateCampaignItemField(row.getAttribute('data-item-id'), field, target);
       });
       box.addEventListener('click', (event) => {
+        const aiBtn = event.target.closest('[data-item-ai]');
+        if (aiBtn) {
+          const aiRow = aiBtn.closest('[data-item-id]');
+          if (aiRow) aiCaptionForItem(aiRow.getAttribute('data-item-id'), aiBtn);
+          return;
+        }
         const btn = event.target.closest('[data-item-delete]');
         if (!btn) return;
         const row = btn.closest('[data-item-id]');
@@ -2219,7 +2240,7 @@
           <div class="dm-row-actions">
             <button class="btn btn-primary btn-sm" type="button" data-queue-action="copy-open">${url ? 'Copy &amp; open profile' : 'Copy message'}</button>
             <button class="btn btn-secondary btn-sm" type="button" data-queue-action="sent">Mark sent</button>
-            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="prompt">Copy AI prompt</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="ai">Write with AI</button>
             <button class="btn btn-ghost btn-sm" type="button" data-queue-action="skip">Skip</button>
           </div>
         </div>`;
@@ -2363,6 +2384,8 @@
       if (url) window.open(url, '_blank', 'noopener');
     } else if (action === 'prompt') {
       copyToClipboard(aiPromptFor(list, lead)).then((ok) => showToast(ok ? 'AI prompt copied. Paste it into your AI tool, then paste its draft here.' : 'Could not reach the clipboard in this browser.', ok ? 'success' : 'error'));
+    } else if (action === 'ai') {
+      aiOpenerForQueueRow(lead, list, row, btn);
     } else if (action === 'sent') {
       if (!message) { showToast('Write the message first.', 'error'); return; }
       markQueueSent(lead, message);
@@ -2387,6 +2410,157 @@
       const el = document.getElementById(id);
       if (el) el.addEventListener('input', () => { if (selectedListId) listEditorDirtyId = selectedListId; });
     });
+  }
+
+  // --------------------------------------------------
+  // Built-in AI (runs on the server; see lib/ai.js and AI-SETUP.md)
+  // --------------------------------------------------
+  let aiState = { checked: false, configured: false, usedToday: 0, dailyCap: 0 };
+  const aiBusy = {};
+
+  async function refreshAiStatus() {
+    if (!syncEnabled() || backendAvailable !== true) {
+      aiState = { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
+    } else {
+      try {
+        const res = await fetch(gmailUrl('/api/ai/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => null);
+        aiState = res.ok && payload && payload.ok
+          ? { checked: true, configured: !!payload.configured, usedToday: Number(payload.usedToday) || 0, dailyCap: Number(payload.dailyCap) || 0 }
+          : { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
+      } catch (e) {
+        aiState = { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
+      }
+    }
+    document.body.classList.toggle('ai-on', aiState.configured);
+  }
+
+  function aiOffMessage() {
+    return syncEnabled()
+      ? 'AI is not switched on for this server yet. Add ANTHROPIC_API_KEY in your hosting settings (see AI-SETUP.md).'
+      : 'Turn on sync with a workspace key to use the built-in AI.';
+  }
+
+  // Runs one AI task. Returns the text, or '' after showing why it failed.
+  async function runAi(task, input, busyKey, button) {
+    if (!aiState.configured) { showToast(aiOffMessage(), 'error'); return ''; }
+    if (aiBusy[busyKey]) return '';
+    aiBusy[busyKey] = true;
+    const label = button ? button.textContent : '';
+    if (button) { button.disabled = true; button.textContent = 'Writing...'; }
+    try {
+      const r = await gmailPost('/api/ai/run', { task, input });
+      if (!r.ok) {
+        showToast((r.payload && r.payload.error) || 'The AI could not help right now.', 'error');
+        if (r.payload && r.payload.code === 'NOT_CONFIGURED') refreshAiStatus();
+        return '';
+      }
+      aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday + 1;
+      return String(r.payload.text || '').trim();
+    } catch (e) {
+      showToast('Could not reach the server for AI. Check your connection.', 'error');
+      return '';
+    } finally {
+      aiBusy[busyKey] = false;
+      if (button && button.isConnected) { button.disabled = false; button.textContent = label; }
+    }
+  }
+
+  function lastMessageToLead(leadId) {
+    return (data.outbox || []).filter((m) => m.leadId === leadId && m.status === 'sent')
+      .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))[0] || null;
+  }
+
+  async function coachLeadReply() {
+    const lead = data.leads.find((l) => l.id === selectedLeadId);
+    const replyEl = document.getElementById('leadReplyInput');
+    const outEl = document.getElementById('leadReplyOutput');
+    const useBtn = document.getElementById('leadReplyUseBtn');
+    if (!lead || !replyEl || !outEl) return;
+    const reply = replyEl.value.trim();
+    if (!reply) { showToast('Paste what they replied first.', 'error'); replyEl.focus(); return; }
+    const list = (data.leadLists || []).find((l) => l.id === lead.listId) || {};
+    const sent = lastMessageToLead(lead.id);
+    const text = await runAi('reply', {
+      avatar: list.avatar || '', offer: list.offer || '', name: lead.name || '',
+      sent: sent ? sent.message : '', reply
+    }, 'reply-' + lead.id, document.getElementById('leadReplyBtn'));
+    if (!text) return;
+    outEl.value = text;
+    outEl.parentElement.style.display = '';
+    if (useBtn) useBtn.style.display = '';
+    const label = (text.split('\n')[0] || '').trim();
+    if (/^not interested$/i.test(label)) showToast('They are not interested. Consider moving them to Lost.', 'success');
+    else if (/^interested$/i.test(label)) showToast('Good sign. Reply soon while it is warm.', 'success');
+  }
+
+  function useCoachedReply() {
+    const outEl = document.getElementById('leadReplyOutput');
+    const text = outEl ? outEl.value.split('\n').slice(1).join('\n').trim() || outEl.value.trim() : '';
+    if (!text) return;
+    messageSelectedLead();
+    const messageEl = document.getElementById('outboxMessageInput');
+    if (messageEl) messageEl.value = text;
+  }
+
+  async function aiBriefForCampaign(button) {
+    const c = selectedCampaign();
+    if (!c) return;
+    const val = (id) => (document.getElementById(id)?.value || '').trim();
+    const text = await runAi('brief', {
+      campaign: val('campaignNameInput') || c.name,
+      type: campaignTypeMeta(val('campaignTypeInput') || c.type).label,
+      brand: val('campaignBrandInput'),
+      platforms: val('campaignPlatformsInput'),
+      source: val('campaignSourceInput'),
+      brief: val('campaignBriefInput')
+    }, 'brief-' + c.id, button);
+    if (!text) return;
+    const briefEl = document.getElementById('campaignBriefInput');
+    if (briefEl) briefEl.value = text;
+    campaignEditorDirtyId = c.id;
+    showToast('Brief drafted. Edit it, then Save campaign.', 'success');
+  }
+
+  async function aiCaptionForItem(itemId, button) {
+    const c = selectedCampaign();
+    const it = data.campaignItems.find((x) => x.id === itemId);
+    if (!c || !it) return;
+    const text = await runAi('caption', {
+      campaign: c.name, brand: c.brand, platforms: c.platforms, rules: c.rules, brief: c.brief,
+      title: it.title, person: it.person
+    }, 'caption-' + it.id, button);
+    if (!text) return;
+    it.caption = text;
+    it.updatedAt = new Date().toISOString();
+    saveData();
+    const box = document.getElementById('campaignItems');
+    if (box) { box.dataset.campaignId = ''; renderCampaignItems(c); }
+  }
+
+  async function aiOpenerForQueueRow(lead, list, row, button) {
+    if (!aiState.configured) {
+      copyToClipboard(aiPromptFor(list, lead)).then((ok) => showToast(ok
+        ? 'Built-in AI is not on yet, so a prompt was copied instead. Paste it into any AI tool.'
+        : aiOffMessage(), ok ? 'success' : 'error'));
+      return;
+    }
+    const text = await runAi('opener', {
+      avatar: list.avatar, offer: list.offer, listSignal: list.signal,
+      name: lead.name, role: lead.role, company: lead.company, platform: lead.platform,
+      signal: lead.signal, detail: lead.detail,
+      draft: row.querySelector('.dm-message')?.value || ''
+    }, 'opener-' + lead.id, button);
+    if (!text) return;
+    const box = row.querySelector('.dm-message');
+    if (box) box.value = text;
+  }
+
+  function initAi() {
+    document.getElementById('leadReplyBtn')?.addEventListener('click', coachLeadReply);
+    document.getElementById('leadReplyUseBtn')?.addEventListener('click', useCoachedReply);
+    const briefBtn = document.getElementById('campaignBriefAiBtn');
+    if (briefBtn) briefBtn.addEventListener('click', () => aiBriefForCampaign(briefBtn));
   }
 
   // --------------------------------------------------
@@ -4180,6 +4354,7 @@
   }
 
   async function afterSyncStart() {
+    refreshAiStatus();
     await refreshGmailStatus();
     clearInterval(replyTimer);
     if (gmailState.connected) {
@@ -4418,6 +4593,7 @@
       initClients();
       initOutreach();
       initLeadLists();
+      initAi();
       initCampaigns();
       initDrafts();
       initAccounts();

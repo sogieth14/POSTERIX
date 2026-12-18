@@ -113,3 +113,9 @@ NOTES
   the new logo embedded.
 - If an update does not appear, hard-refresh once (Ctrl+F5).
 - Nothing is auto-sent. Posterix never asks for your password.
+
+--------------------------------------------------
+BUILT-IN AI (optional)
+--------------------------------------------------
+Add ANTHROPIC_API_KEY to your hosting settings to switch on AI drafting.
+See AI-SETUP.md for the steps.
