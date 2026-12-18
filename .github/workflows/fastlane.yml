@@ -39,7 +39,8 @@ jobs:
         run: |
           [ -f lib/api.js ] || { echo "lib/api.js not here yet; skipping"; exit 0; }
           for r in $(grep -oE "'/api/[a-z/-]+'" lib/api.js | tr -d "'" | sort -u); do
-            test -f "${r#/}.js" || { echo "::error::Route $r has no file ${r#/}.js"; exit 1; }
+            f="${r#/}"
+            test -f "$f.js" || test -f "$(dirname "$f")/[action].js" || { echo "::error::Route $r has no file $f.js"; exit 1; }
           done
 
   smoke:
