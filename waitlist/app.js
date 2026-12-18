@@ -318,93 +318,85 @@ document.fonts && document.fonts.ready.then(() => document.querySelectorAll(".se
   secs.forEach((s) => io.observe(s));
 })();
 
-// ---------- the eye: when the stage comes into view we fly into the elephant-P's eye,
-// and the launch film opens inside it. Time-based (not tied to scrolling), so it plays
-// the same smooth way on every phone and inside embedded previews.
+// ---------- the dive: swiping shrinks the hero, the elephant rises from its spot,
+// fills the screen, then we go through its eye. Only transforms, one SVG viewBox and
+// one clip-path change per frame; drawing eases toward the scroll position so uneven
+// swipes (iPhone momentum) still move smoothly.
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (still) document.documentElement.classList.add("still");
 const dive = (() => {
-  const stage = document.querySelector(".eye-stage");
-  const slot = document.querySelector(".mark-slot");
-  const svg = stage.querySelector(".zoom");
-  const portal = stage.querySelector(".portal");
-  const v = document.getElementById("film-video");
-  const toggle = stage.querySelector(".film-toggle");
-  const sound = stage.querySelector(".sound");
+  const sec = document.querySelector(".dive");
+  const stage = sec.querySelector(".stage");
+  const card = sec.querySelector(".hero-card");
+  const words = card.querySelector(".hero-words");
+  const cue = card.querySelector(".cue");
+  const slot = sec.querySelector(".mark-slot");
+  const svg = sec.querySelector(".zoom");
+  const portal = sec.querySelector(".portal");
+  const bg = card.querySelector(".hero-bg");
   const EX = 62, EY = 30, ER = 4; // the eye, in mark units (mark is 100 x 100)
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => x * x * (3 - 2 * x);
-  const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-  let state = "idle", userPaused = false;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  if (bg) bg.play().catch(() => {});
+  if (still) return { slotRect: () => slot.getBoundingClientRect() };
 
-  const syncBtns = () => {
-    toggle.textContent = v.paused ? "Play" : "Pause";
-    toggle.setAttribute("aria-pressed", String(v.paused));
-    sound.setAttribute("aria-pressed", String(!v.muted));
-    sound.querySelector("span").textContent = v.muted ? "Sound on" : "Sound off";
-  };
-  ["play", "pause", "volumechange"].forEach((e) => v.addEventListener(e, syncBtns));
-  syncBtns();
-  toggle.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (v.paused) { userPaused = false; v.play().catch(() => {}); } else { userPaused = true; v.pause(); }
-  });
-  sound.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (v.muted) { v.muted = false; v.currentTime = 0; userPaused = false; v.play().catch(() => {}); }
-    else v.muted = true;
-  });
-
-  function frame(t, W, H) {
-    // mark starts centred at 46% of the stage height, then the eye glides to the middle as we zoom
-    const size = Math.min(W, H) * 0.46;
-    const k0 = size / 100;
-    const sx = W / 2 - 50 * k0 + EX * k0, sy = H / 2 - 50 * k0 + EY * k0;
-    const m = ease(clamp(t / 0.35));
-    const ex = sx + (W / 2 - sx) * m, ey = sy + (H / 2 - sy) * m;
-    const kEnd = (Math.hypot(W, H) / 2) * 1.06 / (ER * 0.86);
-    const k = k0 * Math.pow(kEnd / k0, inOut(clamp(t / 0.9)));
+  let W = 0, H = 0, home = { x: 0, y: 0, k: 1 }, kFill = 1, kEnd = 1;
+  let target = 0, cur = 0, raf = 0, drawn = -1, span = 1, secTop = 0, lastW = 0;
+  function measure() {
+    W = stage.clientWidth; H = stage.clientHeight; lastW = innerWidth;
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const t = card.style.transform; card.style.transform = "none";
+    const r = slot.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    card.style.transform = t;
+    const k = r.width / 100;
+    home = { x: r.left - s.left + EX * k, y: r.top - s.top + EY * k, k };
+    kFill = Math.max(W, H) * 1.05 / 80;               // the elephant fills the screen
+    kEnd = (Math.hypot(W, H) / 2) * 1.04 / (ER * 0.9); // the eye fills the screen
+    secTop = sec.getBoundingClientRect().top + scrollY;
+    span = Math.max(1, sec.offsetHeight - stage.offsetHeight);
+    drawn = -1; read(); cur = target; draw(cur);
+  }
+  function read() { target = clamp((scrollY - secTop) / span); }
+  function draw(p) {
+    if (Math.abs(p - drawn) < 0.00003) return; drawn = p;
+    // 1) the hero minimises into a card, its words fade first
+    const a = ease(clamp(p / 0.3));
+    card.style.transform = `translate3d(0, ${(-a * 2).toFixed(2)}%, 0) scale(${(1 - a * 0.2).toFixed(4)})`;
+    card.style.borderRadius = `${(a * 36).toFixed(1)}px`;
+    words.style.opacity = (1 - ease(clamp(p / 0.14))).toFixed(3);
+    cue.style.opacity = (1 - clamp(p / 0.05)).toFixed(3);
+    card.style.opacity = (1 - ease(clamp((p - 0.44) / 0.12))).toFixed(3);
+    // 2) the elephant rises from its spot and grows until it fills the screen
+    const m = ease(clamp((p - 0.04) / 0.4));
+    const ex = lerp(home.x, W / 2, m), ey = lerp(home.y, H * 0.5, m);
+    let k;
+    if (p < 0.46) k = home.k * Math.pow(kFill / home.k, ease(clamp((p - 0.04) / 0.42)));
+    // 3) then we go on, through the eye
+    else k = kFill * Math.pow(kEnd / kFill, Math.pow(clamp((p - 0.46) / 0.38), 1.6));
     svg.setAttribute("viewBox", `${(EX - ex / k).toFixed(3)} ${(EY - ey / k).toFixed(3)} ${(W / k).toFixed(3)} ${(H / k).toFixed(3)}`);
-    const r = ER * 0.86 * k * ease(clamp((t - 0.12) / 0.12));
-    portal.style.clipPath = `circle(${r.toFixed(1)}px at ${ex.toFixed(1)}px ${ey.toFixed(1)}px)`;
+    // 4) the eye opens onto what's next
+    const open = clamp((p - 0.5) / 0.05);
+    const r = ER * 0.9 * k * open;
+    const full = r >= Math.hypot(W, H) / 2;
+    portal.style.clipPath = full ? "none" : `circle(${r.toFixed(1)}px at ${ex.toFixed(1)}px ${ey.toFixed(1)}px)`;
+    svg.style.visibility = full ? "hidden" : "visible";
+    portal.style.setProperty("--cap", ease(clamp((p - 0.84) / 0.12)).toFixed(3));
+    if (bg) { if (p > 0.45 && !bg.paused) bg.pause(); else if (p <= 0.45 && bg.paused) bg.play().catch(() => {}); }
   }
-  function rest() { frame(0, stage.clientWidth, stage.clientHeight); }
-  function finish() {
-    state = "done";
-    svg.style.display = "none";
-    portal.style.clipPath = "none";
-    stage.classList.add("done");
-    if (!userPaused) v.play().catch(() => {});
+  function tick() {
+    raf = 0;
+    const d = target - cur;
+    cur = Math.abs(d) < 0.0003 ? target : cur + d * 0.2;
+    draw(cur);
+    if (cur !== target) raf = requestAnimationFrame(tick);
   }
-  function fly() {
-    if (state !== "idle") return;
-    state = "flying"; stage.classList.add("flying");
-    if (v.readyState < 2) v.load();
-    const W = stage.clientWidth, H = stage.clientHeight, D = 1700;
-    let t0 = 0;
-    const step = (now) => {
-      if (!t0) t0 = now;
-      const t = clamp((now - t0) / D);
-      frame(t, W, H);
-      if (t < 1) requestAnimationFrame(step); else finish();
-    };
-    requestAnimationFrame(step);
-  }
-
-  if (still) { finish(); }
-  else {
-    rest();
-    addEventListener("resize", () => { if (state === "idle") rest(); });
-    stage.addEventListener("click", fly);
-    new IntersectionObserver(([e]) => { if (e.isIntersecting) fly(); }, { threshold: 0.6 }).observe(stage);
-  }
-  // pause when it scrolls away, resume when it comes back
-  new IntersectionObserver(([e]) => {
-    if (state !== "done") return;
-    if (e.isIntersecting && !userPaused) v.play().catch(() => {}); else if (!e.isIntersecting) v.pause();
-  }, { threshold: 0.25 }).observe(stage);
-
-  return { slotRect: () => slot.getBoundingClientRect() };
+  addEventListener("scroll", () => { read(); if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+  // iPhone resizes the viewport as its address bar slides: only re-measure when the width changes
+  addEventListener("resize", () => { if (innerWidth !== lastW) measure(); });
+  if (document.fonts) document.fonts.ready.then(measure);
+  measure();
+  return { slotRect: () => slot.getBoundingClientRect(), measure };
 })();
 
 // ---------- opening: "Posterix" beams in, the elephant-P eats the screen, then lands in the hero ----------
@@ -423,6 +415,7 @@ const dive = (() => {
     anims.forEach((a) => a.cancel());
     try { sessionStorage.setItem("px-intro", "1"); } catch (e) {}
     intro.remove(); root.classList.remove("intro-on");
+    dive.measure && dive.measure();
   }
   letters.forEach((l, i) => run(l, [
     { opacity: 0, filter: "blur(16px)", transform: "translateY(14px) scale(1.08)" },
@@ -470,3 +463,17 @@ const dive = (() => {
   n.addEventListener("input", upd); upd();
 })();
 
+
+// ---------- launch film: tap to play with sound, inline on iPhone ----------
+(() => {
+  const box = document.querySelector(".launch-frame");
+  if (!box) return;
+  const v = box.querySelector("video");
+  const play = box.querySelector(".launch-play");
+  play.addEventListener("click", () => {
+    box.classList.add("playing"); v.controls = true; v.muted = false;
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  });
+  v.addEventListener("ended", () => { box.classList.remove("playing"); v.controls = false; v.currentTime = 0; });
+  new IntersectionObserver(([e]) => { if (!e.isIntersecting && !v.paused) v.pause(); }, { threshold: 0.2 }).observe(box);
+})();
