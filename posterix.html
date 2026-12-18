@@ -561,16 +561,9 @@
   --hero-glow-mint: rgba(163, 21, 79, 0.04);
 }
 
-/* Studio light: the first headline number is a solid black tile, like the reference */
-:root[data-theme="light"] .hero-banner-stats .mini-stat:first-child {
-  background: var(--studio-black);
-  border-color: var(--studio-black);
-}
-:root[data-theme="light"] .hero-banner-stats .mini-stat:first-child .mini-stat-value { color: #f3f3ef; }
-:root[data-theme="light"] .hero-banner-stats .mini-stat:first-child .mini-stat-label { color: #b9bab2; }
-
 /* Studio light: keep the hero card monochrome (no pink wash) */
 :root[data-theme="light"] .hero-banner { --accent-softer: var(--paper-1); border-color: var(--paper-line); }
+
 
 /* ---------- Theme switch button ---------- */
 .theme-toggle { position: relative; overflow: hidden; }
@@ -3176,6 +3169,154 @@ body::before {
 }
 .campaign-item-check { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--ink-muted); }
 .campaign-item-open { color: var(--accent-ink, var(--accent)); font-weight: 700; }
+
+/* ==========================================================
+   TODAY CONSOLE (Dec 2026)
+   A calm admin-console grid: headline number tiles, a tabbed
+   chart with a weekly bar chart beside it, then the to-do panels.
+   ========================================================== */
+.today-working strong { font-weight: 800; color: var(--ink); margin-left: 4px; }
+.today-meta { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.today-meta .btn .icon { width: 16px; height: 16px; flex: none; }
+
+.console { display: grid; gap: 14px; }
+.kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.kpi {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  min-height: 124px; padding: 18px 20px; text-align: left;
+  font: inherit; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: var(--shadow-soft);
+  transition: transform 220ms var(--transition), border-color 220ms ease, box-shadow 220ms ease;
+}
+.kpi:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-hover); }
+.kpi:active { transform: scale(0.98); }
+.kpi-label { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+.kpi-value {
+  font-size: clamp(28px, 2.6vw, 36px); font-weight: 800; letter-spacing: -0.045em; line-height: 1.05;
+  font-variant-numeric: tabular-nums; margin-top: 2px;
+}
+.kpi-foot { margin-top: auto; font-size: 12px; color: var(--ink-dim); display: inline-flex; align-items: center; gap: 7px; }
+.kpi-delta {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 750; color: var(--success-strong); background: var(--success-soft);
+}
+.kpi-hero { --ink: #f3f3ef; --accent-strong: #e0628f; background: #121311; border-color: #121311; color: #f3f3ef; }
+.kpi-hero .kpi-label, .kpi-hero .kpi-foot { color: #b9bab2; }
+.kpi-hero .kpi-delta { color: #c8de72; background: rgba(156, 184, 58, 0.16); }
+:root[data-theme="ash"] .kpi-hero { --ink: #ffffff; --accent-strong: #ffd2e2; background: linear-gradient(160deg, #a3154f 0%, #6e0c35 100%); border-color: rgba(224, 98, 143, 0.35); color: #fff; }
+:root[data-theme="ash"] .kpi-hero .kpi-label, :root[data-theme="ash"] .kpi-hero .kpi-foot { color: rgba(255, 255, 255, 0.78); }
+
+.console-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.console-grid > .card { margin: 0; min-width: 0; }
+.chart-main { grid-column: span 8; }
+.chart-side { grid-column: span 4; }
+.console-panel { grid-column: span 4; }
+
+.chart-card { padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 14px; }
+.chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.chart-head h3 { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -0.02em; }
+.chart-head p { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+
+.seg {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: var(--surface-alt); border: 1px solid var(--line);
+  max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg-btn {
+  flex: none; border: 0; background: transparent; color: var(--ink-muted);
+  font: inherit; font-size: 12.5px; font-weight: 650; padding: 7px 13px; border-radius: 999px;
+  transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
+}
+.seg-btn:hover { color: var(--ink); }
+.seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--line); }
+.seg-sm .seg-btn { font-size: 11.5px; padding: 6px 11px; }
+.seg-metrics { align-self: flex-start; }
+
+.chart-total { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.chart-total-value { font-size: 28px; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.chart-total-note { font-size: 12.5px; color: var(--ink-muted); }
+
+.line-chart { position: relative; height: 210px; }
+.line-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.line-chart .grid-line { stroke: var(--line); stroke-width: 1; }
+.line-chart .axis-label { fill: var(--ink-dim); font-size: 11px; font-family: var(--font); }
+.line-chart .area { fill: var(--chart-fill); }
+.line-chart .line { fill: none; stroke: var(--chart-line); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.line-chart .dot { fill: var(--surface); stroke: var(--chart-line); stroke-width: 2; }
+.chart-empty {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); margin: 0;
+  padding: 8px 14px; border-radius: 999px; font-size: 12.5px; color: var(--ink-muted);
+  background: var(--surface); border: 1px solid var(--line); white-space: nowrap;
+  transition: opacity 240ms ease;
+}
+.line-chart.has-data .chart-empty { opacity: 0; pointer-events: none; }
+
+.bar-chart { flex: 1; min-height: 210px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; align-items: end; padding-top: 6px; }
+.bar { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; border: 0; background: none; padding: 0; font: inherit; color: var(--ink-dim); cursor: pointer; }
+.bar-fill {
+  width: 100%; max-width: 30px; min-height: 4px; border-radius: 8px 8px 4px 4px;
+  background: var(--chart-bar); transition: height 520ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+}
+.bar.is-current .bar-fill { background: var(--chart-bar-now); }
+.bar:hover .bar-fill, .bar.is-picked .bar-fill { background: var(--accent); }
+.bar-label { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.console-panel .card-header { padding: 18px 20px 12px; }
+.console-panel .card-body { padding: 4px 20px 20px; }
+
+:root { --chart-line: #121311; --chart-fill: rgba(18, 19, 17, 0.07); --chart-bar: #5a5b55; --chart-bar-now: #121311; }
+:root[data-theme="light"] { --chart-line: #121311; --chart-fill: rgba(18, 19, 17, 0.07); --chart-bar: #6b6c65; --chart-bar-now: #121311; }
+:root[data-theme="ash"] { --chart-line: #e0628f; --chart-fill: rgba(224, 98, 143, 0.12); --chart-bar: #4b4741; --chart-bar-now: #a3154f; }
+
+/* ---------- Console on tablets and phones ---------- */
+@media (max-width: 1080px) {
+  .chart-main { grid-column: span 7; }
+  .chart-side { grid-column: span 5; }
+  .console-panel { grid-column: span 6; }
+  .console-queue { grid-column: span 12; }
+}
+@media (max-width: 820px) {
+  .chart-main, .chart-side { grid-column: span 12; }
+  .bar-chart { min-height: 160px; }
+  .today-meta { justify-content: flex-start; }
+}
+@media (max-width: 620px) {
+  .console, .kpi-row, .console-grid { gap: 10px; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { min-height: 112px; padding: 14px 15px; border-radius: 20px; }
+  .kpi-value { font-size: 30px; }
+  .kpi-foot { font-size: 11px; }
+  .console-panel, .console-queue { grid-column: span 12; }
+  .chart-card { padding: 16px 16px 14px; border-radius: 22px; }
+  .chart-head { flex-wrap: wrap; }
+  .seg-metrics { align-self: stretch; }
+  .seg-btn { padding: 9px 13px; }
+  .line-chart { height: 180px; }
+  .today-meta .btn { flex: 1 0 100%; justify-content: center; min-height: 44px; }
+}
+
+/* ---------- Handheld feel (touch screens) ---------- */
+@media (hover: none) and (pointer: coarse) {
+  html { -webkit-tap-highlight-color: transparent; }
+  .kpi:hover, .mini-stat:hover, .card:hover { transform: none; }
+  .btn, .seg-btn, .tab, .kpi, .bar { touch-action: manipulation; }
+  .btn:active, .seg-btn:active, .tab:active { transform: scale(0.96); transition-duration: 80ms; }
+  .btn { min-height: 42px; }
+  .btn-sm { min-height: 38px; }
+  .seg-btn { min-height: 38px; }
+}
+
+/* Handheld header: workspace and client pickers sit side by side in one row */
+@media (max-width: 820px) {
+  .client-switcher { flex: 1 1 calc(50% - 6px); min-width: 0; }
+}
+@media (max-width: 620px) {
+  .client-switcher { padding: 3px 5px; }
+  .client-switcher-label { display: none; }
+  .select-compact { min-height: 36px; font-size: 12px; }
+}
 </style>
 </head>
 <body>
@@ -3280,123 +3421,150 @@ body::before {
           <div>
             <p class="eyebrow">Your workspace</p>
             <h2>Today<span class="title-dot">.</span></h2>
-            <p class="panel-sub">What needs your attention right now.</p>
+            <p class="panel-sub">What needs your attention right now. Nothing is sent until you approve it.</p>
           </div>
           <div class="panel-header-meta today-meta">
             <span class="today-date-pill" id="todayDatePill"></span>
             <span class="today-mode-pill"><span class="live-dot" aria-hidden="true"></span> Approval-first</span>
+            <span class="today-date-pill today-working">Working as <strong id="todayActiveClient">None selected</strong></span>
+            <button class="btn btn-primary btn-sm" type="button" data-go-tab="drafts">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              New draft
+            </button>
           </div>
         </div>
 
-        <div class="hero-banner">
-          <div class="hero-banner-copy">
-            <p class="hero-kicker"><span class="hero-spark" aria-hidden="true">✦</span> Your daily workspace</p>
-            <h3 class="hero-title">Plan, write, and follow up <span class="hero-accent">without the chaos.</span></h3>
-            <p class="hero-text">Posterix keeps your voice, drafts, and outreach in one calm place. Connect an account, prepare messages, then approve before anything is sent.</p>
-            <div class="hero-actions">
-              <button class="btn btn-primary" type="button" data-go-tab="drafts">
-                Start a draft
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-              </button>
-              <button class="btn btn-secondary" type="button" data-go-tab="outbox">Review outbox</button>
-            </div>
-            <div class="hero-context">
-              <span class="hero-context-label">Working as</span>
-              <span class="hero-context-name" id="todayActiveClient">None selected</span>
-            </div>
-          </div>
-          <div class="hero-banner-stats">
-            <div class="mini-stat">
-              <span class="mini-stat-label">Drafts saved</span>
-              <span class="mini-stat-value" id="todayDraftCount" data-roll="0">0</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat-label">Waiting review</span>
-              <span class="mini-stat-value" id="todayReviewCount" data-roll="0">0</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat-label">Approved</span>
-              <span class="mini-stat-value" id="todayApprovedCount" data-roll="0">0</span>
-            </div>
-            <div class="mini-stat">
-              <span class="mini-stat-label">Leads tracked</span>
-              <span class="mini-stat-value" id="todayLeadCount" data-roll="0">0</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="today-grid">
-          <div class="card setup-card">
-            <div class="card-header">
-              <div>
-                <h3>Get started</h3>
-                <p>Set up the basics so Posterix can help you run outreach.</p>
-              </div>
-            </div>
-            <div class="card-body">
-              <div class="setup-progress">
-                <div class="setup-progress-top">
-                  <span>Setup progress</span>
-                  <span id="setupProgressLabel">0 of 3</span>
-                </div>
-                <div class="progress-track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" id="setupProgressBar">
-                  <span class="progress-fill" id="setupProgressFill"></span>
-                </div>
-              </div>
-              <div class="setup-list">
-                <div class="setup-item" id="setupClientItem">
-                  <div class="setup-item-main">
-                    <span class="setup-item-title">Add a client profile</span>
-                    <span class="setup-item-text">Save the voice you'll use for drafts and messages.</span>
-                  </div>
-                  <button class="btn btn-secondary btn-sm" type="button" data-go-tab="clients">Open Clients</button>
-                </div>
-                <div class="setup-item" id="setupAccountItem">
-                  <div class="setup-item-main">
-                    <span class="setup-item-title">Connect an account</span>
-                    <span class="setup-item-text">Add your X/Twitter account so it's ready for approved sends.</span>
-                  </div>
-                  <button class="btn btn-secondary btn-sm" type="button" data-go-tab="accounts">Open Accounts</button>
-                </div>
-                <div class="setup-item" id="setupOutboxItem">
-                  <div class="setup-item-main">
-                    <span class="setup-item-title">Review your outbox</span>
-                    <span class="setup-item-text">Draft messages, approve them, then send after approval.</span>
-                  </div>
-                  <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">Open Outbox</button>
-                </div>
-              </div>
-            </div>
+        <!-- Console: headline numbers, then charts, then the to-do panels -->
+        <div class="console">
+          <div class="kpi-row" aria-label="Headline numbers">
+            <button class="kpi kpi-hero" type="button" data-go-tab="drafts">
+              <span class="kpi-label">Total &middot; Drafts saved</span>
+              <span class="kpi-value" id="todayDraftCount" data-roll="0">0</span>
+              <span class="kpi-foot"><span class="kpi-delta" id="kpiDraftDelta">+0</span> written this week</span>
+            </button>
+            <button class="kpi" type="button" data-go-tab="outbox">
+              <span class="kpi-label">Waiting review</span>
+              <span class="kpi-value" id="todayReviewCount" data-roll="0">0</span>
+              <span class="kpi-foot">Needs your yes before it goes</span>
+            </button>
+            <button class="kpi" type="button" data-go-tab="sender">
+              <span class="kpi-label">Approved to send</span>
+              <span class="kpi-value" id="todayApprovedCount" data-roll="0">0</span>
+              <span class="kpi-foot">Ready in the send queue</span>
+            </button>
+            <button class="kpi" type="button" data-go-tab="outreach">
+              <span class="kpi-label">Leads tracked</span>
+              <span class="kpi-value" id="todayLeadCount" data-roll="0">0</span>
+              <span class="kpi-foot" id="kpiLeadFoot">In your pipeline</span>
+            </button>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Account status</h3>
-                <p>The account you'll use for outreach.</p>
+          <div class="console-grid">
+            <section class="card chart-card chart-main" aria-labelledby="consoleChartTitle">
+              <div class="chart-head">
+                <div>
+                  <h3 id="consoleChartTitle">Drafts written</h3>
+                  <p id="consoleChartSub">Every draft you save, day by day</p>
+                </div>
+                <div class="seg seg-sm" id="consoleRangeTabs" role="group" aria-label="Time range">
+                  <button type="button" class="seg-btn" data-range="14" aria-pressed="true">2 weeks</button>
+                  <button type="button" class="seg-btn" data-range="42" aria-pressed="false">6 weeks</button>
+                </div>
               </div>
-              <button class="btn btn-ghost btn-sm" type="button" data-go-tab="accounts">Manage</button>
-            </div>
-            <div class="card-body">
-              <div id="todayAccountStatus" class="account-status-box">
-                <!-- Rendered by JS -->
+              <div class="seg seg-metrics" id="consoleMetricTabs" role="group" aria-label="What to chart">
+                <button type="button" class="seg-btn" data-metric="drafts" aria-pressed="true">Drafts written</button>
+                <button type="button" class="seg-btn" data-metric="sent" aria-pressed="false">Messages sent</button>
+                <button type="button" class="seg-btn" data-metric="replies" aria-pressed="false">Replies</button>
+                <button type="button" class="seg-btn" data-metric="leads" aria-pressed="false">New leads</button>
               </div>
-            </div>
-          </div>
-        </div>
+              <div class="chart-total">
+                <span class="chart-total-value" id="consoleChartTotal">0</span>
+                <span class="chart-total-note" id="consoleChartNote">in the last 2 weeks</span>
+              </div>
+              <div class="line-chart" id="consoleLineChart">
+                <svg aria-hidden="true"></svg>
+                <p class="chart-empty" id="consoleChartEmpty">Nothing here yet. This fills in as you work.</p>
+              </div>
+            </section>
 
-        <div class="card mt-24">
-          <div class="card-header">
-            <div>
-              <h3>Approval queue</h3>
-              <p>Messages waiting for your review. Nothing is sent until you approve it.</p>
-            </div>
-            <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">Open Outbox</button>
-          </div>
-          <div class="card-body">
-            <div id="todayOutboxPreview" class="outbox-preview-list">
-              <!-- Rendered by JS -->
-            </div>
+            <section class="card chart-card chart-side" aria-labelledby="consoleBarsTitle">
+              <div class="chart-head">
+                <div>
+                  <h3 id="consoleBarsTitle">By week</h3>
+                  <p id="consoleBarsRead">Tap a bar to read it</p>
+                </div>
+              </div>
+              <div class="bar-chart" id="consoleBarChart" role="list"></div>
+            </section>
+
+            <section class="card console-panel setup-card">
+              <div class="card-header">
+                <div>
+                  <h3>Get started</h3>
+                  <p>Three steps so Posterix can run your outreach.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="setup-progress">
+                  <div class="setup-progress-top">
+                    <span>Setup progress</span>
+                    <span id="setupProgressLabel">0 of 3</span>
+                  </div>
+                  <div class="progress-track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" id="setupProgressBar">
+                    <span class="progress-fill" id="setupProgressFill"></span>
+                  </div>
+                </div>
+                <div class="setup-list">
+                  <div class="setup-item" id="setupClientItem">
+                    <div class="setup-item-main">
+                      <span class="setup-item-title">Add a client profile</span>
+                      <span class="setup-item-text">Save the voice you'll use for drafts and messages.</span>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="clients">Open Clients</button>
+                  </div>
+                  <div class="setup-item" id="setupAccountItem">
+                    <div class="setup-item-main">
+                      <span class="setup-item-title">Connect an account</span>
+                      <span class="setup-item-text">Add your X/Twitter account so it's ready for approved sends.</span>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="accounts">Open Accounts</button>
+                  </div>
+                  <div class="setup-item" id="setupOutboxItem">
+                    <div class="setup-item-main">
+                      <span class="setup-item-title">Review your outbox</span>
+                      <span class="setup-item-text">Draft messages, approve them, then send after approval.</span>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">Open Outbox</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card console-panel">
+              <div class="card-header">
+                <div>
+                  <h3>Account status</h3>
+                  <p>The account you'll use for outreach.</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" type="button" data-go-tab="accounts">Manage</button>
+              </div>
+              <div class="card-body">
+                <div id="todayAccountStatus" class="account-status-box"></div>
+              </div>
+            </section>
+
+            <section class="card console-panel console-queue">
+              <div class="card-header">
+                <div>
+                  <h3>Approval queue</h3>
+                  <p>Waiting for your review. Nothing is sent until you approve it.</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">Open Outbox</button>
+              </div>
+              <div class="card-body">
+                <div id="todayOutboxPreview" class="outbox-preview-list"></div>
+              </div>
+            </section>
           </div>
         </div>
       </section>
@@ -8506,6 +8674,159 @@ body::before {
     handleGmailReturn();
   }
 
+
+  // --------------------------------------------------
+  // Today console: headline numbers, tabbed line chart, weekly bars
+  // --------------------------------------------------
+  const consoleState = { metric: 'drafts', range: 14, points: null, pickedWeek: -1 };
+  const CONSOLE_METRICS = {
+    drafts:  { title: 'Drafts written', sub: 'Every draft you save, day by day', unit: ['draft', 'drafts'], dates: () => (data.drafts || []).map((d) => d.createdAt) },
+    sent:    { title: 'Messages sent', sub: 'Messages marked sent from your outbox', unit: ['message', 'messages'], dates: () => (data.outbox || []).filter((m) => m.status === 'sent').map((m) => m.sentAt || m.updatedAt) },
+    replies: { title: 'Replies', sub: 'People who wrote back to a sent message', unit: ['reply', 'replies'], dates: () => (data.outbox || []).map((m) => m.repliedAt) },
+    leads:   { title: 'New leads', sub: 'Leads added to your pipeline', unit: ['lead', 'leads'], dates: () => (data.leads || []).map((l) => l.createdAt) }
+  };
+  function consoleDayIndex(dateLike, today0) {
+    const t = Date.parse(dateLike || '');
+    if (!Number.isFinite(t)) return null;
+    const d = new Date(t); d.setHours(0, 0, 0, 0);
+    return Math.round((today0 - d.getTime()) / 86400000); // 0 = today
+  }
+  function consoleCounts(metric, days) {
+    const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    const counts = new Array(days).fill(0);
+    CONSOLE_METRICS[metric].dates().forEach((v) => {
+      const i = consoleDayIndex(v, today0.getTime());
+      if (i !== null && i >= 0 && i < days) counts[days - 1 - i] += 1;
+    });
+    return counts; // oldest first
+  }
+  function consoleShortDate(daysAgo) {
+    const d = new Date(); d.setDate(d.getDate() - daysAgo);
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+  function renderConsoleLine(animate) {
+    const wrap = document.getElementById('consoleLineChart');
+    if (!wrap) return;
+    const svg = wrap.querySelector('svg');
+    const { metric, range } = consoleState;
+    const counts = consoleCounts(metric, range);
+    const W = Math.max(240, wrap.clientWidth || 600), H = wrap.clientHeight || 210;
+    const padL = 30, padR = 8, padT = 10, padB = 24;
+    const max = Math.max(4, ...counts);
+    const nice = Math.ceil(max / 4) * 4;
+    const x = (i) => padL + (i * (W - padL - padR)) / Math.max(1, range - 1);
+    const y = (v) => padT + (1 - v / nice) * (H - padT - padB);
+    const target = counts.map((v, i) => [x(i), y(v)]);
+    const total = counts.reduce((a, b) => a + b, 0);
+    wrap.classList.toggle('has-data', total > 0);
+
+    // Static parts: grid + labels
+    let g = '';
+    for (let k = 0; k <= 4; k++) {
+      const v = (nice / 4) * k, yy = y(v);
+      g += `<line class="grid-line" x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}"/>`;
+      g += `<text class="axis-label" x="0" y="${yy + 4}">${v}</text>`;
+    }
+    const ticks = range <= 14 ? [range - 1, Math.round((range - 1) / 2), 0] : [range - 1, 28, 14, 0];
+    ticks.forEach((daysAgo) => {
+      const i = range - 1 - daysAgo;
+      const anchor = i === 0 ? 'start' : (i === range - 1 ? 'end' : 'middle');
+      g += `<text class="axis-label" x="${x(i)}" y="${H - 4}" text-anchor="${anchor}">${daysAgo === 0 ? 'Today' : consoleShortDate(daysAgo)}</text>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = g + '<path class="area"/><path class="line"/><circle class="dot" r="4"/>';
+    const area = svg.querySelector('.area'), line = svg.querySelector('.line'), dot = svg.querySelector('.dot');
+    const base = y(0);
+    function draw(pts) {
+      // smooth curve (monotone-ish) through points
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        const cx = (x0 + x1) / 2;
+        d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+      }
+      line.setAttribute('d', d);
+      area.setAttribute('d', `${d} L${pts[pts.length - 1][0]},${base} L${pts[0][0]},${base} Z`);
+      dot.setAttribute('cx', pts[pts.length - 1][0]);
+      dot.setAttribute('cy', pts[pts.length - 1][1]);
+    }
+    const from = (consoleState.points && consoleState.points.length === target.length) ? consoleState.points : target.map(([px]) => [px, base]);
+    consoleState.points = target;
+    if (!animate || prefersReducedMotion()) { draw(target); return; }
+    cancelAnimationFrame(renderConsoleLine._raf);
+    const t0 = performance.now(), dur = 520;
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      draw(target.map(([tx, ty], i) => [tx, from[i][1] + (ty - from[i][1]) * e]));
+      if (p < 1) renderConsoleLine._raf = requestAnimationFrame(step);
+    })(t0);
+  }
+  function renderConsoleBars() {
+    const box = document.getElementById('consoleBarChart');
+    const read = document.getElementById('consoleBarsRead');
+    if (!box) return;
+    const m = CONSOLE_METRICS[consoleState.metric];
+    const daily = consoleCounts(consoleState.metric, 56); // 8 weeks, oldest first
+    const weeks = [];
+    for (let w = 0; w < 8; w++) weeks.push(daily.slice(w * 7, w * 7 + 7).reduce((a, b) => a + b, 0));
+    const max = Math.max(1, ...weeks);
+    if (box.children.length !== 8) {
+      box.innerHTML = weeks.map((_, i) => `<button type="button" class="bar${i === 7 ? ' is-current' : ''}" role="listitem"><span class="bar-fill" style="height:0%"></span><span class="bar-label"></span></button>`).join('');
+      Array.from(box.children).forEach((el, i) => el.addEventListener('click', () => {
+        consoleState.pickedWeek = consoleState.pickedWeek === i ? -1 : i;
+        renderConsoleBars();
+      }));
+    }
+    Array.from(box.children).forEach((el, i) => {
+      const weeksAgo = 7 - i;
+      const label = weeksAgo === 0 ? 'This week' : `Week of ${consoleShortDate(weeksAgo * 7 + 6)}`;
+      el.querySelector('.bar-label').textContent = weeksAgo === 0 ? 'Now' : (() => { const d = new Date(); d.setDate(d.getDate() - (weeksAgo * 7 + 6)); return String(d.getDate()); })();
+      el.setAttribute('aria-label', `${label}: ${weeks[i]} ${weeks[i] === 1 ? m.unit[0] : m.unit[1]}`);
+      el.classList.toggle('is-picked', consoleState.pickedWeek === i);
+      requestAnimationFrame(() => { el.querySelector('.bar-fill').style.height = Math.max(3, (weeks[i] / max) * 86) + '%'; });
+    });
+    if (read) {
+      const i = consoleState.pickedWeek;
+      read.textContent = i < 0 ? 'Tap a bar to read it'
+        : `${7 - i === 0 ? 'This week' : 'Week of ' + consoleShortDate((7 - i) * 7 + 6)}: ${weeks[i]} ${weeks[i] === 1 ? m.unit[0] : m.unit[1]}`;
+    }
+  }
+  function renderConsole(animate) {
+    const m = CONSOLE_METRICS[consoleState.metric];
+    const r = consoleState.range;
+    const now = consoleCounts(consoleState.metric, r * 2);
+    const cur = now.slice(r).reduce((a, b) => a + b, 0);
+    const prev = now.slice(0, r).reduce((a, b) => a + b, 0);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('consoleChartTitle', m.title);
+    set('consoleChartSub', m.sub);
+    animateCount(document.getElementById('consoleChartTotal'), cur);
+    let note = `in the last ${r / 7} weeks`;
+    if (prev > 0) { const pct = Math.round(((cur - prev) / prev) * 100); note += ` · ${pct >= 0 ? '+' : ''}${pct}% vs the ${r / 7} before`; }
+    set('consoleChartNote', note);
+    // KPI footnotes
+    set('kpiDraftDelta', '+' + consoleCounts('drafts', 7).reduce((a, b) => a + b, 0));
+    const newLeads = consoleCounts('leads', 7).reduce((a, b) => a + b, 0);
+    set('kpiLeadFoot', newLeads ? `${newLeads} added this week` : 'In your pipeline');
+    renderConsoleLine(animate);
+    renderConsoleBars();
+  }
+  (function wireConsole() {
+    const metricTabs = document.getElementById('consoleMetricTabs');
+    const rangeTabs = document.getElementById('consoleRangeTabs');
+    function press(group, btn) { group.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn))); }
+    if (metricTabs) metricTabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-metric]'); if (!b) return;
+      press(metricTabs, b); consoleState.metric = b.dataset.metric; consoleState.pickedWeek = -1; renderConsole(true);
+    });
+    if (rangeTabs) rangeTabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-range]'); if (!b) return;
+      press(rangeTabs, b); consoleState.range = Number(b.dataset.range); consoleState.points = null; renderConsole(true);
+    });
+    let t = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { consoleState.points = null; renderConsoleLine(false); }); }, { passive: true });
+  })();
+
   // --------------------------------------------------
   // Render
   // --------------------------------------------------
@@ -8574,6 +8895,7 @@ body::before {
       setupBar.setAttribute('aria-valuenow', String(stepsDone));
       setupBar.classList.toggle('is-complete', stepsDone === 3);
     }
+    renderConsole(true);
   }
 
   function renderAll() {
