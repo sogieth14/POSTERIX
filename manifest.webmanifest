@@ -5,8 +5,8 @@
   "start_url": "./posterix.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f7fa",
-  "theme_color": "#2f9a7a",
+  "background_color": "#1b1a19",
+  "theme_color": "#1b1a19",
   "icons": [
     {
       "src": "icon-192.png",
