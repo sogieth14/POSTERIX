@@ -2,7 +2,9 @@
 //
 // Environment variables (set them in Vercel > Project > Settings > Environment Variables):
 //   RESEND_API_KEY      required. Resend API key with "Full access" (contacts need it).
-//   WAITLIST_FROM       required. Sender, e.g. "Posterix <hello@posterix.app>" on a domain verified in Resend.
+//   WAITLIST_FROM       optional. Sender for the welcome email, e.g. "Posterix <hello@your-domain.com>",
+//                       on a domain verified in Resend. Without it, signups still go on the list,
+//                       but no welcome email is sent (Resend only mails strangers from a verified domain).
 //   RESEND_AUDIENCE_ID  optional. Puts contacts in a specific Resend audience/segment list.
 //   WAITLIST_REPLY_TO   optional. Where replies to the welcome email go.
 //   SITE_URL            optional. Public address of this site, used for the logo in the email.
@@ -70,9 +72,9 @@ async function handleSubscribe({ body, ip, env }) {
   if (env.MOCK_EMAIL === "1") {
     return { status: 200, body: { ok: true, already: email.startsWith("again") } };
   }
-  if (!env.RESEND_API_KEY || !env.WAITLIST_FROM) {
+  if (!env.RESEND_API_KEY) {
     if (saved) return { status: 200, body: { ok: true, already: alreadyInRedis } };
-    console.error("waitlist: RESEND_API_KEY / WAITLIST_FROM not set and no Redis backup configured");
+    console.error("waitlist: RESEND_API_KEY not set and no Redis backup configured");
     return { status: 503, body: { ok: false, error: "Signups are paused for a moment. Try again shortly." } };
   }
 
@@ -90,9 +92,10 @@ async function handleSubscribe({ body, ip, env }) {
 
   const already = alreadyInRedis || duplicate;
   if (already) return { status: 200, body: { ok: true, already: true } };
+  if (!env.WAITLIST_FROM) return { status: 200, body: { ok: true, already: false } }; // no domain yet: list only
 
   // 2. Welcome email.
-  const siteUrl = (env.SITE_URL || "").replace(/\/$/, "") || "https://posterix.vercel.app";
+  const siteUrl = (env.SITE_URL || "").replace(/\/$/, "") || "https://getposterix.vercel.app";
   const mail = welcomeEmail({ siteUrl, replyTo: env.WAITLIST_REPLY_TO });
   const sent = await resend(env, "/emails", {
     from: env.WAITLIST_FROM,

@@ -34,6 +34,12 @@ const env = { RESEND_API_KEY: "k", WAITLIST_FROM: "Posterix <hi@posterix.app>", 
   r = await handleSubscribe({ body: { email: "c@d.com" }, env: { ...env, RESEND_AUDIENCE_ID: "aud_1" } });
   assert.equal(calls[0].url, "https://api.resend.com/audiences/aud_1/contacts");
 
+  calls.length = 0;
+  r = await handleSubscribe({ body: { email: "e@f.com" }, env: { RESEND_API_KEY: "k" } });
+  assert.deepEqual(r.body, { ok: true, already: false }, "no sender domain yet: still joins the list");
+  assert.equal(calls.length, 1, "contact only, no welcome email without WAITLIST_FROM");
+  assert.equal(calls[0].url, "https://api.resend.com/contacts");
+
   r = await handleSubscribe({ body: { email: "c@d.com" }, env: {} });
   assert.equal(r.status, 503, "no provider and no backup -> clear error");
 

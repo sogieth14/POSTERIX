@@ -16,46 +16,62 @@ waitlist/
   test/subscribe.test.js           npm test
 ```
 
-## Go live (about 15 minutes)
+## Go live at getposterix.vercel.app (about 10 minutes, free)
 
-### 1. Deploy on Vercel
-1. Go to vercel.com/new and import the `sogieth14/POSTERIX` repository.
-2. Under **Root Directory**, choose `waitlist`. Framework preset: **Other**. No build command.
-3. Click **Deploy**. You get an address like `posterix-waitlist.vercel.app`.
+### 1. Make the Vercel project
+1. Open vercel.com/new while signed in to the same Vercel team as the main app (frex6).
+2. Find `sogieth14/POSTERIX` and click **Import**.
+3. **Project Name:** `getposterix`. This name becomes the address, getposterix.vercel.app.
+4. **Framework Preset:** Other.
+5. **Root Directory:** click **Edit**, pick `waitlist`, and click **Continue**.
+6. Leave the build and output settings empty, and click **Deploy**.
+7. When it finishes, open the address. If Vercel added extra letters because the name was taken, go
+   to **Settings → Domains**, add `getposterix.vercel.app` (or another free `*.vercel.app` name), and
+   use that address below.
 
-### 2. Create the mailing list in Resend
+The page works now, but the Join button can't save emails until step 3 is done.
+
+### 2. Get a Resend key (free)
 1. Sign up at resend.com.
-2. **API Keys → Create API key** with *Full access* (adding contacts needs it). Copy it.
-3. Optional: **Audience** (contacts) → copy the audience id if you want signups in a specific list.
-   Without it, signups go to your default contacts.
-
-Signups are collected as soon as the key is in place. To also send the **welcome email**, Resend
-needs a domain you own (step 4); until then the page still saves every email.
+2. **API Keys → Create API key**. Name it `posterix-waitlist`, choose **Full access** (adding
+   contacts needs it), and copy the key, which starts with `re_`. It is shown only once.
 
 ### 3. Add the settings in Vercel
-Project → **Settings → Environment Variables**, then redeploy:
+In the `getposterix` project, open **Settings → Environment Variables**. Add each one for all
+environments, then go to **Deployments**, open the menu on the newest one, and click **Redeploy**.
 
-| Name | Example | Needed |
+| Name | Value | Needed |
 | --- | --- | --- |
-| `RESEND_API_KEY` | `re_…` | yes |
-| `WAITLIST_FROM` | `Posterix <hello@posterix.app>` | for the welcome email |
-| `WAITLIST_REPLY_TO` | `you@gmail.com` | recommended, replies come to you |
-| `SITE_URL` | `https://posterix.app` | yes, used for the logo in the email |
-| `RESEND_AUDIENCE_ID` | `aud_…` | optional |
+| `RESEND_API_KEY` | the `re_…` key from step 2 | yes |
+| `SITE_URL` | `https://getposterix.vercel.app` | yes, used for the logo in the email |
+| `WAITLIST_FROM` | `Posterix <hello@your-domain>` | only once you own a domain (step 5) |
+| `WAITLIST_REPLY_TO` | your email | optional, replies to the welcome email come to you |
+| `RESEND_AUDIENCE_ID` | `aud_…` | optional, a specific Resend list |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | from Upstash | optional backup copy + spam limit |
 
-For the optional backup: Vercel project → **Storage → Upstash for Redis → Connect**. It fills in
-the two `KV_` variables for you. Every signup is then also kept in the Redis set `waitlist:emails`.
+### 4. Check it
+Join with your own email on getposterix.vercel.app. It should say you're on the list, and the
+email should show up in Resend → **Contacts**.
 
-### 4. Domain
+Without a domain there is **no welcome email**: Resend only sends to other people from a domain you
+own. Signups are still saved to the list, and you can email everyone at launch.
+
+For the optional backup: Vercel project → **Storage → Upstash for Redis → Connect**. It fills in
+the two `KV_` variables. Every signup is then also kept in the Redis set `waitlist:emails`.
+
+### 5. Later: your own domain
 1. Buy a domain (Vercel → **Domains**, or any registrar).
 2. Vercel project → **Settings → Domains → Add** and follow the DNS steps.
-3. Resend → **Domains → Add domain** (use the same domain), add the DNS records it shows, wait for
-   *Verified*. Then set `WAITLIST_FROM` to an address on that domain and redeploy.
-4. In `index.html`, change `og:image` to the full address, e.g. `https://posterix.app/assets/og.png`,
-   so link previews show the image on every platform.
+3. Resend → **Domains → Add domain** (same domain), add the DNS records it shows, and wait for
+   *Verified*. Then set `WAITLIST_FROM` to an address on that domain, update `SITE_URL`, and redeploy.
+4. In `index.html`, change `og:image` and `og:url` to the new address.
 
-### 5. Using the list
+### Old GitHub Pages copy
+The copy at sogieth14.github.io/POSTERIX/waitlist/ can't save emails, because GitHub Pages has no
+server for `/api/subscribe`. Once getposterix.vercel.app works, point it there (a redirect in
+the page head) or turn Pages off in the repo's **Settings → Pages**.
+
+### Using the list
 Resend → **Audiences / Contacts** shows everyone who joined, with export to CSV.
 **Broadcasts** sends launch emails to the whole list and handles unsubscribe links for you.
 
