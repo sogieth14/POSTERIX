@@ -48,9 +48,10 @@ reads each X post at most once every 30 minutes).
 - `POSTERIX_DAILY_POST_CAP`: most posts a workspace can send in a day (default 30).
 
 ## Good to know
-- Posting needs sync on, because connected accounts belong to the shared workspace.
-- Anyone with the workspace invite code can post from its connected accounts.
-  Keep the code private until Posterix has real logins.
+- Connected accounts belong to the workspace, so every member of a team
+  workspace can post from them. With real logins on, only signed-in members
+  can post, and requests from other websites are refused.
+- Accounts connected before logins were switched on stay connected.
 - Zernio never sees your workspace key, only a scrambled stand-in for it.
 - Scheduling a post for later works on Zernio accounts. Bluesky posts go out
   right away for now.

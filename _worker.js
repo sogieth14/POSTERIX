@@ -11,7 +11,8 @@ function kvStore(env) {
   if (!env.POSTERIX_KV) return null;
   return {
     get: (key) => env.POSTERIX_KV.get(key),
-    put: (key, text) => env.POSTERIX_KV.put(key, text)
+    put: (key, text, ttl) => (text === '' || text == null) ? env.POSTERIX_KV.delete(key)
+      : (Number(ttl) >= 60 ? env.POSTERIX_KV.put(key, text, { expirationTtl: Math.floor(Number(ttl)) }) : env.POSTERIX_KV.put(key, text))
   };
 }
 

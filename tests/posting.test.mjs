@@ -209,6 +209,64 @@ try {
     assert.ok(!s.json.accounts.some((a) => a.id === threads.id));
   });
 
+
+  // ---- With real logins switched on ----
+  const AUTH = { ...baseEnv, POSTERIX_EMAIL_LINK_DEV: '1' };
+  const LOCAL = 'http://localhost:8080';
+  async function req(path, { method, body, cookie, origin, form } = {}) {
+    const headers = {};
+    if (cookie) headers.cookie = cookie;
+    let payload;
+    if (form) { headers['content-type'] = 'application/x-www-form-urlencoded'; payload = new URLSearchParams(form).toString(); }
+    else if (body !== undefined) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
+    const m = method || (payload !== undefined ? 'POST' : 'GET');
+    if (m !== 'GET') headers.origin = origin || LOCAL;
+    const res = await handleApi(new Request(LOCAL + path, { method: m, headers, body: payload, redirect: 'manual' }), store, AUTH);
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (e) { /* not json */ }
+    return { status: res.status, json, headers: res.headers };
+  }
+  async function signIn(email) {
+    const start = await req('/api/auth/email', { body: { email } });
+    const token = new URL(start.json.devLink).searchParams.get('token');
+    const done = await req('/api/auth/verify', { form: { token } });
+    return (done.headers.get('set-cookie') || '').split(';')[0];
+  }
+
+  await test('with logins on, only signed-in members of the workspace can post', async () => {
+    const owner = await signIn('owner@agency.test');
+    const claim = await req('/api/workspaces/claim', { body: { key: KEY, name: 'Agency', kind: 'team' }, cookie: owner });
+    assert.equal(claim.status, 200, JSON.stringify(claim.json));
+    assert.equal((await req('/api/social/status?key=' + KEY)).status, 401);
+    const stranger = await signIn('stranger@else.test');
+    assert.equal((await req('/api/social/status?key=' + KEY, { cookie: stranger })).status, 403);
+    let r = await req('/api/social/publish?key=' + KEY, { body: { draftId: 'd7', accountIds: [bsky.id] }, cookie: stranger });
+    assert.equal(r.status, 403);
+    const s = await req('/api/social/status?key=' + KEY, { cookie: owner });
+    assert.equal(s.status, 200);
+    assert.ok(s.json.accounts.some((a) => a.id === bsky.id), 'accounts connected before logins are kept');
+    await putDraft({ id: 'd8', content: 'Posted by a signed-in owner' });
+    r = await req('/api/social/publish?key=' + KEY, { body: { draftId: 'd8', accountIds: [bsky.id] }, cookie: owner });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+  });
+
+  await test('with logins on, posting from another website is refused', async () => {
+    const owner = await signIn('owner@agency.test');
+    const r = await req('/api/social/publish?key=' + KEY, { body: { draftId: 'd8', accountIds: [bsky.id] }, cookie: owner, origin: 'https://evil.example' });
+    assert.equal(r.json.code, 'CROSS_SITE');
+  });
+
+  await test('with logins on, connecting through Zernio still returns to the app', async () => {
+    const owner = await signIn('owner@agency.test');
+    state.accounts = state.accounts.filter((a) => a.platform === 'twitter');
+    const r = await req('/api/social/connect?key=' + KEY + '&platform=threads&return=' + encodeURIComponent(LOCAL + '/posterix.html'), { cookie: owner });
+    assert.equal(r.status, 302);
+    const consent = await fetch(r.headers.get('location'), { redirect: 'manual' });
+    const back = await req(consent.headers.get('location').replace(LOCAL, ''));
+    assert.match(back.headers.get('location'), /social=connected/);
+  });
+
   console.log(`\n${passed} tests passed`);
 } finally {
   server.close();

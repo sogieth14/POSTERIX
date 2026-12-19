@@ -1,4 +1,4 @@
-// Posterix posting + stats in the real app, against stand-in Zernio/Bluesky (needs Playwright).
+// Posterix posting + stats in the real app (works with logins off, or on via POSTERIX_EMAIL_LINK_DEV=1), against stand-in Zernio/Bluesky (needs Playwright).
 //   node tests/mock-social.cjs 9191 &
 //   ZERNIO_API_KEY=zk_test POSTERIX_ZERNIO_MOCK_BASE=http://localhost:9191 POSTERIX_BSKY_MOCK_BASE=http://localhost:9191 \
 //     PORT=8082 node server.js &
@@ -15,7 +15,8 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   const dialogs = [];
@@ -25,9 +26,23 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   const D = () => page.evaluate(() => window.Posterix.getData());
   const tab = (name) => page.click(`.tab[data-tab="${name}"]`);
 
+  const logins = await page.isVisible('#authGate.is-open');
+  if (logins) {
+    // Real logins on: sign in with a test email link; the person's own workspace opens.
+    await page.fill('#authEmailInput', 'poster@agency.test');
+    await page.click('#authEmailBtn');
+    await page.waitForSelector('#authDevLink', { timeout: 8000 });
+    await page.click('#authDevLink');
+    await page.click('button[type=submit]');
+    await page.waitForURL(/posterix\.html/, { timeout: 8000 });
+    await page.waitForTimeout(2500);
+    log(!(await page.isVisible('#authGate.is-open')), 'Signed in with real logins');
+  }
   await tab('accounts');
-  await page.fill('#syncWorkspaceInput', KEY);
-  await page.click('#saveSyncSettingsBtn');
+  if (!logins) {
+    await page.fill('#syncWorkspaceInput', KEY);
+    await page.click('#saveSyncSettingsBtn');
+  }
   await page.waitForTimeout(1500);
   log(await page.isVisible('#postingConnect'), 'Posting card shows connect options once sync is on');
   const xOption = await page.$eval('#postingPlatformSelect option[value="twitter"]', (o) => ({ disabled: o.disabled, text: o.textContent }));
@@ -94,9 +109,13 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
 
   // Sync keeps it on another device
   await page.waitForTimeout(16000);
-  const page2 = await browser.newPage();
+  const page2 = logins ? await ctx.newPage() : await browser.newPage();
   await page2.goto(BASE + '/posterix.html');
-  await page2.evaluate((k) => { localStorage.setItem('posterix_settings', JSON.stringify({ workspaceKey: k, syncUrl: '', syncEnabled: true })); }, KEY);
+  if (logins) {
+    await page2.evaluate(() => localStorage.removeItem('posterix_data'));
+  } else {
+    await page2.evaluate((k) => { localStorage.setItem('posterix_settings', JSON.stringify({ workspaceKey: k, syncUrl: '', syncEnabled: true })); }, KEY);
+  }
   await page2.reload();
   await page2.waitForTimeout(2500);
   const d2 = await page2.evaluate(() => window.Posterix.getData());

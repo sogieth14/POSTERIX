@@ -43,5 +43,6 @@ Redeploy, then open Posterix > Accounts > **Email sending (Gmail)** > **Connect 
   `gmail.metadata` is a restricted scope, that includes a security assessment.
 - For cold outreach, connect a separate inbox on a separate domain (e.g.
   `getposterix.co` instead of your main domain) and warm it up before sending at volume.
-- Anyone with the workspace invite code can send from the connected inbox
-  (approved emails only). Keep the code private until Posterix has real logins.
+- Setting these keys also turns on Posterix logins (see LOGINS-SETUP.md): only
+  members of a workspace can send from its connected inbox. Sign-in and Gmail
+  share the same redirect URI.

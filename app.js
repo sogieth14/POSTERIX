@@ -67,6 +67,7 @@
       campaigns: [],
       campaignItems: [],
       leadLists: [],
+      postStats: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -162,9 +163,14 @@
         content: typeof d.content === 'string' ? d.content : '',
         status: ['review', 'keep', 'edit', 'skip'].includes(d.status) ? d.status : 'review',
         scheduledDate: typeof d.scheduledDate === 'string' ? d.scheduledDate : '',
+        // Real posts made from this draft (filled in by the server) and their stats.
+        posts: Array.isArray(d.posts) ? d.posts.filter((p) => p && typeof p === 'object') : [],
+        publishedAt: typeof d.publishedAt === 'string' ? d.publishedAt : '',
+        xStats: d.xStats && typeof d.xStats === 'object' ? d.xStats : null,
         createdAt: typeof d.createdAt === 'string' ? d.createdAt : new Date().toISOString(),
         updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : new Date().toISOString()
       }));
+    data.postStats = (Array.isArray(data.postStats) ? data.postStats : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string');
 
     // Ensure leads have required fields.
     data.leads = data.leads
@@ -488,6 +494,8 @@
         headers: { Accept: 'application/json' },
         cache: 'no-store'
       });
+      if (res.status === 401 && account.required) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); throw new Error('signed out'); }
+      if (res.status === 403) { setSyncMeta('You no longer have access to this workspace.', 'error'); throw new Error('no access'); }
       if (!res.ok) throw new Error('Sync server unavailable');
       const payload = await res.json();
       const remote = payload && payload.data ? normalizeData(payload.data) : null;
@@ -661,7 +669,7 @@
       el.classList.add('count-bump');
     }
     if (prefersReducedMotion() || previous === target) {
-      el.textContent = String(target);
+      el.textContent = String(target) + (el.dataset.suffix || '');
       return;
     }
     window.cancelAnimationFrame(el._countRaf);
@@ -671,11 +679,11 @@
       const elapsed = (now || Date.now()) - start;
       const progress = Math.min(1, elapsed / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
-      el.textContent = String(Math.round(previous + (target - previous) * eased));
+      el.textContent = String(Math.round(previous + (target - previous) * eased)) + (el.dataset.suffix || '');
       if (progress < 1) {
         el._countRaf = window.requestAnimationFrame(frame);
       } else {
-        el.textContent = String(target);
+        el.textContent = String(target) + (el.dataset.suffix || '');
       }
     }
     el._countRaf = window.requestAnimationFrame(frame);
@@ -705,6 +713,8 @@
     if (!animate) dock.classList.add('is-resizing');
     indicator.style.setProperty('--indicator-x', active.offsetLeft + 'px');
     indicator.style.setProperty('--indicator-w', active.offsetWidth + 'px');
+    indicator.style.setProperty('--indicator-y', active.offsetTop + 'px');
+    indicator.style.setProperty('--indicator-h', active.offsetHeight + 'px');
     dock.classList.add('is-ready');
     if (!animate) {
       void indicator.offsetWidth;
@@ -766,6 +776,7 @@
       const opts = options || {};
       const nextTab = tabs.find((tab) => tab.dataset.tab === name);
       if (!nextTab) return;
+      if (name === 'accounts' && accountMode()) renderMembers();
       const previousIndex = tabs.findIndex((tab) => tab.dataset.tab === currentTab);
       const nextIndex = tabs.findIndex((tab) => tab.dataset.tab === name);
       const direction = previousIndex === -1 || previousIndex === nextIndex
@@ -787,7 +798,7 @@
 
         panel.classList.remove('reveal');
         panel.style.setProperty('--reveal-x', direction === 0 ? '0px' : direction > 0 ? '18px' : '-18px');
-        const revealSelector = '.panel-header, .hero-banner, .today-grid, .drafts-layout > .card, .clients-layout > .card, .outreach-layout > .card, .accounts-layout > .card, :scope > .card, .placeholder-card';
+        const revealSelector = '.panel-header, .greet, .kpi-row > .kpi, .console-grid > .card, .hero-banner, .today-grid, .drafts-layout > .card, .clients-layout > .card, .outreach-layout > .card, .accounts-layout > .card, :scope > .card, .placeholder-card';
         const revealables = Array.from(new Set(panel.querySelectorAll(revealSelector)));
         revealables.forEach((el, index) => {
           el.style.setProperty('--stagger', Math.min(index, 8) * 45 + 'ms');
@@ -813,12 +824,12 @@
     if (dock) {
       dock.addEventListener('keydown', (event) => {
         const key = event.key;
-        if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'Home' && key !== 'End') return;
+        if (key !== 'ArrowRight' && key !== 'ArrowLeft' && key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') return;
         event.preventDefault();
         const index = tabs.findIndex((tab) => tab.classList.contains('active'));
         let nextIndex = index;
-        if (key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
-        else if (key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+        if (key === 'ArrowRight' || key === 'ArrowDown') nextIndex = (index + 1) % tabs.length;
+        else if (key === 'ArrowLeft' || key === 'ArrowUp') nextIndex = (index - 1 + tabs.length) % tabs.length;
         else if (key === 'Home') nextIndex = 0;
         else nextIndex = tabs.length - 1;
         tabs[nextIndex].focus();
@@ -2863,6 +2874,7 @@
             </div>
           </div>
           <p class="draft-text">${escapeHtml(draft.content)}</p>
+          ${renderDraftPostingHtml(draft)}
           <div class="draft-footer">
             <div class="draft-schedule">
               <label for="sched-${escapeHtml(draft.id)}">Schedule date</label>
@@ -2896,6 +2908,7 @@
     container.querySelectorAll('[data-action="delete"]').forEach((el) => {
       el.addEventListener('click', () => deleteDraft(el.getAttribute('data-id')));
     });
+    wireDraftPosting(container);
 
     staggerChildren(container, 55);
   }
@@ -3012,6 +3025,323 @@
   }
 
   // --------------------------------------------------
+  // Accounts: sign-in, and which workspaces this person belongs to
+  // --------------------------------------------------
+  let account = { checked: false, required: false, google: false, email: false, user: null, workspaces: [] };
+
+  function accountMode() {
+    return !!account.user;
+  }
+
+  async function apiJson(route, options) {
+    const opts = options || {};
+    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' };
+    if (opts.body !== undefined) {
+      init.method = opts.method || 'POST';
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    try {
+      const res = await fetch(getSyncBase() + route, init);
+      const payload = await res.json().catch(() => ({}));
+      return { ok: res.ok && payload.ok !== false, status: res.status, payload };
+    } catch (e) {
+      return { ok: false, status: 0, payload: { error: 'Could not reach Posterix. Check your connection.' } };
+    }
+  }
+
+  async function loadAccount() {
+    const r = await apiJson('/api/auth/me');
+    if (!r.ok) { account.checked = true; return account; }
+    const auth = r.payload.auth || {};
+    account = {
+      checked: true,
+      required: !!auth.required,
+      google: !!auth.google,
+      email: !!auth.email,
+      user: r.payload.user || null,
+      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : []
+    };
+    return account;
+  }
+
+  function currentReturnUrl() {
+    const join = new URLSearchParams(location.search).get('join');
+    return location.pathname + (join ? '?join=' + encodeURIComponent(join) : '');
+  }
+
+  function setAuthStatus(text, tone) {
+    const el = document.getElementById('authStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'auth-status' + (tone ? ' is-' + tone : '');
+  }
+
+  function showAuthGate(message, tone) {
+    const gate = document.getElementById('authGate');
+    if (!gate) return;
+    const google = document.getElementById('authGoogleBtn');
+    const form = document.getElementById('authEmailForm');
+    const or = document.getElementById('authOr');
+    const none = document.getElementById('authNone');
+    const sub = document.getElementById('authSub');
+    if (google) {
+      google.hidden = !account.google;
+      google.href = getSyncBase() + '/api/auth/google?return=' + encodeURIComponent(currentReturnUrl());
+    }
+    if (form) form.hidden = !account.email;
+    if (or) or.hidden = !(account.google && account.email);
+    if (none) none.hidden = account.google || account.email;
+    if (sub && new URLSearchParams(location.search).get('join')) sub.textContent = 'Sign in to join your team\u2019s workspace.';
+    setAuthStatus(message || '', tone);
+    gate.classList.add('is-open');
+    document.documentElement.style.overflow = 'hidden';
+    const first = account.google ? google : document.getElementById('authEmailInput');
+    if (first) window.setTimeout(() => { try { first.focus(); } catch (e) { /* ignore */ } }, 60);
+  }
+
+  function initAuthGate() {
+    const form = document.getElementById('authEmailForm');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('authEmailInput');
+      const btn = document.getElementById('authEmailBtn');
+      const email = (input ? input.value : '').trim();
+      if (!email) return;
+      if (btn) btn.disabled = true;
+      setAuthStatus('Sending your link...', '');
+      const r = await apiJson('/api/auth/email', { body: { email, return: currentReturnUrl() } });
+      if (btn) btn.disabled = false;
+      if (!r.ok) { setAuthStatus(r.payload.error || 'Could not send the link. Try again.', 'error'); return; }
+      if (r.payload.devLink) {
+        const el = document.getElementById('authStatus');
+        el.className = 'auth-status is-ok';
+        el.innerHTML = 'Test mode: <a id="authDevLink" href="' + escapeHtml(r.payload.devLink) + '">open your sign-in link</a>.';
+        return;
+      }
+      setAuthStatus('Check ' + email + ' for your sign-in link. It works once, for 15 minutes.', 'ok');
+    });
+  }
+
+  function handleSignInReturn() {
+    const params = new URLSearchParams(location.search);
+    const result = params.get('signin');
+    if (!result) return '';
+    params.delete('signin');
+    const qs = params.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+    return result;
+  }
+
+  const SIGNIN_MESSAGES = {
+    expired: 'That sign-in took too long. Please try again.',
+    cancelled: 'Sign-in was cancelled.',
+    unverified: 'Google has not verified that email address yet.',
+    error: 'Sign-in did not work. Please try again.'
+  };
+
+  function localWorkspaceHasData(key) {
+    try {
+      const raw = localStorage.getItem(WORKSPACE_DATA_PREFIX + key);
+      if (!raw) return false;
+      const d = normalizeData(JSON.parse(raw));
+      return !!(d.clients.length || d.drafts.length || d.leads.length || d.accounts.length || d.outbox.length || d.promptNotes);
+    } catch (e) { return false; }
+  }
+
+  // Make this device's workspace list match the account's. Workspaces made on
+  // this device before logins existed are registered to the account, so
+  // nothing is lost when logins are switched on.
+  async function adoptAccountWorkspaces() {
+    const server = account.workspaces.slice();
+    const known = new Set(server.map((w) => w.key));
+    let refused = 0;
+    for (const w of (settings.workspaces || []).slice()) {
+      if (known.has(w.key)) continue;
+      const isCurrent = w.key === settings.workspaceKey;
+      const hasData = isCurrent ? hasLocalContent() : localWorkspaceHasData(w.key);
+      // A new device makes an empty workspace on first open. If the account
+      // already has workspaces, use those instead.
+      if (!hasData && server.length) continue;
+      const r = await apiJson('/api/workspaces/claim', { body: { key: w.key, name: w.name, kind: w.kind } });
+      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); }
+      else if (r.payload.code === 'OWNED') refused += 1;
+    }
+    if (!server.length) {
+      const r = await apiJson('/api/workspaces/create', { body: { name: 'My workspace', kind: 'solo' } });
+      if (r.ok && r.payload.workspace) server.push(r.payload.workspace);
+    }
+    const old = settings.workspaces || [];
+    settings.workspaces = server.map((w) => {
+      const prev = old.find((x) => x.key === w.key);
+      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, pending: !!(prev && prev.pending) };
+    });
+    account.workspaces = server;
+    saveSettings();
+    if (refused) showToast(refused === 1 ? 'One workspace on this device belongs to someone else, so it was hidden. Ask its owner for an invite link.' : refused + ' workspaces on this device belong to someone else, so they were hidden.', 'error');
+    if (!findWorkspace(settings.workspaceKey) && settings.workspaces.length) {
+      // switchWorkspace keeps this device's copy saved under its old key.
+      await switchWorkspace(settings.workspaces[0].key);
+    }
+  }
+
+  function inviteCodeFrom(text) {
+    const raw = String(text || '').trim();
+    try {
+      const u = new URL(raw);
+      const join = u.searchParams.get('join');
+      if (join) return join.trim();
+    } catch (e) { /* not a link */ }
+    const m = raw.match(/[a-f0-9]{24}/);
+    return m ? m[0] : '';
+  }
+
+  async function joinWithCode(code) {
+    const r = await apiJson('/api/workspaces/join', { body: { code } });
+    if (!r.ok || !r.payload.workspace) { showToast(r.payload.error || 'Could not join that workspace.', 'error'); return false; }
+    const w = r.payload.workspace;
+    if (!findWorkspace(w.key)) addWorkspaceEntry(w.key, w.name, w.kind);
+    const entry = findWorkspace(w.key);
+    entry.role = w.role; entry.memberCount = w.memberCount; entry.name = w.name;
+    saveSettings();
+    await switchWorkspace(w.key);
+    renderWorkspaces();
+    showToast('You joined "' + w.name + '".', 'success');
+    return true;
+  }
+
+  async function handleJoinLink() {
+    const params = new URLSearchParams(location.search);
+    const code = params.get('join');
+    if (!code) return;
+    params.delete('join');
+    const qs = params.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+    await joinWithCode(code);
+  }
+
+  async function signOut() {
+    if (localDirty && syncEnabled()) await syncNow(true);
+    if (localDirty && !window.confirm('Some changes on this device have not reached the server yet. Sign out anyway and lose them?')) return;
+    await apiJson('/api/auth/logout', { body: {} });
+    // Your work lives in your account. Clear this device's copy so the next person can't see it.
+    try {
+      Object.keys(localStorage).forEach((k) => {
+        if (k === STORAGE_KEY || k === PENDING_PUSH_KEY || k.indexOf(WORKSPACE_DATA_PREFIX) === 0) localStorage.removeItem(k);
+      });
+    } catch (e) { /* ignore */ }
+    settings.workspaces = [];
+    settings.workspaceKey = '';
+    saveSettings();
+    location.replace(location.pathname);
+  }
+
+  async function renderMembers() {
+    const block = document.getElementById('membersBlock');
+    const list = document.getElementById('memberList');
+    const reset = document.getElementById('resetInviteBtn');
+    if (!block || !list) return;
+    const w = findWorkspace(settings.workspaceKey);
+    if (!accountMode() || !w || w.kind !== 'team') { block.hidden = true; return; }
+    const key = settings.workspaceKey;
+    const r = await apiJson('/api/workspaces/members?key=' + encodeURIComponent(key));
+    if (key !== settings.workspaceKey) return;
+    if (!r.ok) { block.hidden = true; return; }
+    block.hidden = false;
+    const canManage = !!r.payload.canManage;
+    if (reset) reset.hidden = !canManage;
+    list.innerHTML = (r.payload.members || []).map((m) =>
+      `<li><span class="account-avatar" aria-hidden="true">${escapeHtml((m.name || m.email || '?').charAt(0).toUpperCase())}</span>` +
+      `<span class="member-name">${escapeHtml(m.name ? m.name + ' \u00b7 ' + m.email : m.email)}${m.you ? ' (you)' : ''}</span>` +
+      `<span class="member-role">${m.role === 'owner' ? 'Owner' : 'Member'}</span>` +
+      (canManage && !m.you ? `<button class="btn btn-ghost" type="button" data-remove-member="${escapeHtml(m.id)}" data-member-label="${escapeHtml(m.email)}">Remove</button>` : '') +
+      '</li>').join('');
+  }
+
+  function renderAccount() {
+    const on = accountMode();
+    const bar = document.getElementById('accountBar');
+    const legacy = document.getElementById('legacySyncFields');
+    const hint = document.getElementById('legacySyncHint');
+    const saveBtn = document.getElementById('saveSyncSettingsBtn');
+    const copyBtn = document.getElementById('copySyncKeyBtn');
+    if (bar) bar.hidden = !on;
+    if (legacy) legacy.hidden = on;
+    if (saveBtn) saveBtn.hidden = on;
+    if (hint) hint.textContent = on
+      ? 'Everything in your workspaces syncs to your account, so it is the same on your phone and laptop. Team workspaces are shared only with the people you invite.'
+      : 'Sync works when Posterix is hosted with the included server, or when you run node server.js in this folder. Enter the same invite code on your phone and laptop.';
+    if (copyBtn) copyBtn.textContent = on ? 'Copy invite link' : 'Copy invite code';
+    if (!on) return;
+    const u = account.user;
+    const emailEl = document.getElementById('accountEmail');
+    const roleEl = document.getElementById('accountRole');
+    const avatar = document.getElementById('accountAvatar');
+    if (emailEl) emailEl.textContent = u.name ? u.name + ' \u00b7 ' + u.email : u.email;
+    const w = findWorkspace(settings.workspaceKey);
+    if (roleEl) roleEl.textContent = w ? (w.kind === 'team' ? (w.role === 'owner' ? 'You own this team workspace' : 'Member of this team workspace') : 'Your private workspace') : '';
+    if (avatar) {
+      if (u.picture) avatar.innerHTML = '<img src="' + escapeHtml(u.picture) + '" alt="" referrerpolicy="no-referrer">';
+      else avatar.textContent = (u.name || u.email || '?').charAt(0).toUpperCase();
+    }
+    renderMembers();
+  }
+
+  async function copyInviteLink() {
+    const w = findWorkspace(settings.workspaceKey);
+    if (!w || w.kind !== 'team') { showToast('This is your private workspace. Create a team workspace to invite people.', 'error'); return; }
+    const r = await apiJson('/api/workspaces/invite?key=' + encodeURIComponent(settings.workspaceKey), { body: {} });
+    if (!r.ok) { showToast(r.payload.error || 'Could not make an invite link.', 'error'); return; }
+    copyText(r.payload.link, 'Invite link copied. Whoever opens it and signs in joins this workspace.');
+  }
+
+  function initAccountUI() {
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    bind('signOutBtn', signOut);
+    bind('resetInviteBtn', async () => {
+      if (!window.confirm('Reset the invite link? The old link stops working. People already in the workspace stay.')) return;
+      const r = await apiJson('/api/workspaces/invite?key=' + encodeURIComponent(settings.workspaceKey), { body: { reset: true } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not reset the link.', 'error'); return; }
+      copyText(r.payload.link, 'New invite link copied. The old one no longer works.');
+    });
+    const list = document.getElementById('memberList');
+    if (list) list.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-remove-member]');
+      if (!btn) return;
+      if (!window.confirm('Remove ' + btn.dataset.memberLabel + ' from this workspace? They lose access straight away.')) return;
+      const r = await apiJson('/api/workspaces/remove?key=' + encodeURIComponent(settings.workspaceKey), { body: { userId: btn.dataset.removeMember } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not remove them.', 'error'); return; }
+      showToast('Removed ' + btn.dataset.memberLabel + '.', 'success');
+      renderMembers();
+    });
+  }
+
+  // Start-up: check sign-in before syncing anything.
+  async function startApp() {
+    initAuthGate();
+    initAccountUI();
+    const signin = handleSignInReturn();
+    if (getSyncBase()) {
+      await detectBackend();
+      if (backendAvailable) await loadAccount();
+    }
+    if (account.required && !account.user) {
+      showAuthGate(SIGNIN_MESSAGES[signin] || '', SIGNIN_MESSAGES[signin] ? 'error' : '');
+      return;
+    }
+    if (account.user) {
+      await adoptAccountWorkspaces();
+      renderWorkspaces();
+      if (signin === 'ok') showToast('Signed in as ' + account.user.email + '.', 'success');
+    }
+    renderAccount();
+    await startSyncLoop();
+    afterSyncStart();
+    if (account.user) await handleJoinLink();
+  }
+
+  // --------------------------------------------------
   // Workspaces: a private one for each person, plus any team ones they join
   // --------------------------------------------------
   const WORKSPACE_DATA_PREFIX = 'posterix_data@';
@@ -3113,12 +3443,29 @@
       copyItems = window.confirm('Copy the ' + localItemCount() + ' item(s) from "' + (current ? current.name : 'this workspace') +
         '" into the new team workspace?\n\nOK = copy them. Cancel = start empty.\nEither way, "' + (current ? current.name : 'this workspace') + '" stays as it is.');
     }
-    addWorkspaceEntry(key, name.trim() || 'Team', 'team');
-    await switchWorkspace(key, { copyItems });
-    showToast('Team workspace created. Copy the invite code and send it to your team.', 'success');
+    let teamKey = key;
+    let teamName = name.trim() || 'Team';
+    if (accountMode()) {
+      const r = await apiJson('/api/workspaces/create', { body: { name: teamName, kind: 'team' } });
+      if (!r.ok || !r.payload.workspace) { showToast(r.payload.error || 'Could not create the workspace.', 'error'); return; }
+      teamKey = r.payload.workspace.key;
+      teamName = r.payload.workspace.name;
+    }
+    const entry = addWorkspaceEntry(teamKey, teamName, 'team');
+    if (accountMode()) { entry.role = 'owner'; entry.memberCount = 1; saveSettings(); }
+    await switchWorkspace(teamKey, { copyItems });
+    showToast(accountMode() ? 'Team workspace created. Press Copy invite link and send it to your team.' : 'Team workspace created. Copy the invite code and send it to your team.', 'success');
   }
 
   async function joinTeamWorkspace() {
+    if (accountMode()) {
+      const link = window.prompt('Paste the invite link your teammate shared:');
+      if (link === null) return;
+      const invite = inviteCodeFrom(link);
+      if (!invite) { showToast('That invite link does not look right.', 'error'); return; }
+      await joinWithCode(invite);
+      return;
+    }
     const code = window.prompt('Paste the invite code your teammate shared:');
     if (code === null) return;
     const key = sanitizeWorkspaceKey(code);
@@ -3132,11 +3479,16 @@
     showToast('Joined "' + workspaceName(key) + '".', 'success');
   }
 
-  function renameWorkspace() {
+  async function renameWorkspace() {
     const w = findWorkspace(settings.workspaceKey);
     if (!w) return;
-    const name = window.prompt('Rename this workspace (only on this device):', w.name);
+    if (accountMode() && w.role !== 'owner') { showToast('Only the owner can rename this workspace.', 'error'); return; }
+    const name = window.prompt(accountMode() ? 'Rename this workspace:' : 'Rename this workspace (only on this device):', w.name);
     if (name === null || !name.trim()) return;
+    if (accountMode()) {
+      const r = await apiJson('/api/workspaces/rename?key=' + encodeURIComponent(w.key), { body: { name: name.trim() } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not rename it.', 'error'); return; }
+    }
     w.name = name.trim();
     saveSettings();
     renderWorkspaces();
@@ -3147,6 +3499,22 @@
     const w = findWorkspace(settings.workspaceKey);
     const others = (settings.workspaces || []).filter((x) => x.key !== settings.workspaceKey);
     if (!w || !others.length) { showToast('This is your only workspace, so it cannot be removed.', 'error'); return; }
+    if (accountMode()) {
+      const sure = window.confirm(w.kind === 'team' && w.role !== 'owner'
+        ? 'Leave "' + w.name + '"? You lose access until someone invites you again. The team keeps its items.'
+        : 'Remove "' + w.name + '" from your account? Its items stay saved, but it will no longer show up for you.');
+      if (!sure) return;
+      const r = await apiJson('/api/workspaces/leave?key=' + encodeURIComponent(w.key), { body: {} });
+      if (!r.ok) { showToast(r.payload.error || 'Could not leave this workspace.', 'error'); return; }
+      const goneKey = w.key;
+      await switchWorkspace(others[0].key);
+      settings.workspaces = settings.workspaces.filter((x) => x.key !== goneKey);
+      saveSettings();
+      try { localStorage.removeItem(WORKSPACE_DATA_PREFIX + goneKey); } catch (e) { /* ignore */ }
+      renderWorkspaces();
+      showToast('Left "' + w.name + '".', 'success');
+      return;
+    }
     const ok = window.confirm('Remove "' + w.name + '" from this device?\n\n' +
       (w.kind === 'team' ? 'Your team keeps all its items. You can join again with the invite code.' :
         'Its items stay on the sync server. Keep the key (' + w.key + ') if you want to come back.'));
@@ -3172,6 +3540,9 @@
     }
     const nameEl = document.getElementById('currentWorkspaceName');
     if (nameEl && current) nameEl.textContent = workspaceLabel(current);
+    const leaveBtn = document.getElementById('leaveWorkspaceBtn');
+    if (leaveBtn) leaveBtn.textContent = accountMode() ? (current && current.kind === 'team' && current.role !== 'owner' ? 'Leave workspace' : 'Remove from my account') : 'Remove from this device';
+    if (account.checked) renderAccount();
   }
 
   function initWorkspaces() {
@@ -3213,7 +3584,10 @@
     if (keyEl) keyEl.value = settings.workspaceKey;
     if (urlEl) urlEl.value = settings.syncUrl || '';
 
-    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => copyText(settings.workspaceKey, 'Invite code copied. Send it only to people you trust.'));
+    if (copyKeyBtn) copyKeyBtn.addEventListener('click', () => {
+      if (accountMode()) { copyInviteLink(); return; }
+      copyText(settings.workspaceKey, 'Invite code copied. Send it only to people you trust.');
+    });
     if (saveBtn) saveBtn.addEventListener('click', () => { saveSyncFromForm(true); });
     if (syncNowBtn) syncNowBtn.addEventListener('click', async () => {
       await saveSyncFromForm(false);
@@ -4355,6 +4729,7 @@
 
   async function afterSyncStart() {
     refreshAiStatus();
+    refreshPostingStatus();
     await refreshGmailStatus();
     clearInterval(replyTimer);
     if (gmailState.connected) {
@@ -4392,6 +4767,704 @@
     renderGmailCard();
     handleGmailReturn();
   }
+
+
+  // --------------------------------------------------
+  // Real posting + stats (Bluesky free, Zernio for the rest, X off by default)
+  // --------------------------------------------------
+  const PLATFORM_LABELS = { bluesky: 'Bluesky', instagram: 'Instagram', threads: 'Threads', linkedin: 'LinkedIn', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', pinterest: 'Pinterest', twitter: 'X (Twitter)' };
+  const NEEDS_MEDIA = ['instagram', 'tiktok', 'youtube', 'pinterest'];
+  const X_POST_USD = 0.015;
+  const X_LINK_POST_USD = 0.2;
+  let postingState = { checked: false, available: false, providers: { bluesky: true, zernio: false }, x: { posting: false, stats: false }, accounts: [], postedToday: 0, dailyCap: 0, warning: '' };
+  let postingBusy = {};
+  let openPublishPanel = '';
+
+  function platformLabel(p) { return PLATFORM_LABELS[p] || p || 'Account'; }
+  function draftHasLink(text) { return /https?:\/\/\S+/i.test(String(text || '')); }
+
+  async function refreshPostingStatus() {
+    if (!syncEnabled() || backendAvailable !== true) {
+      postingState = { ...postingState, checked: true, available: false, accounts: [] };
+    } else {
+      try {
+        const res = await fetch(gmailUrl('/api/social/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload && payload.ok) {
+          postingState = {
+            checked: true, available: true,
+            providers: payload.providers || { bluesky: true, zernio: false },
+            x: payload.x || { posting: false, stats: false },
+            accounts: Array.isArray(payload.accounts) ? payload.accounts : [],
+            postedToday: Number(payload.postedToday) || 0,
+            dailyCap: Number(payload.dailyCap) || 0,
+            warning: payload.warning || ''
+          };
+        } else {
+          postingState = { ...postingState, checked: true, available: false, accounts: [] };
+        }
+      } catch (e) {
+        postingState = { ...postingState, checked: true };
+      }
+    }
+    renderPostingCard();
+    renderDraftsList();
+    return postingState;
+  }
+
+  function postingOptions() {
+    const opts = [{ value: 'bluesky', label: 'Bluesky (free, direct)' }];
+    const z = postingState.providers.zernio;
+    ['threads', 'linkedin', 'facebook', 'instagram', 'tiktok', 'youtube', 'pinterest'].forEach((p) => {
+      opts.push({ value: p, label: platformLabel(p) + (z ? ' (via Zernio)' : ' (needs Zernio key)'), disabled: !z });
+    });
+    opts.push({ value: 'twitter', label: postingState.x.posting ? 'X (Twitter) (paid per post)' : 'X (Twitter) (off: costs money)', disabled: !z || !postingState.x.posting });
+    return opts;
+  }
+
+  function renderPostingCard() {
+    const status = document.getElementById('postingStatusText');
+    const list = document.getElementById('postingAccounts');
+    const connectBox = document.getElementById('postingConnect');
+    const pill = document.getElementById('postingPill');
+    const select = document.getElementById('postingPlatformSelect');
+    const meta = document.getElementById('postingMeta');
+    if (!status) return;
+    renderXImportMeta();
+    if (!syncEnabled() || backendAvailable !== true) {
+      status.textContent = 'Turn on sync (above) first. Connected accounts belong to the shared workspace, so your team can post from them too.';
+      if (connectBox) connectBox.style.display = 'none';
+      if (list) list.innerHTML = '';
+      if (pill) { pill.textContent = 'Not connected'; pill.className = 'sync-pill'; }
+      return;
+    }
+    const accounts = postingState.accounts;
+    if (pill) {
+      pill.textContent = accounts.length ? accounts.length + ' connected' : 'Not connected';
+      pill.className = 'sync-pill' + (accounts.length ? ' on' : '');
+    }
+    const zernioLine = postingState.providers.zernio
+      ? 'Threads, LinkedIn, Facebook, Instagram, TikTok, YouTube and Pinterest connect through Zernio (2 accounts free).'
+      : 'Bluesky works now. To add Threads, LinkedIn, Instagram and more, the owner adds a free Zernio key (see POSTING-SETUP.md).';
+    status.textContent = (accounts.length ? 'Drafts can now be posted from the Drafts tab. ' : 'Connect an account to post drafts straight from Posterix. ') + zernioLine
+      + (postingState.warning ? ' (' + postingState.warning + ')' : '');
+    if (connectBox) connectBox.style.display = '';
+    if (select) {
+      const current = select.value || 'bluesky';
+      select.innerHTML = postingOptions().map((o) => `<option value="${escapeHtml(o.value)}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</option>`).join('');
+      const still = postingOptions().find((o) => o.value === current && !o.disabled);
+      select.value = still ? current : 'bluesky';
+    }
+    updatePostingConnectForm();
+    if (meta) meta.textContent = postingState.dailyCap ? `${postingState.postedToday} of ${postingState.dailyCap} posts today` : '';
+    if (list) {
+      list.innerHTML = accounts.map((a) => `
+        <div class="account-card">
+          <div class="account-card-top">
+            <div>
+              <span class="account-platform">${escapeHtml(a.label || platformLabel(a.platform))}</span>
+              <p class="account-handle">${escapeHtml(a.username ? '@' + String(a.username).replace(/^@/, '') : (a.displayName || 'Connected account'))}</p>
+              <p class="small-muted" style="margin-top:8px;">${a.provider === 'bluesky' ? 'Direct, free' : 'Via Zernio'}${a.platform === 'twitter' ? ' · X charges per post' : ''}${NEEDS_MEDIA.includes(a.platform) ? ' · needs a picture or video' : ''}</p>
+            </div>
+            <span class="conn-badge ${a.needsReconnect ? 'conn-not_connected' : 'conn-connected'}">${a.needsReconnect ? 'Reconnect' : 'Connected'}</span>
+          </div>
+          <div class="account-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-posting-disconnect="${escapeHtml(a.id)}">Disconnect</button>
+          </div>
+        </div>`).join('');
+      list.querySelectorAll('[data-posting-disconnect]').forEach((btn) => {
+        btn.addEventListener('click', () => disconnectPostingAccount(btn.getAttribute('data-posting-disconnect')));
+      });
+    }
+  }
+
+  function updatePostingConnectForm() {
+    const select = document.getElementById('postingPlatformSelect');
+    const fields = document.getElementById('blueskyFields');
+    const hint = document.getElementById('postingPlatformHint');
+    const btn = document.getElementById('postingConnectBtn');
+    const p = select ? select.value : 'bluesky';
+    if (fields) fields.style.display = p === 'bluesky' ? '' : 'none';
+    if (btn) btn.textContent = p === 'bluesky' ? 'Connect Bluesky' : 'Connect ' + platformLabel(p);
+    if (hint) {
+      hint.textContent = p === 'bluesky' ? 'Free with no limits from Posterix. Posts go out the moment you confirm.'
+        : p === 'twitter' ? 'Needs a card on Zernio. X bills about $0.015 a post, $0.20 with a link.'
+        : NEEDS_MEDIA.includes(p) ? 'You sign in on ' + platformLabel(p) + '\'s own page. Posts there need a picture or video, which comes next.'
+        : 'You sign in on ' + platformLabel(p) + '\'s own page. Uses one of Zernio\'s 2 free accounts.';
+    }
+  }
+
+  async function connectPosting() {
+    const select = document.getElementById('postingPlatformSelect');
+    const platform = select ? select.value : 'bluesky';
+    if (!syncEnabled()) { showToast('Turn on sync first.', 'error'); return; }
+    if (platform === 'bluesky') {
+      const handleEl = document.getElementById('blueskyHandleInput');
+      const passEl = document.getElementById('blueskyPasswordInput');
+      const identifier = (handleEl ? handleEl.value : '').trim();
+      const appPassword = (passEl ? passEl.value : '').trim();
+      if (!identifier || !appPassword) { showToast('Add your Bluesky handle and an app password.', 'error'); return; }
+      const btn = document.getElementById('postingConnectBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const r = await gmailPost('/api/social/bluesky', { identifier, appPassword });
+        if (r.ok) {
+          if (passEl) passEl.value = '';
+          showToast('Bluesky connected as @' + (r.payload.account && r.payload.account.username || identifier) + '.', 'success');
+          await refreshPostingStatus();
+        } else {
+          showToast(r.payload.error || 'Could not connect Bluesky.', 'error');
+        }
+      } catch (e) {
+        showToast('Could not reach the server.', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      return;
+    }
+    await syncNow(true);
+    const back = location.origin + location.pathname;
+    window.location.href = gmailUrl('/api/social/connect?platform=' + encodeURIComponent(platform) + '&return=' + encodeURIComponent(back));
+  }
+
+  async function disconnectPostingAccount(id) {
+    const a = postingState.accounts.find((x) => x.id === id);
+    if (!a) return;
+    if (!window.confirm(`Disconnect ${a.label || platformLabel(a.platform)}${a.username ? ' @' + a.username : ''}? Posterix will stop posting to it.`)) return;
+    const r = await gmailPost('/api/social/disconnect', { accountId: id });
+    showToast(r.ok ? 'Disconnected.' : (r.payload.error || 'Could not disconnect right now.'), r.ok ? 'success' : 'error');
+    refreshPostingStatus();
+  }
+
+  function handleSocialReturn() {
+    const params = new URLSearchParams(location.search);
+    const result = params.get('social');
+    if (!result) return;
+    params.delete('social');
+    const qs = params.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+    const messages = {
+      connected: ['Account connected. You can post drafts to it now.', 'success'],
+      cancelled: ['The account was not connected.', 'error'],
+      expired: ['That sign-in link expired. Press Connect again.', 'error'],
+      'not-configured': ['Zernio is not set up on this server yet.', 'error'],
+      'x-off': ['Posting to X is switched off because it costs money.', 'error'],
+      'x-needs-card': ['Connecting X needs a card on Zernio, because X charges per post. Nothing was charged.', 'error'],
+      'needs-card': ['Zernio\'s 2 free accounts are used. Disconnect one, or add a card on Zernio. Nothing was charged.', 'error'],
+      error: ['Could not connect that account. Try again.', 'error']
+    };
+    const m = messages[result] || messages.error;
+    if (initTabs.activate) initTabs.activate('accounts', { scroll: false });
+    showToast(m[0], m[1]);
+  }
+
+  // ----- Publishing from a draft -----
+  function compactNumber(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'm';
+    if (v >= 1e4) return Math.round(v / 1e3) + 'k';
+    if (v >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    return String(v);
+  }
+  function statsLine(s) {
+    if (!s) return '';
+    const parts = [];
+    const add = (v, one, many) => { if (typeof v === 'number') parts.push(compactNumber(v) + ' ' + (v === 1 ? one : many)); };
+    add(s.impressions, 'impression', 'impressions');
+    add(s.views, 'view', 'views');
+    add(s.engagements, 'engagement', 'engagements');
+    add(s.likes, 'like', 'likes');
+    if (typeof s.reposts === 'number') { add(s.reposts, 'repost', 'reposts'); add(s.shares, 'share', 'shares'); }
+    else add(s.shares, 'repost', 'reposts');
+    add(s.comments, 'reply', 'replies');
+    add(s.replies, 'reply', 'replies');
+    add(s.clicks, 'click', 'clicks');
+    add(s.urlClicks, 'link click', 'link clicks');
+    return parts.join(' · ');
+  }
+
+  function renderDraftPostingHtml(draft) {
+    const posts = Array.isArray(draft.posts) ? draft.posts : [];
+    const rows = posts.map((p) => {
+      const label = platformLabel(p.platform) + (p.handle ? ' @' + String(p.handle).replace(/^@/, '') : '');
+      const when = p.status === 'scheduled' && p.scheduledFor ? 'Scheduled for ' + new Date(p.scheduledFor).toLocaleString() : (p.status === 'failed' ? 'Failed' : 'Posted');
+      const link = p.url ? ` · <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">View post</a>` : '';
+      const stats = p.stats ? ' · ' + escapeHtml(statsLine(p.stats)) : '';
+      const err = p.status === 'failed' && p.error ? ': ' + escapeHtml(p.error) : '';
+      return `<p class="draft-post-row ${p.status === 'failed' ? 'is-failed' : ''}"><strong>${escapeHtml(when)}</strong> to ${escapeHtml(label)}${err}${link}${stats}</p>`;
+    });
+    if (draft.xStats) {
+      rows.push(`<p class="draft-post-row"><strong>X, from your export</strong>${draft.xStats.url ? ` · <a href="${escapeHtml(draft.xStats.url)}" target="_blank" rel="noopener">View post</a>` : ''} · ${escapeHtml(statsLine(draft.xStats))}</p>`);
+    }
+    const canPublish = postingState.available && postingState.accounts.length && draft.status !== 'skip';
+    const hasPublished = posts.some((p) => p.status === 'published');
+    const actions = [];
+    if (canPublish && openPublishPanel !== draft.id) actions.push(`<button class="btn btn-primary btn-sm" type="button" data-action="publish-open" data-id="${escapeHtml(draft.id)}">${hasPublished ? 'Post again' : 'Post'}</button>`);
+    if (postingState.available && hasPublished) actions.push(`<button class="btn btn-ghost btn-sm" type="button" data-action="stats" data-id="${escapeHtml(draft.id)}" ${postingBusy['stats-' + draft.id] ? 'disabled' : ''}>Refresh stats</button>`);
+    let panel = '';
+    if (canPublish && openPublishPanel === draft.id) {
+      const zernioAny = postingState.accounts.some((a) => a.provider === 'zernio');
+      panel = `
+        <div class="publish-panel" data-publish-panel="${escapeHtml(draft.id)}">
+          <p class="small-muted" style="margin:0 0 8px;">Post to:</p>
+          <div class="publish-targets">
+            ${postingState.accounts.map((a) => {
+              const blocked = NEEDS_MEDIA.includes(a.platform) || a.needsReconnect;
+              return `<label class="publish-target ${blocked ? 'is-off' : ''}"><input type="checkbox" value="${escapeHtml(a.id)}" ${blocked ? 'disabled' : (a.platform === 'twitter' ? '' : 'checked')}> ${escapeHtml(a.label || platformLabel(a.platform))}${a.username ? ' @' + escapeHtml(String(a.username).replace(/^@/, '')) : ''}${a.platform === 'twitter' ? ' <span class="small-muted">(paid)</span>' : ''}${NEEDS_MEDIA.includes(a.platform) ? ' <span class="small-muted">(needs media)</span>' : ''}</label>`;
+            }).join('')}
+          </div>
+          ${zernioAny ? `<div class="field mt-16"><label>When</label><input class="input" type="datetime-local" data-publish-when value="${escapeHtml(draft.scheduledDate ? draft.scheduledDate + 'T09:00' : '')}"><p class="field-hint">Leave empty to post now. Scheduling works for Zernio accounts; Bluesky posts go out right away.</p></div>` : ''}
+          <div class="draft-actions mt-16">
+            <button class="btn btn-primary btn-sm" type="button" data-action="publish-go" data-id="${escapeHtml(draft.id)}" ${postingBusy['pub-' + draft.id] ? 'disabled' : ''}>${postingBusy['pub-' + draft.id] ? 'Posting...' : 'Confirm and post'}</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="publish-close" data-id="${escapeHtml(draft.id)}">Cancel</button>
+          </div>
+        </div>`;
+    }
+    if (!rows.length && !actions.length && !panel) return '';
+    return `<div class="draft-posting">${rows.join('')}${actions.length ? `<div class="draft-actions">${actions.join('')}</div>` : ''}${panel}</div>`;
+  }
+
+  function wireDraftPosting(container) {
+    container.querySelectorAll('[data-action="publish-open"]').forEach((el) => el.addEventListener('click', () => { openPublishPanel = el.getAttribute('data-id'); renderDraftsList(); }));
+    container.querySelectorAll('[data-action="publish-close"]').forEach((el) => el.addEventListener('click', () => { openPublishPanel = ''; renderDraftsList(); }));
+    container.querySelectorAll('[data-action="publish-go"]').forEach((el) => el.addEventListener('click', () => publishDraftFromPanel(el.getAttribute('data-id'))));
+    container.querySelectorAll('[data-action="stats"]').forEach((el) => el.addEventListener('click', () => refreshDraftStats(el.getAttribute('data-id'), false)));
+  }
+
+  async function publishDraftFromPanel(draftId) {
+    const draft = data.drafts.find((d) => d.id === draftId);
+    const panel = document.querySelector(`[data-publish-panel="${CSS.escape(draftId)}"]`);
+    if (!draft || !panel || postingBusy['pub-' + draftId]) return;
+    const ids = Array.from(panel.querySelectorAll('input[type="checkbox"]:checked')).map((i) => i.value);
+    const targets = postingState.accounts.filter((a) => ids.includes(a.id));
+    if (!targets.length) { showToast('Pick at least one account.', 'error'); return; }
+    const whenEl = panel.querySelector('[data-publish-when]');
+    const when = whenEl && whenEl.value ? new Date(whenEl.value) : null;
+    if (when && !(when.getTime() > Date.now() + 60000)) { showToast('Pick a time in the future, or leave it empty to post now.', 'error'); return; }
+    const xCount = targets.filter((a) => a.platform === 'twitter').length;
+    const xCost = xCount * (draftHasLink(draft.content) ? X_LINK_POST_USD : X_POST_USD);
+    const lines = [
+      (when ? 'Schedule this post for ' + when.toLocaleString() + '?' : 'Post this now?'),
+      '',
+      'To: ' + targets.map((a) => (a.label || platformLabel(a.platform)) + (a.username ? ' @' + a.username : '')).join(', '),
+      '',
+      String(draft.content || '').slice(0, 240) + (String(draft.content || '').length > 240 ? '...' : '')
+    ];
+    if (xCount) lines.push('', `X fees: about $${xCost.toFixed(3)}${draftHasLink(draft.content) ? ' (posts with a link cost $0.20 each on X)' : ''}.`);
+    if (!window.confirm(lines.join('\n'))) return;
+    postingBusy['pub-' + draftId] = true;
+    renderDraftsList();
+    try {
+      await syncNow(true); // the server posts the latest text
+      const r = await gmailPost('/api/social/publish', { draftId, accountIds: ids, scheduledFor: when ? when.toISOString() : '', confirmCost: xCount > 0 });
+      await syncNow(true);
+      const results = (r.payload && r.payload.results) || [];
+      const failed = results.filter((x) => x.status === 'failed');
+      if (r.ok) {
+        openPublishPanel = '';
+        const done = results.length - failed.length;
+        showToast(failed.length
+          ? `${done} posted, ${failed.length} failed: ${failed[0].error || 'see the draft'}`
+          : (when ? 'Scheduled on ' : 'Posted to ') + done + ' account' + (done === 1 ? '' : 's') + '.', failed.length ? 'error' : 'success');
+        postingState.postedToday += done;
+      } else {
+        showToast((r.payload && r.payload.error) || 'Nothing was posted.', 'error');
+      }
+    } catch (e) {
+      showToast('Could not reach the server. Nothing was posted.', 'error');
+    } finally {
+      delete postingBusy['pub-' + draftId];
+      renderDraftsList();
+      renderPostingCard();
+    }
+  }
+
+  async function refreshDraftStats(draftId, silent) {
+    if (postingBusy['stats-' + draftId]) return;
+    postingBusy['stats-' + draftId] = true;
+    if (!silent) renderDraftsList();
+    try {
+      const r = await gmailPost('/api/social/stats', { draftId });
+      if (r.ok && r.payload.updated) await syncNow(true);
+      if (!silent) {
+        const xSkipped = r.ok && (r.payload.skipped || []).includes('x');
+        showToast(!r.ok ? (r.payload.error || 'Could not refresh stats.')
+          : r.payload.updated ? 'Stats updated.'
+          : xSkipped ? 'X stats come from your X analytics upload (Accounts), which is free.'
+          : 'No new numbers yet. Stats refresh at most every 30 minutes.', r.ok ? 'success' : 'error');
+      }
+    } catch (e) {
+      if (!silent) showToast('Could not refresh stats right now.', 'error');
+    } finally {
+      delete postingBusy['stats-' + draftId];
+      renderDraftsList();
+    }
+  }
+
+  // ----- Free X stats: X's own analytics export -----
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], field = '', quoted = false;
+    const s = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (quoted) {
+        if (c === '"') { if (s[i + 1] === '"') { field += '"'; i++; } else quoted = false; }
+        else field += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && s[i + 1] === '\n') i++;
+        row.push(field); field = '';
+        if (row.some((v) => v !== '')) rows.push(row);
+        row = [];
+      } else field += c;
+    }
+    row.push(field);
+    if (row.some((v) => v !== '')) rows.push(row);
+    return rows;
+  }
+
+  const X_EXPORT_COLUMNS = {
+    postId: ['post id', 'tweet id', 'id'],
+    url: ['post link', 'tweet permalink', 'permalink', 'link'],
+    text: ['post text', 'tweet text', 'text'],
+    date: ['date', 'time', 'created at'],
+    impressions: ['impressions'],
+    engagements: ['engagements'],
+    likes: ['likes'],
+    replies: ['replies'],
+    reposts: ['reposts', 'retweets'],
+    bookmarks: ['bookmarks'],
+    shares: ['shares'],
+    profileVisits: ['profile visits', 'user profile clicks'],
+    urlClicks: ['url clicks'],
+    newFollows: ['new follows', 'follows']
+  };
+  const X_NUMBER_FIELDS = ['impressions', 'engagements', 'likes', 'replies', 'reposts', 'bookmarks', 'shares', 'profileVisits', 'urlClicks', 'newFollows'];
+
+  function parseXExport(text) {
+    const rows = parseCsv(text);
+    if (rows.length < 2) return [];
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    const col = {};
+    Object.keys(X_EXPORT_COLUMNS).forEach((k) => {
+      const i = header.findIndex((h) => X_EXPORT_COLUMNS[k].includes(h));
+      if (i >= 0) col[k] = i;
+    });
+    if (col.impressions === undefined || (col.postId === undefined && col.url === undefined && col.text === undefined)) return null;
+    return rows.slice(1).map((r) => {
+      const out = {};
+      Object.keys(col).forEach((k) => { out[k] = String(r[col[k]] == null ? '' : r[col[k]]).trim(); });
+      X_NUMBER_FIELDS.forEach((k) => { if (k in out) out[k] = Number(String(out[k]).replace(/[^0-9.\-]/g, '')) || 0; });
+      if (!out.postId && out.url) { const m = out.url.match(/status\/(\d+)/); if (m) out.postId = m[1]; }
+      if (out.postId) out.postId = out.postId.replace(/[^0-9]/g, '');
+      return out;
+    }).filter((r) => r.postId || r.text);
+  }
+
+  function matchKey(text) {
+    return String(text || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 60);
+  }
+
+  function importXAnalyticsText(text) {
+    const parsed = parseXExport(text);
+    if (parsed === null) return { error: 'That file does not look like X\'s analytics export (no Impressions column).' };
+    const now = new Date().toISOString();
+    let matched = 0;
+    const byId = {};
+    data.postStats.forEach((s) => { byId[s.id] = s; });
+    parsed.forEach((row) => {
+      const id = 'x_' + (row.postId || matchKey(row.text).replace(/[^a-z0-9]/g, '').slice(0, 40));
+      const rec = { ...(byId[id] || {}), ...row, id, platform: 'twitter', source: 'x-export', importedAt: now, updatedAt: now };
+      if (!byId[id]) data.postStats.push(rec); else Object.assign(byId[id], rec);
+      byId[id] = rec;
+      // Match to a draft: by the post id Posterix got when posting, else by the opening words.
+      const key = matchKey(row.text);
+      const draft = data.drafts.find((d) => (d.posts || []).some((p) => p.platform === 'twitter' && row.postId && (p.postId === row.postId || String(p.url || '').indexOf('/status/' + row.postId) !== -1)))
+        || data.drafts.find((d) => d.xStats && row.postId && d.xStats.postId === row.postId)
+        || (key.length >= 20 ? data.drafts.find((d) => { const k = matchKey(d.content); return k.length >= 20 && (k.startsWith(key.slice(0, 40)) || key.startsWith(k.slice(0, 40))); }) : null);
+      if (draft) {
+        const s = { source: 'x-export', at: now, postId: row.postId || '', url: row.url || (row.postId ? 'https://x.com/i/status/' + row.postId : '') };
+        X_NUMBER_FIELDS.forEach((k) => { if (typeof row[k] === 'number') s[k] = row[k]; });
+        draft.xStats = s;
+        draft.updatedAt = now;
+        matched += 1;
+      }
+    });
+    saveData();
+    return { rows: parsed.length, matched };
+  }
+
+  function renderXImportMeta() {
+    const meta = document.getElementById('xImportMeta');
+    if (!meta) return;
+    const rows = (data.postStats || []).filter((s) => s.platform === 'twitter');
+    if (!rows.length) { meta.textContent = 'No X export uploaded yet.'; return; }
+    const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+    const last = rows.reduce((m, r) => (r.importedAt > m ? r.importedAt : m), '');
+    meta.textContent = `${rows.length} X posts · ${compactNumber(sum('impressions'))} impressions · ${compactNumber(sum('engagements'))} engagements${last ? ' · updated ' + new Date(last).toLocaleDateString() : ''}`;
+  }
+
+  function initPosting() {
+    const select = document.getElementById('postingPlatformSelect');
+    const btn = document.getElementById('postingConnectBtn');
+    const file = document.getElementById('xAnalyticsFile');
+    if (select) select.addEventListener('change', updatePostingConnectForm);
+    if (btn) btn.addEventListener('click', connectPosting);
+    if (file) file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const r = importXAnalyticsText(String(reader.result || ''));
+        file.value = '';
+        if (r.error) { showToast(r.error, 'error'); return; }
+        showToast(`Imported ${r.rows} X post${r.rows === 1 ? '' : 's'}; ${r.matched} matched to drafts.`, 'success');
+        renderXImportMeta();
+        renderDraftsList();
+      };
+      reader.readAsText(f);
+    });
+    renderPostingCard();
+    handleSocialReturn();
+  }
+
+  // --------------------------------------------------
+  // Today console: headline numbers, tabbed line chart, weekly bars
+  // --------------------------------------------------
+  const consoleState = { metric: 'drafts', range: 14, points: null, pickedWeek: -1 };
+  const CONSOLE_METRICS = {
+    drafts:  { title: 'Drafts written', sub: 'Every draft you save, day by day', unit: ['draft', 'drafts'], dates: () => (data.drafts || []).map((d) => d.createdAt) },
+    sent:    { title: 'Messages sent', sub: 'Messages marked sent from your outbox', unit: ['message', 'messages'], dates: () => (data.outbox || []).filter((m) => m.status === 'sent').map((m) => m.sentAt || m.updatedAt) },
+    replies: { title: 'Replies', sub: 'People who wrote back to a sent message', unit: ['reply', 'replies'], dates: () => (data.outbox || []).map((m) => m.repliedAt) },
+    leads:   { title: 'New leads', sub: 'Leads added to your pipeline', unit: ['lead', 'leads'], dates: () => (data.leads || []).map((l) => l.createdAt) }
+  };
+  function consoleDayIndex(dateLike, today0) {
+    const t = Date.parse(dateLike || '');
+    if (!Number.isFinite(t)) return null;
+    const d = new Date(t); d.setHours(0, 0, 0, 0);
+    return Math.round((today0 - d.getTime()) / 86400000); // 0 = today
+  }
+  function consoleCounts(metric, days) {
+    const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    const counts = new Array(days).fill(0);
+    CONSOLE_METRICS[metric].dates().forEach((v) => {
+      const i = consoleDayIndex(v, today0.getTime());
+      if (i !== null && i >= 0 && i < days) counts[days - 1 - i] += 1;
+    });
+    return counts; // oldest first
+  }
+  function consoleShortDate(daysAgo) {
+    const d = new Date(); d.setDate(d.getDate() - daysAgo);
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  }
+  function renderConsoleLine(animate) {
+    const wrap = document.getElementById('consoleLineChart');
+    if (!wrap) return;
+    const svg = wrap.querySelector('svg');
+    const { metric, range } = consoleState;
+    const counts = consoleCounts(metric, range);
+    const W = Math.max(240, wrap.clientWidth || 600), H = wrap.clientHeight || 210;
+    const padL = 30, padR = 8, padT = 10, padB = 24;
+    const max = Math.max(4, ...counts);
+    const nice = Math.ceil(max / 4) * 4;
+    const x = (i) => padL + (i * (W - padL - padR)) / Math.max(1, range - 1);
+    const y = (v) => padT + (1 - v / nice) * (H - padT - padB);
+    const target = counts.map((v, i) => [x(i), y(v)]);
+    const total = counts.reduce((a, b) => a + b, 0);
+    wrap.classList.toggle('has-data', total > 0);
+
+    // Static parts: grid + labels
+    let g = '';
+    for (let k = 0; k <= 4; k++) {
+      const v = (nice / 4) * k, yy = y(v);
+      g += `<line class="grid-line" x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}"/>`;
+      g += `<text class="axis-label" x="0" y="${yy + 4}">${v}</text>`;
+    }
+    const ticks = range <= 14 ? [range - 1, Math.round((range - 1) / 2), 0] : [range - 1, 28, 14, 0];
+    ticks.forEach((daysAgo) => {
+      const i = range - 1 - daysAgo;
+      const anchor = i === 0 ? 'start' : (i === range - 1 ? 'end' : 'middle');
+      g += `<text class="axis-label" x="${x(i)}" y="${H - 4}" text-anchor="${anchor}">${daysAgo === 0 ? 'Today' : consoleShortDate(daysAgo)}</text>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = g + '<path class="area"/><path class="line"/><circle class="dot" r="4"/>';
+    const area = svg.querySelector('.area'), line = svg.querySelector('.line'), dot = svg.querySelector('.dot');
+    const base = y(0);
+    function draw(pts) {
+      // smooth curve (monotone-ish) through points
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        const cx = (x0 + x1) / 2;
+        d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+      }
+      line.setAttribute('d', d);
+      area.setAttribute('d', `${d} L${pts[pts.length - 1][0]},${base} L${pts[0][0]},${base} Z`);
+      dot.setAttribute('cx', pts[pts.length - 1][0]);
+      dot.setAttribute('cy', pts[pts.length - 1][1]);
+    }
+    const from = (consoleState.points && consoleState.points.length === target.length) ? consoleState.points : target.map(([px]) => [px, base]);
+    consoleState.points = target;
+    if (!animate || prefersReducedMotion()) { draw(target); return; }
+    cancelAnimationFrame(renderConsoleLine._raf);
+    const t0 = performance.now(), dur = 520;
+    (function step(now) {
+      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      draw(target.map(([tx, ty], i) => [tx, from[i][1] + (ty - from[i][1]) * e]));
+      if (p < 1) renderConsoleLine._raf = requestAnimationFrame(step);
+    })(t0);
+  }
+  function renderConsoleBars() {
+    const box = document.getElementById('consoleBarChart');
+    const read = document.getElementById('consoleBarsRead');
+    if (!box) return;
+    const m = CONSOLE_METRICS[consoleState.metric];
+    const daily = consoleCounts(consoleState.metric, 56); // 8 weeks, oldest first
+    const weeks = [];
+    for (let w = 0; w < 8; w++) weeks.push(daily.slice(w * 7, w * 7 + 7).reduce((a, b) => a + b, 0));
+    const max = Math.max(1, ...weeks);
+    if (box.children.length !== 8) {
+      box.innerHTML = weeks.map((_, i) => `<button type="button" class="bar${i === 7 ? ' is-current' : ''}" role="listitem"><span class="bar-fill" style="height:0%"></span><span class="bar-label"></span></button>`).join('');
+      Array.from(box.children).forEach((el, i) => el.addEventListener('click', () => {
+        consoleState.pickedWeek = consoleState.pickedWeek === i ? -1 : i;
+        renderConsoleBars();
+      }));
+    }
+    Array.from(box.children).forEach((el, i) => {
+      const weeksAgo = 7 - i;
+      const label = weeksAgo === 0 ? 'This week' : `Week of ${consoleShortDate(weeksAgo * 7 + 6)}`;
+      el.querySelector('.bar-label').textContent = weeksAgo === 0 ? 'Now' : (() => { const d = new Date(); d.setDate(d.getDate() - (weeksAgo * 7 + 6)); return String(d.getDate()); })();
+      el.setAttribute('aria-label', `${label}: ${weeks[i]} ${weeks[i] === 1 ? m.unit[0] : m.unit[1]}`);
+      el.classList.toggle('is-picked', consoleState.pickedWeek === i);
+      requestAnimationFrame(() => { el.querySelector('.bar-fill').style.height = Math.max(3, (weeks[i] / max) * 86) + '%'; });
+    });
+    if (read) {
+      const i = consoleState.pickedWeek;
+      read.textContent = i < 0 ? 'Tap a bar to read it'
+        : `${7 - i === 0 ? 'This week' : 'Week of ' + consoleShortDate((7 - i) * 7 + 6)}: ${weeks[i]} ${weeks[i] === 1 ? m.unit[0] : m.unit[1]}`;
+    }
+  }
+
+  // --------------------------------------------------
+  // Today: greeting banner (with progress ring) and This week strip
+  // --------------------------------------------------
+  function weekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); const wd = (x.getDay() + 6) % 7; x.setDate(x.getDate() - wd); return x; }
+  function renderGreeting() {
+    const now = new Date();
+    const h = now.getHours();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('greetHello', h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
+    const ws = weekStart(now).getTime();
+    const inWeek = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) && t >= ws; };
+    const outbox = data.outbox || [];
+    const sentWeek = outbox.filter((m) => m.status === 'sent' && inWeek(m.sentAt || m.updatedAt)).length;
+    const repliesWeek = outbox.filter((m) => inWeek(m.repliedAt)).length;
+    const due = outbox.filter((m) => isFollowUpDue(m, Date.now())).length;
+    const review = (data.drafts || []).filter((d) => d.status === 'review').length + outbox.filter((m) => m.status === 'draft').length;
+    animateCount(document.getElementById('greetSent'), sentWeek);
+    animateCount(document.getElementById('greetReplies'), repliesWeek);
+    animateCount(document.getElementById('greetDue'), due);
+    const bits = [];
+    if (review) bits.push(`${review} ${review === 1 ? 'item needs' : 'items need'} your review`);
+    if (due) bits.push(`${due} follow-up${due === 1 ? '' : 's'} due`);
+    set('greetTitle', review || due ? 'Your pipeline is moving' : (sentWeek ? 'Nice work this week' : "Here's your day"));
+    set('greetSub', bits.length ? bits.join(' · ') : 'Nothing is waiting on you right now.');
+    // Ring: setup progress until setup is done, then reply rate (last 30 days)
+    const steps = [data.clients.length > 0, data.accounts.length > 0, outbox.length > 0].filter(Boolean).length;
+    let pct, label;
+    if (steps < 3) { pct = Math.round((steps / 3) * 100); label = 'set up'; }
+    else {
+      const since = Date.now() - 30 * 86400000;
+      const sent30 = outbox.filter((m) => m.status === 'sent' && Date.parse(m.sentAt || '') >= since).length;
+      const rep30 = outbox.filter((m) => Date.parse(m.repliedAt || '') >= since).length;
+      pct = sent30 ? Math.min(100, Math.round((rep30 / sent30) * 100)) : 0; label = 'reply rate';
+    }
+    const ring = document.getElementById('greetRing');
+    if (ring) {
+      ring.setAttribute('aria-label', `${pct}% ${label}`);
+      const fill = ring.querySelector('.ring-fill');
+      requestAnimationFrame(() => fill.setAttribute('stroke-dashoffset', String(100 - pct)));
+    }
+    const rv = document.getElementById('greetRingValue');
+    if (rv) { rv.dataset.suffix = '%'; animateCount(rv, pct); }
+    set('greetRingLabel', label);
+  }
+  function renderWeek() {
+    const strip = document.getElementById('weekStrip');
+    const list = document.getElementById('weekList');
+    if (!strip || !list) return;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const ws = weekStart(today);
+    const outbox = data.outbox || [];
+    const dayOf = (v) => { const t = Date.parse(v || ''); if (!Number.isFinite(t)) return -1; const d = new Date(t); d.setHours(0, 0, 0, 0); return Math.round((d - ws) / 86400000); };
+    const activity = new Array(7).fill(0), dueBy = new Array(7).fill(0);
+    (data.drafts || []).forEach((d) => { const i = dayOf(d.createdAt); if (i >= 0 && i < 7) activity[i]++; });
+    outbox.forEach((m) => { if (m.status === 'sent') { const i = dayOf(m.sentAt); if (i >= 0 && i < 7) activity[i]++; } });
+    const dueItems = [];
+    outbox.forEach((m) => {
+      const at = followUpDueAt(m); if (!at) return;
+      const i = Math.max(0, dayOf(new Date(at).toISOString()));
+      if (i < 7) { dueBy[i]++; dueItems.push({ m, at }); }
+    });
+    const ti = Math.round((today - ws) / 86400000);
+    strip.innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(ws); d.setDate(d.getDate() + i);
+      const wd = d.toLocaleDateString(undefined, { weekday: 'short' });
+      const cls = ['day', i === ti ? 'is-today' : '', i < ti ? 'is-past' : ''].join(' ');
+      const dots = (activity[i] ? '<i class="dot-act"></i>' : '') + (dueBy[i] ? '<i class="dot-due"></i>' : '');
+      return `<div class="${cls}" role="listitem" aria-label="${wd} ${d.getDate()}: ${activity[i]} done, ${dueBy[i]} follow-ups due"><span class="day-wd">${wd}</span><span class="day-n">${d.getDate()}</span><span class="day-dots">${dots}</span></div>`;
+    }).join('');
+    dueItems.sort((a, b) => a.at - b.at);
+    if (!dueItems.length) {
+      list.innerHTML = '<li class="week-empty">No follow-ups due this week.</li>';
+    } else {
+      list.innerHTML = dueItems.slice(0, 4).map(({ m, at }) => {
+        const late = at <= Date.now();
+        const when = late ? 'Due now' : new Date(at).toLocaleDateString(undefined, { weekday: 'short' });
+        return `<li><span class="week-item-dot${late ? ' is-late' : ''}"></span><span class="week-item-text">Follow up with <strong>${escapeHtml(m.recipient || 'contact')}</strong></span><span class="week-item-when">${when}</span></li>`;
+      }).join('') + (dueItems.length > 4 ? `<li class="week-more">+${dueItems.length - 4} more in Outbox</li>` : '');
+    }
+  }
+
+  function renderConsole(animate) {
+    const m = CONSOLE_METRICS[consoleState.metric];
+    const r = consoleState.range;
+    const now = consoleCounts(consoleState.metric, r * 2);
+    const cur = now.slice(r).reduce((a, b) => a + b, 0);
+    const prev = now.slice(0, r).reduce((a, b) => a + b, 0);
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('consoleChartTitle', m.title);
+    set('consoleChartSub', m.sub);
+    animateCount(document.getElementById('consoleChartTotal'), cur);
+    let note = `in the last ${r / 7} weeks`;
+    if (prev > 0) { const pct = Math.round(((cur - prev) / prev) * 100); note += ` · ${pct >= 0 ? '+' : ''}${pct}% vs the ${r / 7} before`; }
+    set('consoleChartNote', note);
+    // KPI footnotes
+    set('kpiDraftDelta', '+' + consoleCounts('drafts', 7).reduce((a, b) => a + b, 0));
+    const newLeads = consoleCounts('leads', 7).reduce((a, b) => a + b, 0);
+    set('kpiLeadFoot', newLeads ? `${newLeads} added this week` : 'In your pipeline');
+    renderConsoleLine(animate);
+    renderConsoleBars();
+    renderGreeting();
+    renderWeek();
+  }
+  (function wireConsole() {
+    const metricTabs = document.getElementById('consoleMetricTabs');
+    const rangeTabs = document.getElementById('consoleRangeTabs');
+    function press(group, btn) { group.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn))); }
+    if (metricTabs) metricTabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-metric]'); if (!b) return;
+      press(metricTabs, b); consoleState.metric = b.dataset.metric; consoleState.pickedWeek = -1; renderConsole(true);
+    });
+    if (rangeTabs) rangeTabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-range]'); if (!b) return;
+      press(rangeTabs, b); consoleState.range = Number(b.dataset.range); consoleState.points = null; renderConsole(true);
+    });
+    let t = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { consoleState.points = null; renderConsoleLine(false); }); }, { passive: true });
+  })();
 
   // --------------------------------------------------
   // Render
@@ -4461,6 +5534,7 @@
       setupBar.setAttribute('aria-valuenow', String(stepsDone));
       setupBar.classList.toggle('is-complete', stepsDone === 3);
     }
+    renderConsole(true);
   }
 
   function renderAll() {
@@ -4606,7 +5680,8 @@
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
       initGmail();
-      startSyncLoop().then(afterSyncStart);
+      initPosting();
+      startApp();
     } catch (err) {
       console.error('Posterix init failed', err);
       showToast('Posterix hit a script error. Refresh after the fix.', 'error');
