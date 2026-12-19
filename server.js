@@ -6,6 +6,8 @@
  * Provides:
  * - Static file serving for the Posterix app
  * - Sync API: GET/PUT /api/data?key=YOUR_KEY
+ * - Sign-in and team membership (/api/auth/*, /api/workspaces/*), turned on
+ *   by GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET or RESEND_API_KEY (see LOGINS-SETUP.md)
  * - Sender queue API (for local agent/sender page):
  *    GET  /api/send-queue?key=YOUR_KEY   -> approved messages
  *    POST /api/outbox/update?key=YOUR_KEY { id, status, sendError? } -> update one message
@@ -88,7 +90,10 @@ const fileStore = {
     try { return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null; } catch (e) { return null; }
   },
   put: async (storageKey, text) => {
-    fs.writeFileSync(fileForStorageKey(storageKey), text, 'utf8');
+    // Expiry (third argument) is not enforced here; records carry their own expiresAt.
+    const file = fileForStorageKey(storageKey);
+    if (text === '' || text == null) { try { fs.unlinkSync(file); } catch (e) { /* already gone */ } return; }
+    fs.writeFileSync(file, text, 'utf8');
   }
 };
 const apiModule = import('./lib/api.js');
@@ -96,10 +101,15 @@ const apiModule = import('./lib/api.js');
 async function handleApiRequest(req, res, url) {
   const { handleApi } = await apiModule;
   const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req);
-  const request = new Request(url.toString(), { method: req.method, headers: { 'Content-Type': 'application/json' }, body, redirect: 'manual' });
+  // Pass on what sign-in needs: cookies, where the request came from, and the form type.
+  const fwd = { 'Content-Type': req.headers['content-type'] || 'application/json', 'X-Forwarded-Host': req.headers.host || url.host };
+  ['cookie', 'origin', 'sec-fetch-site'].forEach((name) => { if (req.headers[name]) fwd[name] = req.headers[name]; });
+  const request = new Request(url.toString(), { method: req.method, headers: fwd, body, redirect: 'manual' });
   const response = await handleApi(request, fileStore, process.env);
   const headers = {};
-  response.headers.forEach((value, name) => { headers[name] = value; });
+  response.headers.forEach((value, name) => { if (name !== 'set-cookie') headers[name] = value; });
+  const cookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+  if (cookies.length) headers['Set-Cookie'] = cookies;
   send(res, response.status, Buffer.from(await response.arrayBuffer()), headers);
 }
 

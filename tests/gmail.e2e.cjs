@@ -1,6 +1,6 @@
 // Posterix Gmail sending checks against a mock Google (needs Playwright).
 //   node tests/mock-google.cjs 9090 &
-//   GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test POSTERIX_GOOGLE_MOCK_BASE=http://localhost:9090 \
+//   POSTERIX_AUTH=off GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test POSTERIX_GOOGLE_MOCK_BASE=http://localhost:9090 \
 //     POSTERIX_DAILY_EMAIL_CAP=2 PORT=8081 node server.js &
 //   node tests/gmail.e2e.cjs http://localhost:8081 http://localhost:9090
 const { chromium } = require('playwright');
