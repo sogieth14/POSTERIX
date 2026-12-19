@@ -26,7 +26,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   log(await page.evaluate(() => document.body.classList.contains('ai-on')), 'AI shows as switched on');
 
   // Opener in today's queue
-  await page.click('.tab[data-tab="outreach"]');
+  await page.click('.tab[data-tab="outreach"]:visible, .sb-item[data-sb-tab="outreach"]:visible');
   await page.click('#emptyAddLeadListBtn');
   await page.fill('#listNameInput', 'Studios');
   await page.fill('#listOfferInput', '5 free clips');
@@ -49,7 +49,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   log(/send the 5 clips/.test(await page.inputValue('#outboxMessageInput')), 'Use in a message opens the composer with the draft');
 
   // Campaign brief + caption
-  await page.click('.tab[data-tab="campaigns"]');
+  await page.click('.tab[data-tab="campaigns"]:visible, .sb-item[data-sb-tab="campaigns"]:visible');
   await page.click('#addCampaignBtn');
   await page.selectOption('#campaignTypeInput', 'ugc');
   await page.fill('#campaignNameInput', 'Glow UGC');

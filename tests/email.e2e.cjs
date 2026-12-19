@@ -24,7 +24,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await page.goto(BASE + '/posterix.html');
   await page.waitForTimeout(600);
   const D = () => page.evaluate(() => window.Posterix.getData());
-  const tab = (name) => page.click(`.tab[data-tab="${name}"]`);
+  const tab = (name) => page.click(`.tab[data-tab="${name}"]:visible, .sb-item[data-sb-tab="${name}"]:visible`);
 
   // Lead with an email address.
   await tab('outreach');
