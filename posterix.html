@@ -1487,6 +1487,16 @@ code {
 }
 
 .draft-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.draft-posting { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line-light); border-radius: 12px; display: grid; gap: 6px; }
+.draft-post-row { margin: 0; font-size: 12.5px; color: var(--ink-muted); line-height: 1.5; }
+.draft-post-row strong { color: var(--ink); font-weight: 700; }
+.draft-post-row a { color: var(--accent); font-weight: 600; }
+.draft-post-row.is-failed strong { color: var(--danger-text); }
+.publish-panel { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line-light); }
+.publish-targets { display: flex; flex-wrap: wrap; gap: 8px; }
+.publish-target { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line-light); border-radius: 999px; font-size: 12.5px; cursor: pointer; }
+.publish-target.is-off { opacity: 0.55; cursor: not-allowed; }
+.x-import { padding-top: 16px; border-top: 1px solid var(--line-light); }
 .draft-schedule { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .draft-schedule label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
 
@@ -5256,6 +5266,51 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
           </div>
         </div>
 
+        <div class="card mt-24" id="postingCard">
+          <div class="card-header">
+            <div>
+              <h3>Real posting &amp; stats</h3>
+              <p>Connect accounts so drafts post straight from Posterix, then pull their numbers back in.</p>
+            </div>
+            <span class="sync-pill" id="postingPill">Not connected</span>
+          </div>
+          <div class="card-body">
+            <p class="field-hint" id="postingStatusText" style="margin-top:0;">Checking posting...</p>
+            <div id="postingAccounts" class="accounts-list"></div>
+            <div id="postingConnect" style="display:none;">
+              <div class="form-grid mt-16">
+                <div class="field">
+                  <label for="postingPlatformSelect">Connect a network</label>
+                  <select class="select" id="postingPlatformSelect"></select>
+                  <p class="field-hint" id="postingPlatformHint"></p>
+                </div>
+                <div class="field" id="blueskyFields">
+                  <label for="blueskyHandleInput">Bluesky handle</label>
+                  <input class="input" id="blueskyHandleInput" type="text" autocomplete="off" spellcheck="false" placeholder="yourname.bsky.social">
+                  <label for="blueskyPasswordInput" style="margin-top:10px;">App password</label>
+                  <input class="input" id="blueskyPasswordInput" type="password" autocomplete="off" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx">
+                  <p class="field-hint">Make one in Bluesky under Settings &gt; Privacy and security &gt; App passwords. Never use your main password.</p>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" id="postingConnectBtn" type="button">Connect</button>
+                <span class="meta" id="postingMeta"></span>
+              </div>
+            </div>
+
+            <div class="x-import mt-24">
+              <p class="step-title" style="margin:0 0 4px;">X stats for free: upload X's analytics export</p>
+              <p class="field-hint" style="margin-top:0;">On X, open Analytics, choose the posts view and export the data as a .csv file, then pick it here. Posterix matches each row to the draft it came from. Reading the same numbers through X's API costs money, so this is the default.</p>
+              <div class="form-actions">
+                <label class="btn btn-secondary" for="xAnalyticsFile" style="cursor:pointer;">Upload X analytics (.csv)</label>
+                <input id="xAnalyticsFile" type="file" accept=".csv,text/csv" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
+                <span class="meta" id="xImportMeta"></span>
+              </div>
+            </div>
+            <p class="field-hint mt-16">Every post asks you to confirm first. Bluesky is free. Other networks go through Zernio, which connects 2 accounts free. X charges for every post (about $0.015, or $0.20 with a link), so X stays off until the owner switches it on.</p>
+          </div>
+        </div>
+
         <div class="card mt-24">
           <div class="card-header">
             <div>
@@ -5432,6 +5487,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       campaigns: [],
       campaignItems: [],
       leadLists: [],
+      postStats: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -5527,9 +5583,14 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         content: typeof d.content === 'string' ? d.content : '',
         status: ['review', 'keep', 'edit', 'skip'].includes(d.status) ? d.status : 'review',
         scheduledDate: typeof d.scheduledDate === 'string' ? d.scheduledDate : '',
+        // Real posts made from this draft (filled in by the server) and their stats.
+        posts: Array.isArray(d.posts) ? d.posts.filter((p) => p && typeof p === 'object') : [],
+        publishedAt: typeof d.publishedAt === 'string' ? d.publishedAt : '',
+        xStats: d.xStats && typeof d.xStats === 'object' ? d.xStats : null,
         createdAt: typeof d.createdAt === 'string' ? d.createdAt : new Date().toISOString(),
         updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : new Date().toISOString()
       }));
+    data.postStats = (Array.isArray(data.postStats) ? data.postStats : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string');
 
     // Ensure leads have required fields.
     data.leads = data.leads
@@ -5632,7 +5693,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -8235,6 +8296,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
             </div>
           </div>
           <p class="draft-text">${escapeHtml(draft.content)}</p>
+          ${renderDraftPostingHtml(draft)}
           <div class="draft-footer">
             <div class="draft-schedule">
               <label for="sched-${escapeHtml(draft.id)}">Schedule date</label>
@@ -8268,6 +8330,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     container.querySelectorAll('[data-action="delete"]').forEach((el) => {
       el.addEventListener('click', () => deleteDraft(el.getAttribute('data-id')));
     });
+    wireDraftPosting(container);
 
     staggerChildren(container, 55);
   }
@@ -10118,6 +10181,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 
   async function afterSyncStart() {
     refreshAiStatus();
+    refreshPostingStatus();
     await refreshGmailStatus();
     clearInterval(replyTimer);
     if (gmailState.connected) {
@@ -10156,6 +10220,467 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     handleGmailReturn();
   }
 
+
+  // --------------------------------------------------
+  // Real posting + stats (Bluesky free, Zernio for the rest, X off by default)
+  // --------------------------------------------------
+  const PLATFORM_LABELS = { bluesky: 'Bluesky', instagram: 'Instagram', threads: 'Threads', linkedin: 'LinkedIn', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', pinterest: 'Pinterest', twitter: 'X (Twitter)' };
+  const NEEDS_MEDIA = ['instagram', 'tiktok', 'youtube', 'pinterest'];
+  const X_POST_USD = 0.015;
+  const X_LINK_POST_USD = 0.2;
+  let postingState = { checked: false, available: false, providers: { bluesky: true, zernio: false }, x: { posting: false, stats: false }, accounts: [], postedToday: 0, dailyCap: 0, warning: '' };
+  let postingBusy = {};
+  let openPublishPanel = '';
+
+  function platformLabel(p) { return PLATFORM_LABELS[p] || p || 'Account'; }
+  function draftHasLink(text) { return /https?:\/\/\S+/i.test(String(text || '')); }
+
+  async function refreshPostingStatus() {
+    if (!syncEnabled() || backendAvailable !== true) {
+      postingState = { ...postingState, checked: true, available: false, accounts: [] };
+    } else {
+      try {
+        const res = await fetch(gmailUrl('/api/social/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload && payload.ok) {
+          postingState = {
+            checked: true, available: true,
+            providers: payload.providers || { bluesky: true, zernio: false },
+            x: payload.x || { posting: false, stats: false },
+            accounts: Array.isArray(payload.accounts) ? payload.accounts : [],
+            postedToday: Number(payload.postedToday) || 0,
+            dailyCap: Number(payload.dailyCap) || 0,
+            warning: payload.warning || ''
+          };
+        } else {
+          postingState = { ...postingState, checked: true, available: false, accounts: [] };
+        }
+      } catch (e) {
+        postingState = { ...postingState, checked: true };
+      }
+    }
+    renderPostingCard();
+    renderDraftsList();
+    return postingState;
+  }
+
+  function postingOptions() {
+    const opts = [{ value: 'bluesky', label: 'Bluesky (free, direct)' }];
+    const z = postingState.providers.zernio;
+    ['threads', 'linkedin', 'facebook', 'instagram', 'tiktok', 'youtube', 'pinterest'].forEach((p) => {
+      opts.push({ value: p, label: platformLabel(p) + (z ? ' (via Zernio)' : ' (needs Zernio key)'), disabled: !z });
+    });
+    opts.push({ value: 'twitter', label: postingState.x.posting ? 'X (Twitter) (paid per post)' : 'X (Twitter) (off: costs money)', disabled: !z || !postingState.x.posting });
+    return opts;
+  }
+
+  function renderPostingCard() {
+    const status = document.getElementById('postingStatusText');
+    const list = document.getElementById('postingAccounts');
+    const connectBox = document.getElementById('postingConnect');
+    const pill = document.getElementById('postingPill');
+    const select = document.getElementById('postingPlatformSelect');
+    const meta = document.getElementById('postingMeta');
+    if (!status) return;
+    renderXImportMeta();
+    if (!syncEnabled() || backendAvailable !== true) {
+      status.textContent = 'Turn on sync (above) first. Connected accounts belong to the shared workspace, so your team can post from them too.';
+      if (connectBox) connectBox.style.display = 'none';
+      if (list) list.innerHTML = '';
+      if (pill) { pill.textContent = 'Not connected'; pill.className = 'sync-pill'; }
+      return;
+    }
+    const accounts = postingState.accounts;
+    if (pill) {
+      pill.textContent = accounts.length ? accounts.length + ' connected' : 'Not connected';
+      pill.className = 'sync-pill' + (accounts.length ? ' on' : '');
+    }
+    const zernioLine = postingState.providers.zernio
+      ? 'Threads, LinkedIn, Facebook, Instagram, TikTok, YouTube and Pinterest connect through Zernio (2 accounts free).'
+      : 'Bluesky works now. To add Threads, LinkedIn, Instagram and more, the owner adds a free Zernio key (see POSTING-SETUP.md).';
+    status.textContent = (accounts.length ? 'Drafts can now be posted from the Drafts tab. ' : 'Connect an account to post drafts straight from Posterix. ') + zernioLine
+      + (postingState.warning ? ' (' + postingState.warning + ')' : '');
+    if (connectBox) connectBox.style.display = '';
+    if (select) {
+      const current = select.value || 'bluesky';
+      select.innerHTML = postingOptions().map((o) => `<option value="${escapeHtml(o.value)}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</option>`).join('');
+      const still = postingOptions().find((o) => o.value === current && !o.disabled);
+      select.value = still ? current : 'bluesky';
+    }
+    updatePostingConnectForm();
+    if (meta) meta.textContent = postingState.dailyCap ? `${postingState.postedToday} of ${postingState.dailyCap} posts today` : '';
+    if (list) {
+      list.innerHTML = accounts.map((a) => `
+        <div class="account-card">
+          <div class="account-card-top">
+            <div>
+              <span class="account-platform">${escapeHtml(a.label || platformLabel(a.platform))}</span>
+              <p class="account-handle">${escapeHtml(a.username ? '@' + String(a.username).replace(/^@/, '') : (a.displayName || 'Connected account'))}</p>
+              <p class="small-muted" style="margin-top:8px;">${a.provider === 'bluesky' ? 'Direct, free' : 'Via Zernio'}${a.platform === 'twitter' ? ' · X charges per post' : ''}${NEEDS_MEDIA.includes(a.platform) ? ' · needs a picture or video' : ''}</p>
+            </div>
+            <span class="conn-badge ${a.needsReconnect ? 'conn-not_connected' : 'conn-connected'}">${a.needsReconnect ? 'Reconnect' : 'Connected'}</span>
+          </div>
+          <div class="account-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-posting-disconnect="${escapeHtml(a.id)}">Disconnect</button>
+          </div>
+        </div>`).join('');
+      list.querySelectorAll('[data-posting-disconnect]').forEach((btn) => {
+        btn.addEventListener('click', () => disconnectPostingAccount(btn.getAttribute('data-posting-disconnect')));
+      });
+    }
+  }
+
+  function updatePostingConnectForm() {
+    const select = document.getElementById('postingPlatformSelect');
+    const fields = document.getElementById('blueskyFields');
+    const hint = document.getElementById('postingPlatformHint');
+    const btn = document.getElementById('postingConnectBtn');
+    const p = select ? select.value : 'bluesky';
+    if (fields) fields.style.display = p === 'bluesky' ? '' : 'none';
+    if (btn) btn.textContent = p === 'bluesky' ? 'Connect Bluesky' : 'Connect ' + platformLabel(p);
+    if (hint) {
+      hint.textContent = p === 'bluesky' ? 'Free with no limits from Posterix. Posts go out the moment you confirm.'
+        : p === 'twitter' ? 'Needs a card on Zernio. X bills about $0.015 a post, $0.20 with a link.'
+        : NEEDS_MEDIA.includes(p) ? 'You sign in on ' + platformLabel(p) + '\'s own page. Posts there need a picture or video, which comes next.'
+        : 'You sign in on ' + platformLabel(p) + '\'s own page. Uses one of Zernio\'s 2 free accounts.';
+    }
+  }
+
+  async function connectPosting() {
+    const select = document.getElementById('postingPlatformSelect');
+    const platform = select ? select.value : 'bluesky';
+    if (!syncEnabled()) { showToast('Turn on sync first.', 'error'); return; }
+    if (platform === 'bluesky') {
+      const handleEl = document.getElementById('blueskyHandleInput');
+      const passEl = document.getElementById('blueskyPasswordInput');
+      const identifier = (handleEl ? handleEl.value : '').trim();
+      const appPassword = (passEl ? passEl.value : '').trim();
+      if (!identifier || !appPassword) { showToast('Add your Bluesky handle and an app password.', 'error'); return; }
+      const btn = document.getElementById('postingConnectBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const r = await gmailPost('/api/social/bluesky', { identifier, appPassword });
+        if (r.ok) {
+          if (passEl) passEl.value = '';
+          showToast('Bluesky connected as @' + (r.payload.account && r.payload.account.username || identifier) + '.', 'success');
+          await refreshPostingStatus();
+        } else {
+          showToast(r.payload.error || 'Could not connect Bluesky.', 'error');
+        }
+      } catch (e) {
+        showToast('Could not reach the server.', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      return;
+    }
+    await syncNow(true);
+    const back = location.origin + location.pathname;
+    window.location.href = gmailUrl('/api/social/connect?platform=' + encodeURIComponent(platform) + '&return=' + encodeURIComponent(back));
+  }
+
+  async function disconnectPostingAccount(id) {
+    const a = postingState.accounts.find((x) => x.id === id);
+    if (!a) return;
+    if (!window.confirm(`Disconnect ${a.label || platformLabel(a.platform)}${a.username ? ' @' + a.username : ''}? Posterix will stop posting to it.`)) return;
+    const r = await gmailPost('/api/social/disconnect', { accountId: id });
+    showToast(r.ok ? 'Disconnected.' : (r.payload.error || 'Could not disconnect right now.'), r.ok ? 'success' : 'error');
+    refreshPostingStatus();
+  }
+
+  function handleSocialReturn() {
+    const params = new URLSearchParams(location.search);
+    const result = params.get('social');
+    if (!result) return;
+    params.delete('social');
+    const qs = params.toString();
+    try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+    const messages = {
+      connected: ['Account connected. You can post drafts to it now.', 'success'],
+      cancelled: ['The account was not connected.', 'error'],
+      expired: ['That sign-in link expired. Press Connect again.', 'error'],
+      'not-configured': ['Zernio is not set up on this server yet.', 'error'],
+      'x-off': ['Posting to X is switched off because it costs money.', 'error'],
+      'x-needs-card': ['Connecting X needs a card on Zernio, because X charges per post. Nothing was charged.', 'error'],
+      'needs-card': ['Zernio\'s 2 free accounts are used. Disconnect one, or add a card on Zernio. Nothing was charged.', 'error'],
+      error: ['Could not connect that account. Try again.', 'error']
+    };
+    const m = messages[result] || messages.error;
+    if (initTabs.activate) initTabs.activate('accounts', { scroll: false });
+    showToast(m[0], m[1]);
+  }
+
+  // ----- Publishing from a draft -----
+  function compactNumber(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'm';
+    if (v >= 1e4) return Math.round(v / 1e3) + 'k';
+    if (v >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    return String(v);
+  }
+  function statsLine(s) {
+    if (!s) return '';
+    const parts = [];
+    const add = (v, one, many) => { if (typeof v === 'number') parts.push(compactNumber(v) + ' ' + (v === 1 ? one : many)); };
+    add(s.impressions, 'impression', 'impressions');
+    add(s.views, 'view', 'views');
+    add(s.engagements, 'engagement', 'engagements');
+    add(s.likes, 'like', 'likes');
+    if (typeof s.reposts === 'number') { add(s.reposts, 'repost', 'reposts'); add(s.shares, 'share', 'shares'); }
+    else add(s.shares, 'repost', 'reposts');
+    add(s.comments, 'reply', 'replies');
+    add(s.replies, 'reply', 'replies');
+    add(s.clicks, 'click', 'clicks');
+    add(s.urlClicks, 'link click', 'link clicks');
+    return parts.join(' · ');
+  }
+
+  function renderDraftPostingHtml(draft) {
+    const posts = Array.isArray(draft.posts) ? draft.posts : [];
+    const rows = posts.map((p) => {
+      const label = platformLabel(p.platform) + (p.handle ? ' @' + String(p.handle).replace(/^@/, '') : '');
+      const when = p.status === 'scheduled' && p.scheduledFor ? 'Scheduled for ' + new Date(p.scheduledFor).toLocaleString() : (p.status === 'failed' ? 'Failed' : 'Posted');
+      const link = p.url ? ` · <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">View post</a>` : '';
+      const stats = p.stats ? ' · ' + escapeHtml(statsLine(p.stats)) : '';
+      const err = p.status === 'failed' && p.error ? ': ' + escapeHtml(p.error) : '';
+      return `<p class="draft-post-row ${p.status === 'failed' ? 'is-failed' : ''}"><strong>${escapeHtml(when)}</strong> to ${escapeHtml(label)}${err}${link}${stats}</p>`;
+    });
+    if (draft.xStats) {
+      rows.push(`<p class="draft-post-row"><strong>X, from your export</strong>${draft.xStats.url ? ` · <a href="${escapeHtml(draft.xStats.url)}" target="_blank" rel="noopener">View post</a>` : ''} · ${escapeHtml(statsLine(draft.xStats))}</p>`);
+    }
+    const canPublish = postingState.available && postingState.accounts.length && draft.status !== 'skip';
+    const hasPublished = posts.some((p) => p.status === 'published');
+    const actions = [];
+    if (canPublish && openPublishPanel !== draft.id) actions.push(`<button class="btn btn-primary btn-sm" type="button" data-action="publish-open" data-id="${escapeHtml(draft.id)}">${hasPublished ? 'Post again' : 'Post'}</button>`);
+    if (postingState.available && hasPublished) actions.push(`<button class="btn btn-ghost btn-sm" type="button" data-action="stats" data-id="${escapeHtml(draft.id)}" ${postingBusy['stats-' + draft.id] ? 'disabled' : ''}>Refresh stats</button>`);
+    let panel = '';
+    if (canPublish && openPublishPanel === draft.id) {
+      const zernioAny = postingState.accounts.some((a) => a.provider === 'zernio');
+      panel = `
+        <div class="publish-panel" data-publish-panel="${escapeHtml(draft.id)}">
+          <p class="small-muted" style="margin:0 0 8px;">Post to:</p>
+          <div class="publish-targets">
+            ${postingState.accounts.map((a) => {
+              const blocked = NEEDS_MEDIA.includes(a.platform) || a.needsReconnect;
+              return `<label class="publish-target ${blocked ? 'is-off' : ''}"><input type="checkbox" value="${escapeHtml(a.id)}" ${blocked ? 'disabled' : (a.platform === 'twitter' ? '' : 'checked')}> ${escapeHtml(a.label || platformLabel(a.platform))}${a.username ? ' @' + escapeHtml(String(a.username).replace(/^@/, '')) : ''}${a.platform === 'twitter' ? ' <span class="small-muted">(paid)</span>' : ''}${NEEDS_MEDIA.includes(a.platform) ? ' <span class="small-muted">(needs media)</span>' : ''}</label>`;
+            }).join('')}
+          </div>
+          ${zernioAny ? `<div class="field mt-16"><label>When</label><input class="input" type="datetime-local" data-publish-when value="${escapeHtml(draft.scheduledDate ? draft.scheduledDate + 'T09:00' : '')}"><p class="field-hint">Leave empty to post now. Scheduling works for Zernio accounts; Bluesky posts go out right away.</p></div>` : ''}
+          <div class="draft-actions mt-16">
+            <button class="btn btn-primary btn-sm" type="button" data-action="publish-go" data-id="${escapeHtml(draft.id)}" ${postingBusy['pub-' + draft.id] ? 'disabled' : ''}>${postingBusy['pub-' + draft.id] ? 'Posting...' : 'Confirm and post'}</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="publish-close" data-id="${escapeHtml(draft.id)}">Cancel</button>
+          </div>
+        </div>`;
+    }
+    if (!rows.length && !actions.length && !panel) return '';
+    return `<div class="draft-posting">${rows.join('')}${actions.length ? `<div class="draft-actions">${actions.join('')}</div>` : ''}${panel}</div>`;
+  }
+
+  function wireDraftPosting(container) {
+    container.querySelectorAll('[data-action="publish-open"]').forEach((el) => el.addEventListener('click', () => { openPublishPanel = el.getAttribute('data-id'); renderDraftsList(); }));
+    container.querySelectorAll('[data-action="publish-close"]').forEach((el) => el.addEventListener('click', () => { openPublishPanel = ''; renderDraftsList(); }));
+    container.querySelectorAll('[data-action="publish-go"]').forEach((el) => el.addEventListener('click', () => publishDraftFromPanel(el.getAttribute('data-id'))));
+    container.querySelectorAll('[data-action="stats"]').forEach((el) => el.addEventListener('click', () => refreshDraftStats(el.getAttribute('data-id'), false)));
+  }
+
+  async function publishDraftFromPanel(draftId) {
+    const draft = data.drafts.find((d) => d.id === draftId);
+    const panel = document.querySelector(`[data-publish-panel="${CSS.escape(draftId)}"]`);
+    if (!draft || !panel || postingBusy['pub-' + draftId]) return;
+    const ids = Array.from(panel.querySelectorAll('input[type="checkbox"]:checked')).map((i) => i.value);
+    const targets = postingState.accounts.filter((a) => ids.includes(a.id));
+    if (!targets.length) { showToast('Pick at least one account.', 'error'); return; }
+    const whenEl = panel.querySelector('[data-publish-when]');
+    const when = whenEl && whenEl.value ? new Date(whenEl.value) : null;
+    if (when && !(when.getTime() > Date.now() + 60000)) { showToast('Pick a time in the future, or leave it empty to post now.', 'error'); return; }
+    const xCount = targets.filter((a) => a.platform === 'twitter').length;
+    const xCost = xCount * (draftHasLink(draft.content) ? X_LINK_POST_USD : X_POST_USD);
+    const lines = [
+      (when ? 'Schedule this post for ' + when.toLocaleString() + '?' : 'Post this now?'),
+      '',
+      'To: ' + targets.map((a) => (a.label || platformLabel(a.platform)) + (a.username ? ' @' + a.username : '')).join(', '),
+      '',
+      String(draft.content || '').slice(0, 240) + (String(draft.content || '').length > 240 ? '...' : '')
+    ];
+    if (xCount) lines.push('', `X fees: about $${xCost.toFixed(3)}${draftHasLink(draft.content) ? ' (posts with a link cost $0.20 each on X)' : ''}.`);
+    if (!window.confirm(lines.join('\n'))) return;
+    postingBusy['pub-' + draftId] = true;
+    renderDraftsList();
+    try {
+      await syncNow(true); // the server posts the latest text
+      const r = await gmailPost('/api/social/publish', { draftId, accountIds: ids, scheduledFor: when ? when.toISOString() : '', confirmCost: xCount > 0 });
+      await syncNow(true);
+      const results = (r.payload && r.payload.results) || [];
+      const failed = results.filter((x) => x.status === 'failed');
+      if (r.ok) {
+        openPublishPanel = '';
+        const done = results.length - failed.length;
+        showToast(failed.length
+          ? `${done} posted, ${failed.length} failed: ${failed[0].error || 'see the draft'}`
+          : (when ? 'Scheduled on ' : 'Posted to ') + done + ' account' + (done === 1 ? '' : 's') + '.', failed.length ? 'error' : 'success');
+        postingState.postedToday += done;
+      } else {
+        showToast((r.payload && r.payload.error) || 'Nothing was posted.', 'error');
+      }
+    } catch (e) {
+      showToast('Could not reach the server. Nothing was posted.', 'error');
+    } finally {
+      delete postingBusy['pub-' + draftId];
+      renderDraftsList();
+      renderPostingCard();
+    }
+  }
+
+  async function refreshDraftStats(draftId, silent) {
+    if (postingBusy['stats-' + draftId]) return;
+    postingBusy['stats-' + draftId] = true;
+    if (!silent) renderDraftsList();
+    try {
+      const r = await gmailPost('/api/social/stats', { draftId });
+      if (r.ok && r.payload.updated) await syncNow(true);
+      if (!silent) {
+        const xSkipped = r.ok && (r.payload.skipped || []).includes('x');
+        showToast(!r.ok ? (r.payload.error || 'Could not refresh stats.')
+          : r.payload.updated ? 'Stats updated.'
+          : xSkipped ? 'X stats come from your X analytics upload (Accounts), which is free.'
+          : 'No new numbers yet. Stats refresh at most every 30 minutes.', r.ok ? 'success' : 'error');
+      }
+    } catch (e) {
+      if (!silent) showToast('Could not refresh stats right now.', 'error');
+    } finally {
+      delete postingBusy['stats-' + draftId];
+      renderDraftsList();
+    }
+  }
+
+  // ----- Free X stats: X's own analytics export -----
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], field = '', quoted = false;
+    const s = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (quoted) {
+        if (c === '"') { if (s[i + 1] === '"') { field += '"'; i++; } else quoted = false; }
+        else field += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && s[i + 1] === '\n') i++;
+        row.push(field); field = '';
+        if (row.some((v) => v !== '')) rows.push(row);
+        row = [];
+      } else field += c;
+    }
+    row.push(field);
+    if (row.some((v) => v !== '')) rows.push(row);
+    return rows;
+  }
+
+  const X_EXPORT_COLUMNS = {
+    postId: ['post id', 'tweet id', 'id'],
+    url: ['post link', 'tweet permalink', 'permalink', 'link'],
+    text: ['post text', 'tweet text', 'text'],
+    date: ['date', 'time', 'created at'],
+    impressions: ['impressions'],
+    engagements: ['engagements'],
+    likes: ['likes'],
+    replies: ['replies'],
+    reposts: ['reposts', 'retweets'],
+    bookmarks: ['bookmarks'],
+    shares: ['shares'],
+    profileVisits: ['profile visits', 'user profile clicks'],
+    urlClicks: ['url clicks'],
+    newFollows: ['new follows', 'follows']
+  };
+  const X_NUMBER_FIELDS = ['impressions', 'engagements', 'likes', 'replies', 'reposts', 'bookmarks', 'shares', 'profileVisits', 'urlClicks', 'newFollows'];
+
+  function parseXExport(text) {
+    const rows = parseCsv(text);
+    if (rows.length < 2) return [];
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    const col = {};
+    Object.keys(X_EXPORT_COLUMNS).forEach((k) => {
+      const i = header.findIndex((h) => X_EXPORT_COLUMNS[k].includes(h));
+      if (i >= 0) col[k] = i;
+    });
+    if (col.impressions === undefined || (col.postId === undefined && col.url === undefined && col.text === undefined)) return null;
+    return rows.slice(1).map((r) => {
+      const out = {};
+      Object.keys(col).forEach((k) => { out[k] = String(r[col[k]] == null ? '' : r[col[k]]).trim(); });
+      X_NUMBER_FIELDS.forEach((k) => { if (k in out) out[k] = Number(String(out[k]).replace(/[^0-9.\-]/g, '')) || 0; });
+      if (!out.postId && out.url) { const m = out.url.match(/status\/(\d+)/); if (m) out.postId = m[1]; }
+      if (out.postId) out.postId = out.postId.replace(/[^0-9]/g, '');
+      return out;
+    }).filter((r) => r.postId || r.text);
+  }
+
+  function matchKey(text) {
+    return String(text || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 60);
+  }
+
+  function importXAnalyticsText(text) {
+    const parsed = parseXExport(text);
+    if (parsed === null) return { error: 'That file does not look like X\'s analytics export (no Impressions column).' };
+    const now = new Date().toISOString();
+    let matched = 0;
+    const byId = {};
+    data.postStats.forEach((s) => { byId[s.id] = s; });
+    parsed.forEach((row) => {
+      const id = 'x_' + (row.postId || matchKey(row.text).replace(/[^a-z0-9]/g, '').slice(0, 40));
+      const rec = { ...(byId[id] || {}), ...row, id, platform: 'twitter', source: 'x-export', importedAt: now, updatedAt: now };
+      if (!byId[id]) data.postStats.push(rec); else Object.assign(byId[id], rec);
+      byId[id] = rec;
+      // Match to a draft: by the post id Posterix got when posting, else by the opening words.
+      const key = matchKey(row.text);
+      const draft = data.drafts.find((d) => (d.posts || []).some((p) => p.platform === 'twitter' && row.postId && (p.postId === row.postId || String(p.url || '').indexOf('/status/' + row.postId) !== -1)))
+        || data.drafts.find((d) => d.xStats && row.postId && d.xStats.postId === row.postId)
+        || (key.length >= 20 ? data.drafts.find((d) => { const k = matchKey(d.content); return k.length >= 20 && (k.startsWith(key.slice(0, 40)) || key.startsWith(k.slice(0, 40))); }) : null);
+      if (draft) {
+        const s = { source: 'x-export', at: now, postId: row.postId || '', url: row.url || (row.postId ? 'https://x.com/i/status/' + row.postId : '') };
+        X_NUMBER_FIELDS.forEach((k) => { if (typeof row[k] === 'number') s[k] = row[k]; });
+        draft.xStats = s;
+        draft.updatedAt = now;
+        matched += 1;
+      }
+    });
+    saveData();
+    return { rows: parsed.length, matched };
+  }
+
+  function renderXImportMeta() {
+    const meta = document.getElementById('xImportMeta');
+    if (!meta) return;
+    const rows = (data.postStats || []).filter((s) => s.platform === 'twitter');
+    if (!rows.length) { meta.textContent = 'No X export uploaded yet.'; return; }
+    const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+    const last = rows.reduce((m, r) => (r.importedAt > m ? r.importedAt : m), '');
+    meta.textContent = `${rows.length} X posts · ${compactNumber(sum('impressions'))} impressions · ${compactNumber(sum('engagements'))} engagements${last ? ' · updated ' + new Date(last).toLocaleDateString() : ''}`;
+  }
+
+  function initPosting() {
+    const select = document.getElementById('postingPlatformSelect');
+    const btn = document.getElementById('postingConnectBtn');
+    const file = document.getElementById('xAnalyticsFile');
+    if (select) select.addEventListener('change', updatePostingConnectForm);
+    if (btn) btn.addEventListener('click', connectPosting);
+    if (file) file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const r = importXAnalyticsText(String(reader.result || ''));
+        file.value = '';
+        if (r.error) { showToast(r.error, 'error'); return; }
+        showToast(`Imported ${r.rows} X post${r.rows === 1 ? '' : 's'}; ${r.matched} matched to drafts.`, 'success');
+        renderXImportMeta();
+        renderDraftsList();
+      };
+      reader.readAsText(f);
+    });
+    renderPostingCard();
+    handleSocialReturn();
+  }
 
   // --------------------------------------------------
   // Today console: headline numbers, tabbed line chart, weekly bars
@@ -11190,6 +11715,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
       initGmail();
+      initPosting();
       startApp();
     } catch (err) {
       console.error('Posterix init failed', err);
