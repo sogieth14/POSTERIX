@@ -155,6 +155,7 @@ async function join(page, key) {
   // ---- Delete propagates ----
   await tab(A, 'outbox');
   const before = (await D(B)).outbox.length;
+  await A.waitForTimeout(800); // the page is still gliding to the top; scrolling the button away closes its menu
   await A.click('#outboxList .more-btn >> nth=0');
   await A.click('[data-menu-item="delete"]');
   await A.waitForTimeout(20000);
