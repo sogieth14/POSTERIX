@@ -4106,6 +4106,35 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   .auth-gate.sweep-right .auth-liquid, .auth-gate.sweep-left .auth-liquid { animation-duration: 1ms; }
 }
 
+/* BEGIN CLIENT LINK */
+.client-link { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--line); }
+.client-link[hidden] { display: none; }
+.client-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.client-link-row .input { flex: 1 1 260px; min-width: 0; text-overflow: ellipsis; }
+.client-detail-actions { flex-wrap: wrap; }
+.client-detail-actions a.btn { text-decoration: none; }
+.client-link-meta { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.client-link .btn-sm, .draft-client .btn-sm { min-height: 44px; }
+.result-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; margin-bottom: 8px; }
+.result-row .input { min-width: 0; padding-left: 12px; padding-right: 8px; }
+.result-head { margin-bottom: 4px; font-size: 13px; color: var(--ink-muted); }
+.result-row button { min-width: 44px; padding: 0; }
+.result-list { margin-top: 16px; }
+.result-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.result-saved-main { flex: 1 1 200px; min-width: 0; color: var(--ink-muted); }
+.result-saved-main strong { display: block; color: var(--ink); }
+.agency-logo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.agency-logo-row img { max-width: 128px; max-height: 44px; object-fit: contain; border-radius: 8px; }
+.agency-logo-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.agency-logo-row:focus-within label { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.draft-client { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.draft-client p { margin: 0; flex: 1 1 220px; }
+.draft-client strong { color: var(--ink); }
+.draft-client.is-yes strong { color: var(--success); }
+.draft-client.is-ask strong { color: var(--warn); }
+.draft-client q { display: block; margin-top: 4px; quotes: none; white-space: pre-wrap; color: var(--ink); }
+/* END CLIENT LINK */
+
 </style>
 </head>
 <body>
@@ -4881,6 +4910,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
                 <p id="clientDetailSub">Pick a client from the list, or create a new one.</p>
               </div>
               <div class="client-detail-actions" id="clientDetailActions" style="display:none;">
+                <button class="btn btn-primary btn-sm" id="shareClientBtn" type="button">Share client page</button>
+                <a class="btn btn-secondary btn-sm" id="previewClientBtn" href="client.html" target="_blank" rel="noopener">See what they see</a>
                 <button class="btn btn-secondary btn-sm" id="setActiveClientBtn" type="button">Set as active</button>
                 <button class="btn btn-danger btn-sm" id="deleteClientBtn" type="button">Delete</button>
               </div>
@@ -4972,6 +5003,57 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
                   <span class="meta" id="clientSaveMeta"></span>
                 </div>
               </div>
+
+              <!-- BEGIN CLIENT LINK -->
+              <div id="clientLinkPanel" class="client-link" hidden>
+                <div class="editor-section">
+                  <div class="editor-section-head">
+                    <h4>Client link</h4>
+                    <p>A private page where this client reads their posts, approves them or asks for changes. No account needed.</p>
+                  </div>
+                  <div id="clientLinkBody"></div>
+                </div>
+                <div class="editor-section mt-24">
+                  <div class="editor-section-head">
+                    <h4>Results</h4>
+                    <p>Type in the numbers for a period, or paste them from a spreadsheet. They show on the client's page.</p>
+                  </div>
+                  <div class="form-grid">
+                    <div class="field"><label for="resultFrom">From</label><input class="input input-date" type="date" id="resultFrom"></div>
+                    <div class="field"><label for="resultTo">To</label><input class="input input-date" type="date" id="resultTo"></div>
+                  </div>
+                  <div class="result-row result-head mt-16" aria-hidden="true"><span>What</span><span>This period</span><span>Before</span></div>
+                  <div class="result-rows" id="resultRows"></div>
+                  <button class="btn btn-ghost btn-sm" type="button" id="addResultRowBtn">Add a number</button>
+                  <div class="field mt-16">
+                    <label for="resultNote">Note for the client</label>
+                    <textarea class="textarea" id="resultNote" rows="3" maxlength="2000" placeholder="What went well, and what you are doing next."></textarea>
+                  </div>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="button" id="saveResultBtn">Save results</button>
+                    <button class="btn btn-ghost btn-sm" type="button" id="cancelResultBtn" hidden>Cancel</button>
+                  </div>
+                  <div id="resultList" class="result-list"></div>
+                </div>
+                <div class="editor-section mt-24">
+                  <div class="editor-section-head">
+                    <h4>Your agency on client pages</h4>
+                    <p>The name and logo every client sees at the top of their page.</p>
+                  </div>
+                  <div class="field">
+                    <label for="agencyNameInput">Agency name</label>
+                    <input class="input" id="agencyNameInput" type="text" maxlength="60">
+                  </div>
+                  <div class="agency-logo-row mt-16">
+                    <img id="agencyLogoPreview" alt="Your logo" hidden>
+                    <label class="btn btn-secondary btn-sm" for="agencyLogoInput">Choose logo</label>
+                    <input class="agency-logo-file" id="agencyLogoInput" type="file" accept="image/png,image/jpeg,image/webp">
+                    <button class="btn btn-ghost btn-sm" type="button" id="agencyLogoRemove" hidden>Remove logo</button>
+                  </div>
+                  <div class="form-actions"><button class="btn btn-secondary" type="button" id="saveAgencyBtn">Save name and logo</button></div>
+                </div>
+              </div>
+              <!-- END CLIENT LINK -->
             </div>
           </div>
         </div>
@@ -5488,6 +5570,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       campaignItems: [],
       leadLists: [],
       postStats: [],
+      approvals: [],
+      clientResults: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -5592,6 +5676,9 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       }));
     data.postStats = (Array.isArray(data.postStats) ? data.postStats : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string');
 
+    data.approvals = (Array.isArray(data.approvals) ? data.approvals : []).filter((a) => a && typeof a === 'object' && typeof a.id === 'string').map(normalizeApproval);
+    data.clientResults = (Array.isArray(data.clientResults) ? data.clientResults : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string').map(normalizeClientResult);
+
     // Ensure leads have required fields.
     data.leads = data.leads
       .filter((l) => l && typeof l === 'object')
@@ -5693,7 +5780,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats', 'approvals', 'clientResults'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -6395,6 +6482,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderClientSelects();
     renderClientsList();
     renderClientEditor();
+    renderClientLink();
     renderDraftsHeader();
   }
 
@@ -6467,7 +6555,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const client = getSelectedClient();
     if (!client) return;
 
-    const confirmed = window.confirm(`Delete "${client.name}"? This removes the client and their voice profile. Drafts you already created will stay.`);
+    const confirmed = window.confirm(`Delete "${client.name}"? This removes the client and their voice profile, and closes their private link. Drafts you already created will stay.`);
     if (!confirmed) return;
 
     data.clients = data.clients.filter((c) => c.id !== client.id);
@@ -6480,6 +6568,11 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       selectedClientId = data.activeClientId || (data.clients[0] ? data.clients[0].id : '');
     }
     saveData();
+    if (clientLinkIsOn(client.id)) {
+      // The page is already closed to a deleted client; this also clears the link itself.
+      delete clientLinks.links[client.id];
+      apiJson(clientRoute('revoke'), { body: { clientId: client.id } });
+    }
     renderClients();
     renderToday();
     showToast('Client deleted.', 'success');
@@ -8296,6 +8389,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
             </div>
           </div>
           <p class="draft-text">${escapeHtml(draft.content)}</p>
+          ${renderDraftClientHtml(draft)}
           ${renderDraftPostingHtml(draft)}
           <div class="draft-footer">
             <div class="draft-schedule">
@@ -8331,6 +8425,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       el.addEventListener('click', () => deleteDraft(el.getAttribute('data-id')));
     });
     wireDraftPosting(container);
+    wireDraftClient(container);
 
     staggerChildren(container, 55);
   }
@@ -10182,6 +10277,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   async function afterSyncStart() {
     refreshAiStatus();
     refreshPostingStatus();
+    refreshClientLinks();
     await refreshGmailStatus();
     clearInterval(replyTimer);
     if (gmailState.connected) {
@@ -11581,6 +11677,400 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderToday();
   }
 
+
+  // BEGIN CLIENT LINK
+  // One private page per client (client.html). Links live only on the server
+  // (lib/client-link.js). Posts sent to a client are items in data.approvals,
+  // apart from the draft, so a teammate editing a draft can't lose an answer.
+  // --------------------------------------------------
+  let clientLinks = { ready: false, ok: false, key: '', links: {}, brand: { name: '', logo: '' } };
+  let clientLinkBusy = false;
+  let clientLinkConfirm = '';      // 'reset:<clientId>' or 'revoke:<clientId>' waiting for a second tap
+  let clientLinkPanelFor = '';     // client whose results form is on screen
+  let editingResultId = '';
+  let agencyLogoDraft = null;      // a logo picked but not saved yet
+  const RESULT_LABELS = ['Followers', 'Views', 'Engagements'];
+
+  function normalizeApproval(a) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    return {
+      id: a.id, clientId: str(a.clientId), draftId: str(a.draftId), content: str(a.content), scheduledDate: str(a.scheduledDate),
+      state: ['waiting', 'approved', 'changes', 'withdrawn'].includes(a.state) ? a.state : 'withdrawn',
+      note: str(a.note), answeredBy: str(a.answeredBy), sentAt: str(a.sentAt), answeredAt: str(a.answeredAt), handledAt: str(a.handledAt),
+      createdAt: str(a.createdAt), updatedAt: str(a.updatedAt)
+    };
+  }
+  function normalizeClientResult(r) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    return {
+      id: r.id, clientId: str(r.clientId), from: str(r.from), to: str(r.to), note: str(r.note),
+      numbers: (Array.isArray(r.numbers) ? r.numbers : []).filter((n) => n && typeof n === 'object' && Number.isFinite(n.value))
+        .map((n) => ({ label: str(n.label), value: n.value, previous: Number.isFinite(n.previous) ? n.previous : null })),
+      createdAt: str(r.createdAt), updatedAt: str(r.updatedAt)
+    };
+  }
+
+  // ----- used by the Clear your day stack too -----
+  function clientLinkIsOn(clientId) {
+    return clientLinks.key === settings.workspaceKey && !!clientLinks.links[clientId];
+  }
+  // The newest thing sent to the client for this draft, or null.
+  function draftApproval(draftId) {
+    return (data.approvals || []).filter((a) => a.draftId === draftId && a.state !== 'withdrawn')
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0] || null;
+  }
+  // Sends the draft as it reads now. Anything sent earlier for it is closed.
+  function sendDraftToClient(draftId) {
+    const draft = data.drafts.find((d) => d.id === draftId);
+    if (!draft || !draft.clientId || !String(draft.content || '').trim()) return null;
+    const now = new Date().toISOString();
+    (data.approvals || []).forEach((a) => {
+      if (a.draftId !== draftId || a.state === 'withdrawn') return;
+      if (a.state === 'waiting') a.state = 'withdrawn';
+      else if (a.handledAt) return;
+      else a.handledAt = now;
+      a.updatedAt = now;
+    });
+    const approval = normalizeApproval({
+      id: uid(), clientId: draft.clientId, draftId, content: draft.content, scheduledDate: draft.scheduledDate,
+      state: 'waiting', sentAt: now, createdAt: now, updatedAt: now
+    });
+    data.approvals.push(approval);
+    saveData();
+    renderDraftsList();
+    return approval;
+  }
+  function clientAnswersWaiting() {
+    return (data.approvals || []).filter((a) => (a.state === 'approved' || a.state === 'changes') && !a.handledAt)
+      .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt));
+  }
+  function markClientAnswerHandled(approvalId) {
+    const a = (data.approvals || []).find((x) => x.id === approvalId);
+    if (!a || a.handledAt) return;
+    a.handledAt = a.updatedAt = new Date().toISOString();
+    saveData();
+    renderDraftsList();
+  }
+
+  // ----- on each draft -----
+  function renderDraftClientHtml(draft) {
+    const client = data.clients.find((c) => c.id === draft.clientId);
+    if (!client || draft.status === 'skip') return '';
+    const a = draftApproval(draft.id);
+    const name = escapeHtml(client.name);
+    if ((draft.posts || []).some((p) => p.status === 'published') && !a) return '';
+    if (!a && !clientLinkIsOn(client.id)) return '';
+    const button = (act, label, primary) => `<button class="btn ${primary ? 'btn-secondary' : 'btn-ghost'} btn-sm" type="button" data-action="${act}" data-id="${escapeHtml(draft.id)}">${label}</button>`;
+    if (!a) return `<div class="draft-client"><p>${name} has not seen this post.</p>${button('client-send', 'Send to client', true)}</div>`;
+    const edited = a.content !== draft.content;
+    const by = a.answeredBy ? escapeHtml(a.answeredBy) : name;
+    const when = escapeHtml(agoText(Date.now() - Date.parse(a.answeredAt || a.sentAt)));
+    if (edited) {
+      const was = a.state === 'waiting' ? 'It is off their page until you send the new version.' : (a.state === 'approved' ? `${by} approved the earlier version.` : `${by} asked for changes to the earlier version:`);
+      return `<div class="draft-client is-ask"><p><strong>Changed since you sent it.</strong> ${was}${a.state === 'changes' ? `<q>${escapeHtml(a.note)}</q>` : ''}</p>${button('client-send', 'Send new version', true)}</div>`;
+    }
+    if (a.state === 'waiting') return `<div class="draft-client"><p><strong>Waiting for ${name}.</strong> Sent ${when}.</p>${button('client-withdraw', 'Take back')}</div>`;
+    if (a.state === 'approved') return `<div class="draft-client is-yes"><p><strong>Approved by ${by}</strong> ${when}.</p></div>`;
+    return `<div class="draft-client is-ask"><p><strong>${by} asked for changes</strong> ${when}.<q>${escapeHtml(a.note)}</q></p>${button('edit-for-client', 'Edit text', true)}</div>`;
+  }
+  function wireDraftClient(container) {
+    const on = (act, fn) => container.querySelectorAll(`[data-action="${act}"]`).forEach((el) => el.addEventListener('click', () => fn(el.getAttribute('data-id'))));
+    on('client-send', (id) => {
+      const draft = data.drafts.find((d) => d.id === id);
+      if (sendDraftToClient(id)) {
+        showToast(clientLinkIsOn(draft.clientId) ? 'Sent. It is on the client\'s page now.' : 'Ready, but this client\'s link is off. Turn it on in Clients.', clientLinkIsOn(draft.clientId) ? 'success' : '');
+      }
+    });
+    on('client-withdraw', (id) => {
+      const a = draftApproval(id);
+      if (!a || a.state !== 'waiting') return;
+      a.state = 'withdrawn';
+      a.updatedAt = new Date().toISOString();
+      saveData();
+      renderDraftsList();
+      showToast('Taken back. The client no longer sees it.', 'success');
+    });
+    on('edit-for-client', (id) => editDraftContent(id));
+  }
+
+  // ----- link controls on the client's profile -----
+  const clientRoute = (action) => '/api/client/' + action + '?key=' + encodeURIComponent(settings.workspaceKey);
+
+  async function refreshClientLinks() {
+    if (!syncEnabled()) { clientLinks = { ready: true, ok: false, key: '', links: {}, brand: { name: '', logo: '' } }; renderClientLink(); return; }
+    const key = settings.workspaceKey;
+    if (clientLinks.key !== key) {
+      // Another workspace: forget the last one's links, brand and half-typed name.
+      clientLinks = { ready: false, ok: false, key, links: {}, brand: { name: '', logo: '' } };
+      agencyLogoDraft = null;
+      delete document.getElementById('agencyNameInput').dataset.dirty;
+    }
+    const r = await apiJson(clientRoute('links'));
+    if (key !== settings.workspaceKey) return;
+    const changed = JSON.stringify(Object.keys(clientLinks.links)) !== JSON.stringify(Object.keys(r.payload.links || {}));
+    clientLinks = r.ok
+      ? { ready: true, ok: true, key, links: r.payload.links || {}, brand: r.payload.brand || { name: '', logo: '' } }
+      : { ...clientLinks, ready: true, ok: false };
+    if (r.ok) fillAgency();
+    renderClientLink();
+    if (changed) renderDraftsList();
+  }
+
+  function renderClientLink() {
+    const panel = document.getElementById('clientLinkPanel');
+    const body = document.getElementById('clientLinkBody');
+    if (!panel || !body) return;
+    const client = getSelectedClient();
+    panel.hidden = !client;
+    if (!client) { clientLinkPanelFor = ''; return; }
+    if (clientLinkPanelFor !== client.id) { clientLinkPanelFor = client.id; clientLinkConfirm = ''; resetResultForm(); }
+    renderResultList();
+    const share = document.getElementById('shareClientBtn');
+    share.textContent = clientLinkIsOn(client.id) ? 'Copy client link' : 'Share client page';
+    share.disabled = clientLinkBusy;
+    // A read-only view with the team's own access. It works before a link exists,
+    // cannot answer for the client, and does not count as the client opening it.
+    document.getElementById('previewClientBtn').href = 'client.html#preview=' + encodeURIComponent(client.id);
+
+    const link = clientLinkIsOn(client.id) ? clientLinks.links[client.id] : null;
+    const off = clientLinkBusy ? 'disabled' : '';
+    let html;
+    if (!syncEnabled()) {
+      html = '<p class="client-link-meta">The client link needs sync, because the page is served from your workspace online. Turn sync on in Accounts.</p>';
+    } else if (!clientLinks.ready) {
+      html = '<p class="client-link-meta">Checking the link...</p>';
+    } else if (!clientLinks.ok) {
+      html = '<p class="client-link-meta">The link could not be checked. Look at your connection, then try again.</p><button class="btn btn-secondary btn-sm" type="button" data-link-act="retry">Try again</button>';
+    } else if (!link) {
+      html = `<p class="client-link-meta">They only see posts you send them, results and approved reports, and posts already published. Your outreach, other clients and unsent drafts stay private.</p>
+        <button class="btn btn-primary" type="button" data-link-act="create" ${off}>Create link</button>`;
+    } else {
+      const waiting = data.approvals.filter((a) => {
+        const draft = a.clientId === client.id && a.state === 'waiting' && data.drafts.find((d) => d.id === a.draftId);
+        return draft && draft.content === a.content;
+      }).length;
+      const seen = link.lastSeenAt ? 'Last opened ' + agoText(Date.now() - Date.parse(link.lastSeenAt)) + '.' : 'Not opened yet.';
+      const confirming = clientLinkConfirm.split(':')[1] === client.id ? clientLinkConfirm.split(':')[0] : '';
+      html = `<div class="client-link-row">
+          <input class="input" type="text" readonly value="${escapeHtml(link.url)}" aria-label="Private link for ${escapeHtml(client.name)}" id="clientLinkUrl">
+          <button class="btn btn-primary" type="button" data-link-act="copy">Copy link</button>
+        </div>
+        <p class="client-link-meta">${waiting ? waiting + (waiting === 1 ? ' post is' : ' posts are') + ' waiting for their answer. ' : ''}${escapeHtml(seen)} Anyone with this link can open the page.</p>`;
+      html += confirming
+        ? `<div class="client-link-row"><p class="client-link-meta" style="margin:0;flex:1 1 220px;">${confirming === 'reset' ? 'The current link stops working at once, and you send the client the new one.' : 'The page closes at once. Answers you already have are kept.'}</p>
+            <button class="btn btn-danger btn-sm" type="button" data-link-act="${confirming}-yes" ${off}>${confirming === 'reset' ? 'Replace link' : 'Turn off'}</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-link-act="cancel">Keep it</button></div>`
+        : `<div class="client-link-row"><button class="btn btn-ghost btn-sm" type="button" data-link-act="reset">Replace link</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-link-act="revoke">Turn off</button></div>`;
+    }
+    if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  }
+
+  async function onClientLinkAction(act) {
+    const client = getSelectedClient();
+    if (!client || clientLinkBusy) return;
+    if (act === 'copy') { copyText(clientLinks.links[client.id].url, 'Link copied. Send it to ' + client.name + '.'); return; }
+    if (act === 'retry') { refreshClientLinks(); return; }
+    if (act === 'cancel') { clientLinkConfirm = ''; renderClientLink(); return; }
+    if (act === 'reset' || act === 'revoke') { clientLinkConfirm = act + ':' + client.id; renderClientLink(); return; }
+    clientLinkBusy = true;
+    clientLinkConfirm = '';
+    renderClientLink();
+    // The server checks the client exists, so make sure a new one has arrived.
+    if (act === 'create') await syncNow(true);
+    const r = act === 'revoke-yes'
+      ? await apiJson(clientRoute('revoke'), { body: { clientId: client.id } })
+      : await apiJson(clientRoute('create'), { body: { clientId: client.id, reset: act === 'reset-yes' } });
+    clientLinkBusy = false;
+    if (r.ok) {
+      if (act === 'revoke-yes') delete clientLinks.links[client.id];
+      else clientLinks.links[client.id] = r.payload.link;
+      showToast(act === 'revoke-yes' ? 'Link turned off.' : (act === 'create' ? 'Link created. Copy it and send it to ' + client.name + '.' : 'New link ready. The old one no longer works.'), 'success');
+    } else {
+      showToast(r.payload.error || 'That did not work. Try again.', 'error');
+    }
+    renderClientLink();
+    renderDraftsList();
+  }
+
+  async function shareClientPage() {
+    const client = getSelectedClient();
+    if (!client) return;
+    if (clientLinkIsOn(client.id)) { onClientLinkAction('copy'); return; }
+    if (!syncEnabled()) showToast('Turn sync on in Accounts first. The client page is served from your workspace online.', 'error');
+    else await onClientLinkAction('create');
+    document.getElementById('clientLinkPanel').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  // ----- results typed in or pasted -----
+  function parseResultNumber(raw) {
+    const text = String(raw || '').trim().replace(/[,\s%]/g, '');
+    const m = /^(-?\d*\.?\d+)([kmb])?$/i.exec(text);
+    return m ? Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || '').toLowerCase()] || 1) * 100) / 100 : null;
+  }
+  function addResultRow(n) {
+    const rows = document.getElementById('resultRows');
+    if (!rows || rows.children.length >= 12) { if (rows) showToast('Up to 12 numbers fit in one update.'); return null; }
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    const v = (x) => (x == null ? '' : escapeHtml(String(x)));
+    row.innerHTML = `<input class="input" type="text" maxlength="40" data-r="label" aria-label="What it measures" placeholder="e.g. Followers" value="${v(n && n.label)}">
+      <input class="input" type="text" inputmode="decimal" data-r="value" aria-label="Number for this period" placeholder="0" value="${v(n && n.value)}">
+      <input class="input" type="text" inputmode="decimal" data-r="previous" aria-label="Number for the period before" placeholder="0" value="${v(n && n.previous)}">
+      <button class="btn btn-ghost btn-sm" type="button" data-r="remove" aria-label="Remove this number">&times;</button>`;
+    rows.appendChild(row);
+    return row;
+  }
+  function clientResultsFor(clientId) {
+    return (data.clientResults || []).filter((r) => r.clientId === clientId).sort((a, b) => b.to.localeCompare(a.to));
+  }
+  function resetResultForm(result) {
+    const rows = document.getElementById('resultRows');
+    if (!rows) return;
+    editingResultId = result ? result.id : '';
+    const last = clientResultsFor(clientLinkPanelFor)[0];
+    const now = new Date();
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    document.getElementById('resultFrom').value = result ? result.from : iso(new Date(now.getFullYear(), now.getMonth(), 1));
+    document.getElementById('resultTo').value = result ? result.to : iso(now);
+    document.getElementById('resultNote').value = result ? result.note : '';
+    document.getElementById('cancelResultBtn').hidden = !result;
+    document.getElementById('saveResultBtn').textContent = result ? 'Save changes' : 'Save results';
+    rows.innerHTML = '';
+    // A new update starts from the last one, so only the new numbers need typing.
+    const start = result ? result.numbers : last ? last.numbers.map((n) => ({ label: n.label, previous: n.value })) : RESULT_LABELS.map((label) => ({ label }));
+    start.forEach(addResultRow);
+  }
+  function saveResult() {
+    const client = getSelectedClient();
+    if (!client) return;
+    const from = document.getElementById('resultFrom').value;
+    const to = document.getElementById('resultTo').value;
+    if (!from || !to || from > to) { showToast('Check the dates: "From" should come before "To".', 'error'); return; }
+    const numbers = [];
+    for (const row of document.querySelectorAll('#resultRows .result-row')) {
+      const get = (k) => row.querySelector(`[data-r="${k}"]`).value.trim();
+      if (!get('value')) continue;
+      const value = parseResultNumber(get('value'));
+      const previous = get('previous') ? parseResultNumber(get('previous')) : null;
+      if (!get('label') || value === null || (get('previous') && previous === null)) {
+        showToast(!get('label') ? 'Give every number a name.' : `"${get('label')}" needs a plain number, such as 1200 or 1.2k.`, 'error');
+        row.querySelector(!get('label') ? '[data-r="label"]' : value === null ? '[data-r="value"]' : '[data-r="previous"]').focus();
+        return;
+      }
+      numbers.push({ label: get('label'), value, previous });
+    }
+    if (!numbers.length) { showToast('Fill in at least one number.', 'error'); return; }
+    const now = new Date().toISOString();
+    const old = data.clientResults.find((r) => r.id === editingResultId);
+    const saved = normalizeClientResult({ id: old ? old.id : uid(), clientId: client.id, from, to, numbers, note: document.getElementById('resultNote').value.trim(), createdAt: old ? old.createdAt : now, updatedAt: now });
+    if (old) data.clientResults[data.clientResults.indexOf(old)] = saved; else data.clientResults.push(saved);
+    saveData();
+    resetResultForm();
+    renderResultList();
+    showToast(clientLinkIsOn(client.id) ? 'Results saved. They are on the client\'s page.' : 'Results saved. The client sees them once their link is on.', 'success');
+  }
+  function renderResultList() {
+    const box = document.getElementById('resultList');
+    if (!box) return;
+    box.innerHTML = clientResultsFor(clientLinkPanelFor).map((r) => `
+      <div class="result-saved">
+        <p class="result-saved-main"><strong>${escapeHtml(formatDisplayDate(r.from))} to ${escapeHtml(formatDisplayDate(r.to))}</strong>${escapeHtml(r.numbers.map((n) => n.label + ' ' + formatCount(n.value)).join(', '))}</p>
+        <button class="btn btn-ghost btn-sm" type="button" data-result-act="edit" data-id="${escapeHtml(r.id)}">Edit</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-result-act="delete" data-id="${escapeHtml(r.id)}">Delete</button>
+      </div>`).join('');
+  }
+  function onResultPaste(event) {
+    const text = (event.clipboardData || window.clipboardData).getData('text');
+    const lines = text.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split(l.includes('\t') ? '\t' : ';'));
+    const parsed = lines.map((c) => ({ label: (c[0] || '').trim(), value: parseResultNumber(c[1]), previous: parseResultNumber(c[2]) })).filter((n) => n.label && n.value !== null);
+    if (!parsed.length) return;   // ordinary text: let the browser paste it
+    event.preventDefault();
+    document.getElementById('resultRows').innerHTML = '';
+    parsed.slice(0, 12).forEach(addResultRow);
+    showToast(Math.min(parsed.length, 12) + ' numbers pasted. Check them, then save.', 'success');
+  }
+
+  // ----- agency name and logo -----
+  function showAgencyLogo(src) {
+    const img = document.getElementById('agencyLogoPreview');
+    img.hidden = !src;
+    if (src) img.src = src; else img.removeAttribute('src');
+    document.getElementById('agencyLogoRemove').hidden = !src;
+  }
+  function fillAgency() {
+    const name = document.getElementById('agencyNameInput');
+    if (!name || document.activeElement === name || name.dataset.dirty || agencyLogoDraft !== null) return;
+    name.value = clientLinks.brand.name || '';
+    showAgencyLogo(clientLinks.brand.logo);
+  }
+  // Shrinks the logo on this device, so it loads quickly on the client's page.
+  async function pickAgencyLogo(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, 384 / img.naturalWidth, 120 / img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      agencyLogoDraft = canvas.toDataURL('image/png');
+      showAgencyLogo(agencyLogoDraft);
+    } catch (e) {
+      showToast('That picture could not be read. Use a PNG, JPG or WebP file.', 'error');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  async function saveAgency() {
+    if (!syncEnabled()) { showToast('Turn sync on in Accounts first.', 'error'); return; }
+    const name = document.getElementById('agencyNameInput');
+    const r = await apiJson(clientRoute('brand'), { body: { name: name.value, logo: agencyLogoDraft !== null ? agencyLogoDraft : clientLinks.brand.logo } });
+    if (!r.ok) { showToast(r.payload.error || 'Could not save. Try again.', 'error'); return; }
+    clientLinks.brand = r.payload.brand;
+    agencyLogoDraft = null;
+    delete name.dataset.dirty;
+    fillAgency();
+    showToast('Saved. Every client page shows it now.', 'success');
+  }
+
+  function initClientLink() {
+    const panel = document.getElementById('clientLinkPanel');
+    if (!panel) return;
+    const on = (id, type, fn) => document.getElementById(id).addEventListener(type, fn);
+    on('shareClientBtn', 'click', shareClientPage);
+    on('clientLinkBody', 'click', (e) => { const b = e.target.closest('[data-link-act]'); if (b) onClientLinkAction(b.dataset.linkAct); });
+    on('clientLinkBody', 'focusin', (e) => { if (e.target.id === 'clientLinkUrl') e.target.select(); });
+    on('addResultRowBtn', 'click', () => { const row = addResultRow(); if (row) row.querySelector('input').focus(); });
+    on('resultRows', 'click', (e) => { const b = e.target.closest('[data-r="remove"]'); if (b) b.closest('.result-row').remove(); });
+    on('resultRows', 'paste', onResultPaste);
+    on('saveResultBtn', 'click', saveResult);
+    on('cancelResultBtn', 'click', () => resetResultForm());
+    on('resultList', 'click', (e) => {
+      const b = e.target.closest('[data-result-act]');
+      if (!b) return;
+      const result = data.clientResults.find((r) => r.id === b.dataset.id);
+      if (!result) return;
+      if (b.dataset.resultAct === 'edit') { resetResultForm(result); document.getElementById('resultFrom').scrollIntoView({ block: 'center' }); return; }
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Delete for good'; return; }
+      data.clientResults = data.clientResults.filter((r) => r.id !== result.id);
+      recordDeletion(result.id);
+      if (editingResultId === result.id) resetResultForm();
+      saveData();
+      renderResultList();
+      showToast('Results deleted.', 'success');
+    });
+    on('agencyNameInput', 'input', (e) => { e.target.dataset.dirty = '1'; });
+    on('agencyLogoInput', 'change', (e) => { pickAgencyLogo(e.target.files[0]); e.target.value = ''; });
+    on('agencyLogoRemove', 'click', () => { agencyLogoDraft = ''; showAgencyLogo(''); });
+    on('saveAgencyBtn', 'click', saveAgency);
+    document.addEventListener('posterix:tab', (e) => { if (e.detail === 'clients' || e.detail === 'drafts') refreshClientLinks(); });
+  }
+  // END CLIENT LINK
+
   // --------------------------------------------------
   // Interface chrome (sticky header + dock alignment)
   // --------------------------------------------------
@@ -11716,6 +12206,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
       initGmail();
       initPosting();
+      initClientLink();
       startApp();
     } catch (err) {
       console.error('Posterix init failed', err);
