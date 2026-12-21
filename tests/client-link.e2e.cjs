@@ -3,6 +3,7 @@
 //   node tests/client-link.e2e.cjs http://localhost:8083 [folder for screenshots]
 const { chromium } = require('playwright');
 const path = require('path');
+const fs = require('fs');
 const BASE = process.argv[2] || 'http://localhost:8083';
 const SHOTS = process.argv[3] || '';
 const KEY = 'client-e2e-' + Date.now();
@@ -34,6 +35,13 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
     reports: [{ id: 'w1', clientId: 'c1', from: '2026-12-14', to: '2026-12-20', text: 'Your post about the Ethiopian beans did best this week. People asked where to buy it, so next week starts with a post that answers that.', status: 'approved', createdAt: now, updatedAt: now }]
   };
   await fetch(`${BASE}/api/data?key=${KEY}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: seed }) });
+
+  // Accounts from the results dashboard: one of the client's own, one competitor.
+  const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  fs.writeFileSync(path.join(__dirname, '..', 'posterix-data-~results_' + KEY + '_c1.json'), JSON.stringify({
+    profiles: [{ id: 'x1', kind: 'own', platform: 'linkedin', handle: 'marlow' }, { id: 'x3', kind: 'own', platform: 'facebook', handle: 'marlow' }, { id: 'x2', kind: 'competitor', platform: 'linkedin', handle: 'SECRET-RIVAL' }],
+    followers: { x1: { [daysAgo(28)]: 2200, [daysAgo(12)]: 2280, [daysAgo(1)]: 2415 }, x3: { [daysAgo(28)]: 5200, [daysAgo(1)]: 5120 }, x2: { [daysAgo(1)]: 9 } }
+  }));
 
   await app.goto(BASE + '/posterix.html');
   await app.waitForTimeout(600);
@@ -100,7 +108,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await phone.goto(url);
   await phone.waitForSelector('#approveBtn');
   log(!requested.some((u) => u.includes(url.split('#')[1])), 'The secret is never part of a requested address');
-  log((await phone.textContent('#headline')) === '3 posts are waiting for your yes', 'Client sees three posts waiting', await phone.textContent('#headline'));
+  log((await phone.textContent('#view h1')) === '3 posts are waiting for your yes', 'Client sees three posts waiting', await phone.textContent('#view h1'));
   log(!/SECRET/.test(await phone.content()), 'Nothing private is on the page');
   log((await phone.textContent('#agencyName')) === 'North Studio' && await phone.isVisible('#agencyLogo'), 'Agency name and logo show');
   log(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No sideways scrolling on a phone');
@@ -112,14 +120,14 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await phone.waitForSelector('.stamp');
   await phone.waitForTimeout(300);
   await shot(phone, 'client-phone-stamp');
-  await phone.waitForFunction(() => /^2 posts/.test(document.getElementById('headline').textContent));
+  await phone.waitForFunction(() => /^2 posts/.test(document.querySelector('#view h1').textContent));
   await phone.click('#askBtn');
   await phone.click('#sendNote');
   log(await phone.isVisible('.problem'), 'Asking for changes needs a note');
-  await phone.fill('#noteInput', 'Take out the bit about lids. <img src=x onerror=alert(1)>');
+  await phone.fill('textarea[id^="f-note-"]', 'Take out the bit about lids. <img src=x onerror=alert(1)>');
   await shot(phone, 'client-phone-changes');
   await phone.click('#sendNote');
-  await phone.waitForFunction(() => /^One post/.test(document.getElementById('headline').textContent));
+  await phone.waitForFunction(() => /^One post/.test(document.querySelector('#view h1').textContent));
 
   // Desktop view of the same page
   const desk = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 })).newPage();
@@ -130,6 +138,60 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await shot(desk, 'client-desktop', { fullPage: true });
   await desk.emulateMedia({ colorScheme: 'dark' });
   await shot(desk, 'client-desktop-dark', { fullPage: true });
+
+  // Client: comment without deciding, ask for a post with a photo, look at the other pages
+  await phone.fill('textarea[id^="f-comment-"]', 'Could this one go out in the morning?');
+  await phone.click('.sheet .say button');
+  await phone.waitForSelector('.sheet .said .is-me');
+  log(/^One post/.test(await phone.textContent('#view h1')), 'A comment does not answer the post');
+  await phone.click('[data-tab="requests"]');
+  await phone.setInputFiles('#filePick', path.join(__dirname, '..', 'icon-512.png'));
+  await phone.waitForSelector('.file:has-text("ready to send")');
+  await phone.fill('#f-wish', 'Can we do a post about the cardamom bun?');
+  await phone.click('[data-key="when-day"]');
+  await phone.click('.when .cal-day:not(:disabled):not(.is-out) >> nth=-1');
+  await shot(phone, 'client-phone-request', { fullPage: true });
+  await phone.click('#sendWish');
+  await phone.waitForSelector('.request:has-text("cardamom bun")');
+  log(/icon-512\.jpg/.test(await phone.textContent('.request')) && /Needed by/.test(await phone.textContent('.request')), 'A request goes out with its photo and day', await phone.textContent('.request'));
+  await phone.click('[data-tab="calendar"]');
+  log((await phone.$$('.cal-main .cal-day.has-any')).length > 0, 'The calendar shows the client\'s posts');
+  await phone.click('[data-tab="results"]');
+  await phone.waitForSelector('.chart svg');
+  const seenText = await phone.textContent('#view');
+  log(/LinkedIn/.test(seenText) && !/SECRET/.test(seenText), 'Results compare the client\'s own accounts and leave competitors out');
+  log(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Results fit a phone');
+  await shot(phone, 'client-phone-results', { fullPage: true });
+  await phone.evaluate(() => { window.print = () => { window.printed = document.title; }; });
+  await phone.click('#reportBtn');
+  await phone.click('#savePdf');
+  log(/^Marlow Coffee \d{4}-/.test(await phone.evaluate(() => window.printed)), 'The report opens and saves under the client\'s name');
+  await phone.click('#reportDialog [aria-label="Close"]');
+  await phone.click('[data-tab="posts"]');
+
+  // Agency: the request and the comment arrive, with the photo
+  await tab('clients');
+  await app.waitForSelector('.inbox-item:has-text("cardamom bun") img', { timeout: 20000 });
+  await app.waitForFunction(() => [...document.querySelectorAll('.inbox-files img')].every((i) => i.naturalWidth > 0));
+  log(/commented on a post/.test(await app.textContent('#clientInboxBody')), 'Requests, comments and photos reach the agency');
+  await app.evaluate(() => window.scrollTo(0, 0));
+  await shot(app, 'app-inbox');
+  await app.fill('.inbox-item:has-text("morning") [data-client-reply]', 'Yes, moved to 8am.');
+  await app.click('.inbox-item:has-text("morning") [data-inbox="reply"]');
+  await app.click('.inbox-item:has-text("cardamom bun") [data-inbox="draft"]');
+  await app.waitForTimeout(600);
+  const made = (await D()).drafts.find((d) => /cardamom/.test(d.content));
+  log(!!made && made.clientId === 'c1' && /^\d{4}-/.test(made.scheduledDate), 'A request becomes a draft with its day');
+  await app.keyboard.press('Escape');
+  await app.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await app.waitForTimeout(3000);
+  await phone.reload();
+  await phone.waitForSelector('.said li:not(.is-me)');
+  log(/moved to 8am/.test(await phone.textContent('.sheet')), 'The reply shows on the client\'s page');
+  await phone.click('[data-tab="requests"]');
+  log(/Being made/.test(await phone.textContent('.request')), 'The client sees the request is being made');
+  await phone.click('[data-tab="posts"]');
+  await tab('drafts');
 
   // Agency: answers arrive on their own
   await app.waitForFunction(() => window.Posterix.getData().approvals.filter((a) => a.answeredAt).length === 2, null, { timeout: 20000 });
@@ -142,9 +204,9 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   // Client changes their mind
   await phone.click('.row .link:text("Change my answer")');
   await phone.waitForSelector('#approveBtn');
-  log((await phone.textContent('#headline')) === 'Change your answer', 'Client can change an answer');
+  log((await phone.textContent('#view h1')) === 'Change your answer', 'Client can change an answer');
   await phone.click('#approveBtn');
-  await phone.waitForFunction(() => /^One post/.test(document.getElementById('headline').textContent));
+  await phone.waitForFunction(() => /^One post/.test(document.querySelector('#view h1').textContent));
 
   // Offline: the stamp comes off and the post stays
   await phone.context().setOffline(true);
@@ -157,10 +219,10 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await app.click('[data-action="client-withdraw"][data-id="d3"]');
   await app.waitForTimeout(2500);
   await phone.click('#approveBtn');
-  await phone.waitForFunction(() => document.getElementById('headline').textContent === 'You are all caught up');
-  log(/updated this post/.test(await phone.textContent('#subline')), 'A post taken back cannot be approved', await phone.textContent('#subline'));
+  await phone.waitForFunction(() => document.querySelector('#view h1').textContent === 'You are all caught up');
+  log(/updated this post/.test(await phone.textContent('.greet-sub')), 'A post taken back cannot be approved', await phone.textContent('.greet-sub'));
   await phone.reload();
-  await phone.waitForSelector('#record section');
+  await phone.waitForSelector('.rows .row');
   await shot(phone, 'client-phone-done', { fullPage: true });
 
   // Replace, then turn off

@@ -68,6 +68,24 @@ function start(port) {
         if (key) state.idem[key] = out;
         return send(res, 201, out);
       }
+      if (p === '/api/v1/analytics' && !url.searchParams.get('postId')) {
+        // List mode: one post every other day, busier in the last 30 days.
+        const posts = [];
+        for (let i = 1; i < 80; i += 2) {
+          posts.push({
+            _id: 'ext' + i, latePostId: null, platform: 'linkedin', publishedAt: new Date(Date.now() - i * 864e5).toISOString(),
+            platformPostUrl: 'https://linkedin.example/p/' + i, content: i === 5 ? 'We rebuilt our onboarding in public. Here is every step.' : 'Weekly note ' + i, mediaType: i % 4 === 1 ? 'image' : 'text',
+            analytics: { impressions: i < 30 ? 900 : 700, views: 0, likes: i === 5 ? 200 : i < 30 ? 30 : 20, comments: 4, shares: 1, clicks: 3 }
+          });
+        }
+        return send(res, 200, { posts, pagination: { page: 1, limit: 100, total: posts.length, pages: 1 } });
+      }
+      if (p === '/api/v1/accounts/follower-stats') {
+        const id = url.searchParams.get('accountIds');
+        const stats = [];
+        for (let i = 60; i >= 0; i -= 1) stats.push({ date: new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), followers: 2400 - i * 4 });
+        return send(res, 200, { accounts: [{ _id: id, currentFollowers: 2400 }], stats: { [id]: stats } });
+      }
       if (p === '/api/v1/analytics') {
         return send(res, 200, { postId: url.searchParams.get('postId'), analytics: { impressions: 1200, likes: 40, comments: 5, shares: 3, clicks: 9 } });
       }
@@ -96,6 +114,26 @@ function start(port) {
       const rkey = 'rk' + (++n);
       state.bskyPosts.push(json);
       return send(res, 200, { uri: 'at://' + json.repo + '/app.bsky.feed.post/' + rkey, cid: 'cid' });
+    }
+    if (p === '/xrpc/app.bsky.actor.getProfile') {
+      const actor = url.searchParams.get('actor');
+      if (actor.startsWith('missing')) return send(res, 400, { error: 'InvalidRequest', message: 'Profile not found' });
+      return send(res, 200, { handle: actor, displayName: actor.startsWith('rival') ? 'Rival Labs' : 'Acme', followersCount: actor.startsWith('rival') ? 9100 : 840 });
+    }
+    if (p === '/xrpc/app.bsky.feed.getAuthorFeed') {
+      const actor = url.searchParams.get('actor');
+      const rival = actor.startsWith('rival');
+      const feed = [];
+      for (let i = 1; i < 70; i += rival ? 1 : 3) {
+        feed.push({ post: {
+          uri: 'at://did:plc:x/app.bsky.feed.post/' + (rival ? 'r' : 'a') + i, author: { handle: actor },
+          record: { text: rival ? 'Chart of the day ' + i + ': what moved and why' : 'Update ' + i, createdAt: new Date(Date.now() - i * 864e5).toISOString() },
+          embed: rival ? { $type: 'app.bsky.embed.images#view' } : undefined,
+          likeCount: rival ? 60 : i < 30 ? 8 : 14, replyCount: 2, repostCount: 1, quoteCount: 0
+        } });
+      }
+      feed.push({ reason: { $type: 'app.bsky.feed.defs#reasonRepost' }, post: { uri: 'at://other/post/1', record: { text: 'Someone else', createdAt: new Date().toISOString() }, likeCount: 99999 } });
+      return send(res, 200, { feed });
     }
     if (p === '/xrpc/app.bsky.feed.getPosts') {
       return send(res, 200, { posts: [{ uri: url.searchParams.get('uris'), likeCount: 12, repostCount: 2, quoteCount: 1, replyCount: 4 }] });

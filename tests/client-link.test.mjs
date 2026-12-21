@@ -58,6 +58,10 @@ const workspace = () => ({
     { id: 'r1', clientId: 'c1', from: '2026-12-01', to: '2026-12-21', note: 'Good month', numbers: [{ label: 'Followers', value: 1200, previous: 1000 }], ...at },
     { id: 'r2', clientId: 'c2', from: '2026-12-01', to: '2026-12-21', note: 'PRIVATE-OTHER-RESULT', numbers: [], ...at }
   ],
+  clientMessages: [
+    { id: 'm1', clientId: 'c2', kind: 'request', from: 'client', text: 'PRIVATE-OTHER-REQUEST', ...at },
+    { id: 'm2', clientId: 'c2', kind: 'comment', from: 'client', draftId: 'd1', text: 'PRIVATE-OTHER-COMMENT', ...at }
+  ],
   reports: [
     { id: 'w1', clientId: 'c1', from: '2026-12-14', to: '2026-12-20', text: 'A good week', status: 'approved', ...at },
     { id: 'w2', clientId: 'c1', from: '2026-12-14', to: '2026-12-20', text: 'PRIVATE-UNAPPROVED', status: 'review', ...at },
@@ -94,7 +98,7 @@ await test('the client sees their own shared things and nothing private', async 
   assert.deepEqual(r.json.published[0].stats, { likes: 3 });
   assert.equal(r.json.results.length, 1);
   assert.deepEqual(r.json.reports.map((x) => x.text), ['A good week']);
-  assert.deepEqual(Object.keys(r.json).sort(), ['agency', 'answered', 'client', 'ok', 'published', 'reports', 'results', 'waiting']);
+  assert.deepEqual(Object.keys(r.json).sort(), ['accounts', 'agency', 'answered', 'client', 'ok', 'published', 'reports', 'requests', 'results', 'uploads', 'waiting']);
 });
 
 await test('links that are not web addresses are dropped', () => {
@@ -161,6 +165,113 @@ await test('the client can change their mind until the team has dealt with it', 
   assert.equal((await answer(token, { approvalId: 'p1', state: 'approved' })).status, 409);
 });
 
+const send = (token, body, o) => call('/api/client/send', { body: { token, ...body }, ...o });
+const PHOTO = 'data:image/jpeg;base64,' + Buffer.from('not really a photo').toString('base64');
+
+await test('a comment joins its post, reaches the team, and stays when a new version is sent', async () => {
+  seed();
+  for (const id of ['p2', 'p5', 'zzz']) assert.equal((await send(token, { kind: 'comment', approvalId: id, text: 'Hi' })).status, 409, id);
+  assert.equal((await send(token, { kind: 'comment', approvalId: 'p1', text: '  ' })).status, 400);
+  const r = await send(token, { kind: 'comment', approvalId: 'p1', text: 'Love this', by: 'Dana' });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json.waiting[0].comments.map((c) => [c.from, c.by, c.text]), [['client', 'Dana', 'Love this']]);
+  const m = saved().clientMessages.at(-1);
+  assert.equal(m.draftId, 'd1');
+  assert.equal(m.handledAt, '');
+  const ws = saved();
+  ws.approvals[0].state = 'withdrawn';
+  ws.approvals.push(appr('p9', 'c1', 'd1', 'Post one'));
+  mem.set('workspace:' + KEY, JSON.stringify(ws));
+  assert.equal((await view(token)).json.waiting[0].comments.length, 1);
+});
+
+await test('a request carries a link, a day and the client\'s own files, and shows how far it got', async () => {
+  seed();
+  assert.equal((await send(token, { kind: 'request' })).status, 400);
+  assert.equal((await send(token, { kind: 'request', text: 'x', link: 'javascript:alert(1)' })).status, 400);
+  const up = await call('/api/client/upload', { body: { token, name: '../../Team <b>.jpg', data: PHOTO } });
+  assert.equal(up.status, 200, up.text);
+  assert.ok(!/[<>/]/.test(up.json.file.name));
+  const r = await send(token, { kind: 'request', text: 'Launch post', link: 'drive.google.com/x', wantedBy: '2026-12-30', files: [up.json.file.id, 'made-up'] });
+  assert.equal(r.status, 200, r.text);
+  const mine = r.json.requests[0];
+  assert.deepEqual([mine.state, mine.link, mine.wantedBy, mine.files.length], ['sent', 'https://drive.google.com/x', '2026-12-30', 1]);
+  const ws = saved();
+  const item = ws.clientMessages.at(-1);
+  item.draftId = 'd2';
+  ws.clientMessages.push({ id: 'm9', clientId: 'c1', kind: 'reply', parentId: item.id, from: 'team', by: 'North', text: 'On it', ...at });
+  mem.set('workspace:' + KEY, JSON.stringify(ws));
+  const later = (await view(token));
+  assert.equal(later.json.requests[0].state, 'making');
+  assert.equal(later.json.requests[0].replies[0].text, 'On it');
+  assert.doesNotMatch(later.text, /PRIVATE/, 'the draft made from it stays private');
+  assert.equal((await send(token, { kind: 'reply', parentId: 'm1', text: 'x' })).status, 409, 'not on another client\'s request');
+  // The file opens for this team only, and never for another client's request.
+  const file = await handleApi(new Request(BASE + '/api/client/file?key=' + KEY + '&id=' + up.json.file.id), store, OFF);
+  assert.equal(file.headers.get('content-type'), 'image/jpeg');
+  assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(await file.text(), 'not really a photo');
+  assert.equal((await call('/api/client/file?key=another-team&id=' + up.json.file.id)).status, 404);
+  const other = tokenOf(await team('create', { clientId: 'c2' }));
+  assert.equal((await send(other, { kind: 'request', text: 'x', files: [up.json.file.id] })).json.requests[0].files.length, 0);
+});
+
+await test('without file storage only photos are taken, and there is a daily limit', async () => {
+  assert.equal((await view(token)).json.uploads.kinds, 'photos');
+  for (const data of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+', '', null]) {
+    assert.equal((await call('/api/client/upload', { body: { token, name: 'x.jpg', data } })).status, 400);
+  }
+  assert.equal((await call('/api/client/upload', { body: { token: 'nope', name: 'x.jpg', data: PHOTO } })).status, 404);
+  let last;
+  for (let i = 0; i < 60; i += 1) last = await send(token, { kind: 'comment', approvalId: 'p1', text: 'n' + i });
+  assert.equal(last.status, 429);
+  mem.delete('clientsent:' + KEY + ':c1');
+});
+
+await test('with file storage on, the client gets a one-file upload address and the team a short-lived one', async () => {
+  const asked = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    const ask = JSON.parse(o.body);
+    asked.push(ask);
+    return new Response(JSON.stringify({ delegationToken: Buffer.from(JSON.stringify({ storeId: 'store1', ...ask })).toString('base64url') + '.sig', clientSigningToken: 'k', validUntil: Date.now() + 3600000 }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const env = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_store1_secret' };
+    assert.equal((await view(token, { env })).json.uploads.kinds, 'all');
+    const up = (body) => call('/api/client/upload', { body: { token, ...body }, env });
+    assert.equal((await up({ name: 'page.html', size: 10 })).status, 400);
+    assert.equal((await up({ name: 'clip.mp4', size: 201 * 1024 * 1024 })).status, 400);
+    const ok = await up({ name: 'clip.mp4', size: 150 * 1024 * 1024 });
+    assert.equal(ok.status, 200, ok.text);
+    assert.ok(!ok.text.includes('vercel_blob_rw_store1_secret') && !ok.text.includes(KEY));
+    const to = new URL(ok.json.uploadUrl);
+    assert.equal(to.searchParams.get('pathname'), 'client/' + ok.json.file.id + '.mp4');
+    assert.deepEqual([asked[0].operations, asked[0].maximumSizeInBytes], [['put'], 150 * 1024 * 1024]);
+    const open = await handleApi(new Request(BASE + '/api/client/file?key=' + KEY + '&id=' + ok.json.file.id), store, env);
+    assert.equal(open.status, 302);
+    assert.match(open.headers.get('location'), /private\.blob\.vercel-storage\.com\/client\//);
+    assert.equal((await call('/api/client/file?key=another-team&id=' + ok.json.file.id, { env })).status, 404);
+    // A client can't fill the shared free space.
+    assert.equal((await up({ name: 'b.mp4', size: 190 * 1024 * 1024 })).status, 200);
+    assert.equal((await up({ name: 'c.mp4', size: 190 * 1024 * 1024 })).status, 400);
+  } finally { globalThis.fetch = real; }
+});
+
+await test('the client sees their own accounts, never competitors', async () => {
+  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  mem.set('results:' + KEY + ':c1', JSON.stringify({
+    profiles: [{ id: 'x1', kind: 'own', platform: 'linkedin', handle: 'acme' }, { id: 'x2', kind: 'competitor', platform: 'linkedin', handle: 'PRIVATE-RIVAL' }],
+    followers: { x1: { [day(20)]: 1000, [day(1)]: 1100 }, x2: { [day(1)]: 5 } }, topics: 'PRIVATE-TOPICS'
+  }));
+  const r = await view(token);
+  assert.doesNotMatch(r.text, /PRIVATE/);
+  assert.equal(r.json.accounts.length, 1);
+  assert.equal(r.json.accounts[0].platform, 'LinkedIn');
+  assert.equal(r.json.accounts[0].ranges[30].followers, 1100);
+  assert.equal(r.json.accounts[0].ranges[30].lines.followers.length, 2);
+});
+
 await test('replacing a link closes the old one', async () => {
   const next = tokenOf(await team('create', { clientId: 'c1', reset: true }));
   assert.notEqual(next, token);
@@ -212,8 +323,8 @@ await test('with logins on, only members manage links, while the client needs no
   const owner = await signIn('owner@agency.test');
   const stranger = await signIn('stranger@else.test');
   assert.equal((await call('/api/workspaces/claim', { body: { key: KEY, name: 'North', kind: 'team' }, cookie: owner, ...on })).status, 200);
-  for (const action of ['links', 'preview', 'create', 'revoke', 'brand']) {
-    const body = action === 'links' || action === 'preview' ? undefined : { clientId: 'c1' };
+  for (const action of ['links', 'preview', 'file', 'create', 'revoke', 'brand']) {
+    const body = ['links', 'preview', 'file'].includes(action) ? undefined : { clientId: 'c1' };
     assert.equal((await team(action, body, on)).status, 401, action);
     assert.equal((await team(action, body, { ...on, cookie: stranger })).status, 403, action);
   }

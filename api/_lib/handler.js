@@ -13,7 +13,9 @@ async function handle(request) {
   // Preparing the day waits on the AI for minutes, so it locks around each save itself.
   const locksItself = url.pathname.startsWith('/api/prepare/');
   if (writes && store && workspace && !locksItself) {
-    return withLock('workspace:' + workspace, () => handleApi(request, store));
+    // Results live under their own keys, so reading the networks never holds up a sync.
+    const scope = url.pathname.startsWith('/api/results/') ? 'results:' : 'workspace:';
+    return withLock(scope + workspace, () => handleApi(request, store));
   }
   return handleApi(request, store);
 }
