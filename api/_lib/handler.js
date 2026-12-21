@@ -10,7 +10,9 @@ async function handle(request) {
   const url = new URL(request.url);
   const writes = request.method === 'PUT' || request.method === 'POST';
   const workspace = url.searchParams.get('key');
-  if (writes && store && workspace) {
+  // Preparing the day waits on the AI for minutes, so it locks around each save itself.
+  const locksItself = url.pathname.startsWith('/api/prepare/');
+  if (writes && store && workspace && !locksItself) {
     return withLock('workspace:' + workspace, () => handleApi(request, store));
   }
   return handleApi(request, store);
