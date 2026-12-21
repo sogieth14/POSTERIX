@@ -20,7 +20,7 @@ const getJson = async (u, init) => (await fetch(u, init)).json();
   await page.goto(BASE + '/posterix.html');
   await page.waitForTimeout(600);
   const D = () => page.evaluate(() => window.Posterix.getData());
-  const tab = (name) => page.click(`.tab[data-tab="${name}"]`);
+  const tab = (name) => page.click(`.tab[data-tab="${name}"]:visible, .sb-item[data-sb-tab="${name}"]:visible`);
 
   await tab('accounts');
   await page.fill('#syncWorkspaceInput', KEY);

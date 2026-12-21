@@ -36,7 +36,7 @@ async function signIn(page, email) {
 
   if (PHASE === 'before') {
     log(!(await a.isVisible('#authGate.is-open')), 'No sign-in screen while logins are off');
-    await a.click('.tab[data-tab="clients"]');
+    await a.click('.tab[data-tab="clients"]:visible, .sb-item[data-sb-tab="clients"]:visible');
     await a.click('#addClientBtn');
     await a.fill('#clientNameInput', 'Legacy Client Co');
     await a.click('#saveClientBtn');
@@ -61,7 +61,7 @@ async function signIn(page, email) {
   const me = await a.evaluate(async () => (await fetch('/api/auth/me')).json());
   log(me.user && me.user.email === 'owner@agency.test' && me.workspaces.length === 1 && me.workspaces[0].role === 'owner', 'Old workspace now belongs to the account', JSON.stringify(me.workspaces));
 
-  await a.click('.tab[data-tab="accounts"]');
+  await a.click('.tab[data-tab="accounts"]:visible, .sb-item[data-sb-tab="accounts"]:visible');
   await a.waitForTimeout(500);
   log(await a.isVisible('#accountBar') && (await a.textContent('#accountEmail')).includes('owner@agency.test'), 'Account bar shows who is signed in');
   log(!(await a.isVisible('#legacySyncFields')), 'Raw invite-code field is hidden');
@@ -74,7 +74,7 @@ async function signIn(page, email) {
   await a.waitForTimeout(2500);
   const teamKey = await a.evaluate(() => JSON.parse(localStorage.getItem('posterix_settings')).workspaceKey);
   log(/^team-/.test(teamKey), 'Team workspace created on the server', teamKey);
-  await a.click('.tab[data-tab="clients"]');
+  await a.click('.tab[data-tab="clients"]:visible, .sb-item[data-sb-tab="clients"]:visible');
   await a.click('#addClientBtn');
   await a.fill('#clientNameInput', 'Team Client Ltd');
   await a.click('#saveClientBtn');
@@ -100,7 +100,7 @@ async function signIn(page, email) {
   log(!b.url().includes('join='), 'Join code is removed from the address bar');
 
   // Owner sees the member list and removes the teammate.
-  await a.click('.tab[data-tab="accounts"]');
+  await a.click('.tab[data-tab="accounts"]:visible, .sb-item[data-sb-tab="accounts"]:visible');
   await a.waitForTimeout(1500);
   const members = await a.locator('#memberList li').count();
   log(members === 2, 'Owner sees 2 people in the workspace', String(members));

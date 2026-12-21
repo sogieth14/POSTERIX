@@ -19,7 +19,7 @@ async function newMember(browser, label) {
   return page;
 }
 const D = (p) => p.evaluate(() => window.Posterix.getData());
-const tab = (p, name) => p.click(`.tab[data-tab="${name}"]`);
+const tab = (p, name) => p.click(`.tab[data-tab="${name}"]:visible, .sb-item[data-sb-tab="${name}"]:visible`);
 
 async function join(page, key) {
   await tab(page, 'accounts');
