@@ -3966,6 +3966,155 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .needs-foot .btn { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .need, .need.is-entering, .need.leave-yes, .need.leave-no { animation-duration: 1ms !important; transition: none !important; } }
 
+/* BEGIN CLEAR YOUR DAY: full screen stack, prep row, client reports */
+.need-ai { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--accent-2); background: var(--accent-2-soft); white-space: nowrap; }
+:root[data-theme="light"] .need-ai { color: #2f5f7e; }
+.need[data-kind="report"], .cd-card[data-kind="report"] { --k: #7fb0d0; }
+.need[data-tone="good"], .cd-card[data-tone="good"] { --k: var(--success); }
+.need.is-top { cursor: pointer; }
+.needs-start { display: flex; width: 100%; justify-content: center; margin-top: 14px; min-height: 44px; }
+.needs-start[hidden] { display: none; }
+.prep-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-light, var(--line)); }
+.prep-row[hidden] { display: none; }
+.prep-copy { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-muted); }
+.prep-copy strong { display: block; font-size: 13px; color: var(--ink); }
+.prep-again { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent-ink, var(--accent)); background: none; border: 0; min-height: 44px; padding: 0 4px; cursor: pointer; }
+.prep-switch { position: relative; flex: none; width: 48px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.prep-switch::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 28px; border-radius: 999px; background: var(--line-strong); transition: background-color 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.prep-switch::after { content: ""; position: absolute; left: 3px; top: 11px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3); transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.prep-switch[aria-checked="true"]::before { background: var(--accent); }
+.prep-switch[aria-checked="true"]::after { transform: translateX(20px); }
+.prep-switch:focus-visible { outline: 2px solid var(--accent-line); border-radius: 14px; }
+.prep-row.is-running #prepText { animation: prepPulse 1.4s ease-in-out infinite alternate; }
+@keyframes prepPulse { from { opacity: 1; } to { opacity: 0.5; } }
+.client-report { border-top: 1px solid var(--line-light, var(--line)); padding: 4px 0; }
+.client-report summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 650; }
+.client-report p { white-space: pre-wrap; margin: 0 0 12px; color: var(--ink-muted); }
+
+.clear-day {
+  --cd-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; overflow: hidden;
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  color: var(--ink); background: radial-gradient(70% 50% at 50% 0%, var(--accent-soft), transparent 70%), var(--bg);
+}
+.clear-day[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: 12px; animation: cdOpen 420ms var(--cd-ease) both; }
+.clear-day::backdrop { background: var(--bg); }
+@keyframes cdOpen { from { opacity: 0; transform: translateY(24px); } }
+.cd-bar { width: min(560px, 100%); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 48px; }
+.cd-title { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -0.01em; display: flex; align-items: center; gap: 12px; }
+.cd-ring { width: 28px; height: 28px; transform: rotate(-90deg); }
+.cd-ring circle { fill: none; stroke-width: 12; }
+.cd-ring .cd-ring-track { stroke: var(--line-strong); }
+.cd-ring .cd-ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 420ms var(--cd-ease); }
+.cd-count { color: var(--ink-muted); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cd-icon-btn { width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.cd-icon-btn svg { width: 22px; height: 22px; }
+.cd-icon-btn:hover { background: var(--surface-hover); }
+.cd-undo { justify-self: end; min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 650; color: var(--accent-ink, var(--accent)); cursor: pointer; }
+.cd-undo[hidden] { display: none; }
+
+.cd-stack { position: relative; width: min(560px, 100%); height: 100%; max-height: 620px; align-self: center; }
+.cd-card {
+  --k: var(--accent); --dx: 0px;
+  position: absolute; inset: 0 0 32px; display: flex; flex-direction: column; padding: 24px; border-radius: 28px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 32px 64px -40px rgba(0,0,0,0.6);
+  transform-origin: 50% 100%; z-index: calc(10 - var(--i));
+  transform: translateY(calc(var(--i) * 16px)) scale(calc(1 - var(--i) * 0.05));
+  opacity: calc(1 - var(--i) * 0.25);
+  transition: transform 420ms var(--cd-ease), opacity 240ms ease;
+}
+:root[data-theme="light"] .cd-card { background: #fbfbf8; box-shadow: 0 32px 64px -44px rgba(60, 40, 50, 0.5); }
+.cd-card[data-kind="message"] { --k: var(--accent-2); }
+.cd-card[data-kind="followup"] { --k: var(--warn); }
+.cd-card:not(.is-top) { pointer-events: none; }
+.cd-card:not(.is-top) > * { visibility: hidden; }
+.cd-card.is-top { touch-action: pan-y; cursor: grab; transform: translateX(var(--dx)) rotate(calc(var(--dx) / 40px * 1deg)); }
+@supports not (transform: rotate(calc(1px / 1px * 1deg))) { .cd-card.is-top { transform: translateX(var(--dx)); } }
+.cd-card.is-dragging { transition: none; cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.cd-card.is-entering { animation: cdNext 420ms var(--cd-ease) both; }
+.cd-card.is-back { animation: cdBack 420ms var(--cd-ease) both; }
+@keyframes cdNext { from { transform: translateY(16px) scale(0.95); } }
+@keyframes cdBack { from { opacity: 0; transform: translateY(-40px) scale(1.02); } }
+.cd-card.leave-yes { transition: transform 240ms cubic-bezier(0.4, 0, 1, 1), opacity 240ms ease; transform: translateX(120%) rotate(10deg); opacity: 0; --yes: 1; }
+.cd-card.leave-no { transition: transform 240ms cubic-bezier(0.4, 0, 1, 1), opacity 240ms ease; transform: translateX(-120%) rotate(-10deg); opacity: 0; --no: 1; }
+.cd-stamp { position: absolute; top: 20px; z-index: 2; padding: 8px 16px; border-radius: 999px; font-size: 17px; font-weight: 800; pointer-events: none; }
+.cd-stamp-yes { left: 20px; opacity: var(--yes, 0); color: #1b1a19; background: #9cb83a; }
+.cd-stamp-no { right: 20px; opacity: var(--no, 0); color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line-strong); }
+.cd-card-top { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); }
+.cd-card-top .need-kind { font-size: 13px; }
+.cd-who { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; font-size: 15px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.cd-who strong { color: var(--ink); }
+.cd-who .need-av { width: 32px; height: 32px; font-size: 12px; }
+.cd-body { flex: 1; min-height: 0; overflow-y: auto; margin: 16px 0 12px; overscroll-behavior: contain; scrollbar-width: thin; }
+.cd-body:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 4px; border-radius: 8px; }
+.cd-subject { margin: 0 0 12px; font-size: 15px; font-weight: 750; }
+.cd-text { margin: 0; font-size: 22px; line-height: 1.4; letter-spacing: -0.01em; font-weight: 550; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.cd-text.is-long { font-size: 17px; line-height: 1.5; letter-spacing: 0; font-weight: 500; }
+.cd-context { margin: 20px 0 0; padding: 12px 16px; border-radius: 14px; background: var(--surface-alt); font-size: 13px; line-height: 1.5; color: var(--ink-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cd-card-foot { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 13px; color: var(--ink-muted); }
+.cd-card-foot[hidden] { display: none; }
+.cd-links { margin-left: auto; display: flex; gap: 4px; flex: none; }
+.cd-link { min-height: 44px; padding: 0 10px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.cd-link:hover { background: var(--surface-hover); }
+
+.cd-foot { width: min(560px, 100%); }
+.cd-say { min-height: 20px; margin: 0 0 12px; text-align: center; font-size: 13px; color: var(--ink-muted); }
+.cd-say.is-error { color: var(--danger-text, var(--danger)); font-weight: 650; }
+.cd-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.cd-btn { min-height: 56px; padding: 0 16px; border-radius: 20px; border: 1px solid transparent; font: inherit; font-size: 17px; font-weight: 750; display: flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer; transition: transform 120ms var(--cd-ease), background-color 120ms ease; }
+.cd-btn:active { transform: scale(0.97); }
+.cd-btn-no { color: var(--ink); background: var(--surface); border-color: var(--line); }
+.cd-btn-yes { color: #fff; background: var(--accent); }
+.cd-btn-yes:hover { background: var(--accent-hover, var(--accent)); }
+.cd-btn:focus-visible, .cd-link:focus-visible, .cd-icon-btn:focus-visible, .cd-undo:focus-visible, .cd-chip:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.cd-btn kbd { font: inherit; font-size: 12px; min-width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 6px; background: rgba(127,127,127,0.18); }
+@media (hover: none), (max-width: 480px) { .cd-btn kbd { display: none; } }
+.is-editing .cd-btn kbd { display: none; }
+
+.cd-edit { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; margin-top: 16px; overflow-y: auto; }
+.cd-edit .cd-context { margin: 0; }
+.cd-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 650; color: var(--ink-muted); }
+.cd-field-grow { flex: 1; min-height: 140px; }
+.clear-day textarea, .clear-day input[type="text"] { width: 100%; margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-input); color: var(--ink); font: inherit; font-size: 17px; font-weight: 500; line-height: 1.45; }
+.clear-day textarea { flex: 1; resize: none; }
+.clear-day textarea.is-writing { animation: prepPulse 700ms ease-in-out infinite alternate; }
+.clear-day textarea:focus, .clear-day input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cd-ai { display: grid; gap: 8px; }
+.cd-chips { display: flex; gap: 8px; }
+.cd-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-alt); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.cd-ai-row { display: flex; gap: 8px; }
+.cd-ai-row .btn { flex: none; min-height: 48px; }
+.cd-ai-row input[type="text"] { font-size: 16px; }
+.is-editing .cd-card.is-top { cursor: default; touch-action: auto; }
+
+/* the end: the ring closes around the mark */
+.cd-done { display: none; }
+.is-clear .cd-stack, .is-clear .cd-foot { display: none; }
+.is-clear.clear-day[open] { grid-template-rows: auto minmax(0, 1fr); }
+.is-clear .cd-title { visibility: hidden; }
+.is-clear .cd-done { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 8vh; }
+.cd-seal { position: relative; width: 168px; height: 168px; margin-bottom: 32px; }
+.cd-seal .cd-ring { width: 100%; height: 100%; }
+.cd-seal .cd-ring circle { stroke-width: 4; }
+.cd-seal .cd-ring-fill { stroke: #9cb83a; animation: cdSeal 900ms var(--cd-ease) 120ms both; }
+@keyframes cdSeal { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.cd-seal-mark { position: absolute; inset: 40px; animation: cdMark 600ms var(--cd-ease) 520ms both; }
+.cd-seal-mark svg { width: 100%; height: 100%; }
+@keyframes cdMark { from { opacity: 0; transform: scale(0.7) translateY(12px); } }
+.cd-done h2 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; animation: cdRise 420ms var(--cd-ease) 760ms both; }
+.cd-done > p { margin: 12px 0 32px; font-size: 17px; color: var(--ink-muted); animation: cdRise 420ms var(--cd-ease) 840ms both; }
+.cd-done-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; animation: cdRise 420ms var(--cd-ease) 920ms both; }
+.cd-done-actions .btn { min-height: 48px; }
+@keyframes cdRise { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 480px) {
+  .cd-card { padding: 20px; border-radius: 24px; }
+  .cd-text { font-size: 20px; }
+  .cd-done-actions { flex-direction: column; align-self: stretch; }
+}
+@media (max-height: 620px) { .cd-body { margin: 12px 0 4px; } .cd-text { font-size: 17px; } .cd-say { margin-bottom: 4px; } }
+@media (prefers-reduced-motion: reduce) { .clear-day, .clear-day * { animation: none !important; transition: none !important; } .prep-row.is-running #prepText { animation: none; } }
+/* END CLEAR YOUR DAY */
+
 /* ==========================================================
    Sign-in: a floating card with a liquid magenta panel that
    sweeps across when you switch between sign in and join
@@ -4237,7 +4386,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
               <h3 class="greet-title" id="greetTitle">Here's your day</h3>
               <p class="greet-sub" id="greetSub">Nothing is waiting on you right now.</p>
               <div class="greet-actions">
-                <button class="greet-btn greet-btn-solid" type="button" data-go-tab="outbox">Open approvals <span aria-hidden="true">&rarr;</span></button>
+                <button class="greet-btn greet-btn-solid" type="button" data-clear-day>Clear your day <span aria-hidden="true">&rarr;</span></button>
                 <button class="greet-btn" type="button" data-go-tab="outreach">Open pipeline</button>
               </div>
             </div>
@@ -4309,12 +4458,18 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
             <section class="card needs-card" id="needsYou" aria-labelledby="needsTitle">
               <div class="card-header">
                 <div>
-                  <h3 id="needsTitle">Needs you <span class="needs-count" id="needsCount">0</span></h3>
-                  <p>Say yes or no, one at a time. Nothing sends until you confirm.</p>
+                  <h3 id="needsTitle">Clear your day <span class="needs-count" id="needsCount">0</span></h3>
+                  <p>Yes or not now, one at a time. Nothing sends until you confirm.</p>
                 </div>
               </div>
               <div class="card-body needs-body">
               <div class="needs-stack" id="needsStack" aria-live="polite"></div>
+              <button class="btn btn-primary needs-start" id="needsStartBtn" type="button" data-clear-day>Clear your day</button>
+              <div class="prep-row" id="prepRow" hidden>
+                <div class="prep-copy"><strong>AI gets it ready each night</strong><span id="prepText"></span></div>
+                <button class="prep-again" id="prepAgainBtn" type="button" hidden>Run again</button>
+                <button class="prep-switch" id="prepSwitch" type="button" role="switch" aria-checked="false" aria-label="AI gets your day ready each night"></button>
+              </div>
               <div class="needs-foot">
                 <span id="needsFootText"><svg class="needs-foot-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Average wait <strong id="needsAvg">0m</strong></span>
                 <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">See all</button>
@@ -4967,6 +5122,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
                   </div>
                 </div>
 
+                <div class="editor-section" id="clientReports" hidden>
+                  <div class="editor-section-head"><h4>Weekly reports</h4><p>The ones you approved.</p></div>
+                  <div id="clientReportsList"></div>
+                </div>
                 <div class="form-actions">
                   <button class="btn btn-primary" id="saveClientBtn" type="button">Save client</button>
                   <span class="meta" id="clientSaveMeta"></span>
@@ -5368,6 +5527,35 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
+  <!-- CLEAR YOUR DAY: one stack, yes or not now -->
+  <dialog id="clearDay" class="clear-day" aria-labelledby="cdTitle">
+    <header class="cd-bar">
+      <button class="cd-icon-btn" type="button" data-cd="close" aria-label="Close Clear your day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <h2 class="cd-title" id="cdTitle">
+        <svg class="cd-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="cd-ring-track" cx="60" cy="60" r="50"/><circle class="cd-ring-fill" id="cdRingFill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
+        <span>Clear your day</span><span class="cd-count" id="cdCount">0 left</span>
+      </h2>
+      <button class="cd-undo" id="cdUndo" type="button" data-cd="undo" hidden>Undo</button>
+    </header>
+    <div class="cd-stack" id="cdStack"></div>
+    <section class="cd-done" id="cdDone" aria-live="polite">
+      <div class="cd-seal" aria-hidden="true">
+        <svg class="cd-ring" viewBox="0 0 120 120"><circle class="cd-ring-track" cx="60" cy="60" r="56"/><circle class="cd-ring-fill" cx="60" cy="60" r="56" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+        <div class="cd-seal-mark" id="cdSealMark"></div>
+      </div>
+      <h2>Your day is clear</h2>
+      <p id="cdDoneSub">Nothing is waiting on you.</p>
+      <div class="cd-done-actions" id="cdDoneActions"></div>
+    </section>
+    <footer class="cd-foot">
+      <p class="cd-say" id="cdSay" role="status"></p>
+      <div class="cd-actions">
+        <button class="cd-btn cd-btn-no" type="button" data-cd="no"><span id="cdNoLabel">Not now</span><kbd>D</kbd></button>
+        <button class="cd-btn cd-btn-yes" type="button" data-cd="yes"><span id="cdYesLabel">Yes</span><kbd>A</kbd></button>
+      </div>
+    </footer>
+  </dialog>
+
   <div id="authGate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="auth-topbar"><button class="auth-theme" type="button" data-theme-toggle aria-label="Light or dark" title="Light or dark">
           <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
@@ -5488,6 +5676,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       campaignItems: [],
       leadLists: [],
       postStats: [],
+      reports: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -5583,6 +5772,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         content: typeof d.content === 'string' ? d.content : '',
         status: ['review', 'keep', 'edit', 'skip'].includes(d.status) ? d.status : 'review',
         scheduledDate: typeof d.scheduledDate === 'string' ? d.scheduledDate : '',
+        preparedBy: d.preparedBy === 'ai' ? 'ai' : '',
         // Real posts made from this draft (filled in by the server) and their stats.
         posts: Array.isArray(d.posts) ? d.posts.filter((p) => p && typeof p === 'object') : [],
         publishedAt: typeof d.publishedAt === 'string' ? d.publishedAt : '',
@@ -5591,6 +5781,23 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : new Date().toISOString()
       }));
     data.postStats = (Array.isArray(data.postStats) ? data.postStats : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string');
+    // Weekly client reports written ahead by AI (lib/prepare.js). Only 'approved' ones may reach a client.
+    data.reports = (Array.isArray(data.reports) ? data.reports : [])
+      .filter((r) => r && typeof r === 'object' && typeof r.id === 'string')
+      .map((r) => ({
+        id: r.id,
+        clientId: typeof r.clientId === 'string' ? r.clientId : '',
+        clientName: typeof r.clientName === 'string' ? r.clientName : '',
+        from: typeof r.from === 'string' ? r.from : '',
+        to: typeof r.to === 'string' ? r.to : '',
+        text: typeof r.text === 'string' ? r.text : '',
+        facts: Array.isArray(r.facts) ? r.facts.filter((f) => typeof f === 'string') : [],
+        status: ['review', 'approved', 'dismissed'].includes(r.status) ? r.status : 'review',
+        createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
+        updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : new Date().toISOString(),
+        approvedAt: typeof r.approvedAt === 'string' ? r.approvedAt : '',
+        preparedBy: r.preparedBy === 'ai' ? 'ai' : ''
+      }));
 
     // Ensure leads have required fields.
     data.leads = data.leads
@@ -5637,7 +5844,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         sentFrom: typeof m.sentFrom === 'string' ? m.sentFrom : '',
         gmailMessageId: typeof m.gmailMessageId === 'string' ? m.gmailMessageId : '',
         gmailThreadId: typeof m.gmailThreadId === 'string' ? m.gmailThreadId : '',
-        rfcMessageId: typeof m.rfcMessageId === 'string' ? m.rfcMessageId : ''
+        rfcMessageId: typeof m.rfcMessageId === 'string' ? m.rfcMessageId : '',
+        preparedBy: m.preparedBy === 'ai' ? 'ai' : ''
       }));
 
     // Ensure saved message templates have required fields.
@@ -6357,6 +6565,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const setActiveBtn = document.getElementById('setActiveClientBtn');
 
     const client = getSelectedClient();
+    renderClientReports();
 
     if (!client) {
       if (empty) empty.style.display = 'block';
@@ -7859,7 +8068,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         const res = await fetch(gmailUrl('/api/ai/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
         const payload = await res.json().catch(() => null);
         aiState = res.ok && payload && payload.ok
-          ? { checked: true, configured: !!payload.configured, usedToday: Number(payload.usedToday) || 0, dailyCap: Number(payload.dailyCap) || 0 }
+          ? { checked: true, configured: !!payload.configured, provider: payload.provider || '', usedToday: Number(payload.usedToday) || 0, dailyCap: Number(payload.dailyCap) || 0 }
           : { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
       } catch (e) {
         aiState = { checked: true, configured: false, usedToday: 0, dailyCap: 0 };
@@ -9549,6 +9758,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   function writeFollowUp(item) {
+    const ready = (data.outbox || []).find((x) => x.followUpOf === item.id && x.status === 'draft');
+    if (ready) { // already written ahead: open that one instead of starting a second
+      if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
+      openOutboxComposer(ready);
+      return;
+    }
     const subject = String(item.subject || '').trim();
     if (initTabs.activate) initTabs.activate('outbox', { scroll: false });
     openOutboxComposer(null, {
@@ -9667,6 +9882,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         item.status = status;
         item.updatedAt = now;
         if (status === 'approved') {
+          closeFollowUpParent(item, now);
           item.approvedAt = now;
           item.sendRequestedAt = '';
           item.sendError = '';
@@ -9922,6 +10138,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
           renderToday();
           showToast('Follow-up reminders stopped for this message.', 'success');
         } else if (action === 'approve') {
+          closeFollowUpParent(item, now);
           item.status = 'approved';
           item.approvedAt = now;
           item.updatedAt = now;
@@ -10180,7 +10397,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   async function afterSyncStart() {
-    refreshAiStatus();
+    refreshAiStatus().then(refreshPrep);
     refreshPostingStatus();
     await refreshGmailStatus();
     clearInterval(replyTimer);
@@ -11315,20 +11532,25 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   // --------------------------------------------------
-  // Needs you: one card at a time, approve or decline
+  // BEGIN CLEAR YOUR DAY
+  // Everything waiting on a person, as one stack: yes or not now until it is clear.
+  // The small stack on Today and the full screen one share needsYouItems() and answerNeed().
   // --------------------------------------------------
   const NEEDS_SNOOZE_KEY = 'posterix-needs-snoozed';
+  const PREP_ASK_KEY = 'posterix-prep-asked';
+
+  // "Not now" means later today is over: the item is back tomorrow.
   function needsSnoozed() {
     try {
       const raw = JSON.parse(localStorage.getItem(NEEDS_SNOOZE_KEY) || '{}') || {};
-      const now = Date.now();
-      Object.keys(raw).forEach((k) => { if (now - raw[k] > DAY_MS) delete raw[k]; });
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      Object.keys(raw).forEach((k) => { if (raw[k] < midnight.getTime()) delete raw[k]; });
       return raw;
     } catch (e) { return {}; }
   }
-  function snoozeNeed(key) {
+  function snoozeNeed(key, on) {
     const s = needsSnoozed();
-    s[key] = Date.now();
+    if (on === false) delete s[key]; else s[key] = Date.now();
     try { localStorage.setItem(NEEDS_SNOOZE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
 
@@ -11355,48 +11577,204 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     return d + 'd ' + (h % 24) + 'h';
   }
 
+  function clientHasLink(clientId) {
+    return typeof clientLinkIsOn === 'function' && typeof sendDraftToClient === 'function' && !!clientId && !!clientLinkIsOn(clientId);
+  }
+
+  // The follow-up already written for a sent message, if there is one.
+  function followUpDraftFor(id) {
+    return (data.outbox || []).find((x) => x.followUpOf === id) || null;
+  }
+
+  // Once a follow-up is approved it takes over the reminder from the message it follows.
+  function closeFollowUpParent(item, now) {
+    const parent = item && item.followUpOf ? (data.outbox || []).find((x) => x.id === item.followUpOf) : null;
+    if (parent && !parent.followUpClosedAt) { parent.followUpClosedAt = now; parent.updatedAt = now; }
+  }
+
   function needsYouItems() {
     const now = Date.now();
     const snoozed = needsSnoozed();
     const items = [];
-    (data.outbox || []).forEach((m) => {
-      if (isFollowUpDue(m, now) && !snoozed['f:' + m.id]) {
-        const lead = data.leads.find((l) => l.id === m.leadId);
-        items.push({
-          key: 'f:' + m.id, kind: 'followup', ref: shortRef('FUP', m.id), kindLabel: 'Follow-up due',
-          title: 'Follow up with ' + (lead ? lead.name : m.recipient) + '. No reply since ' + agoText(now - Date.parse(m.sentAt || m.updatedAt || '')).replace(' ago', '') + '.',
-          whoLabel: 'Last sent to', who: m.recipient || 'someone', av: initialsFrom(lead ? lead.name : m.recipient) || '?',
-          since: followUpDueAt(m), yes: 'Write it', no: 'Stop', item: m
-        });
-      }
-      if (m.status === 'draft' && !snoozed['m:' + m.id]) {
-        const lead = data.leads.find((l) => l.id === m.leadId);
-        const email = isEmailChannel(m.channel);
-        items.push({
-          key: 'm:' + m.id, kind: 'message', ref: shortRef(email ? 'MAIL' : 'DM', m.id), kindLabel: (m.channel || 'Message') + ' to approve',
-          title: (email && m.subject ? m.subject + ': ' : '') + String(m.message || '').trim(),
-          whoLabel: 'To', who: lead ? lead.name + ' (' + m.recipient + ')' : (m.recipient || 'someone'), av: initialsFrom(lead ? lead.name : m.recipient) || '?',
-          since: Date.parse(m.createdAt || m.updatedAt || '') || now, yes: 'Approve', no: 'Not now', item: m
-        });
-      }
-    });
-    data.drafts.forEach((d) => {
-      if (d.status !== 'review' || snoozed['d:' + d.id]) return;
-      const client = data.clients.find((c) => c.id === d.clientId);
-      items.push({
-        key: 'd:' + d.id, kind: 'post', ref: shortRef('POST', d.id), kindLabel: 'Post to approve',
-        title: String(d.content || '').trim(),
-        whoLabel: 'For', who: client ? client.name : 'No client', av: initialsFrom(client ? client.name : 'P') || 'P',
-        since: Date.parse(d.createdAt || d.updatedAt || '') || now, yes: 'Approve', no: 'Decline', item: d
+    const add = (it) => { if (!snoozed[it.key]) items.push(it); };
+
+    // Answers from the client link.
+    (data.approvals || []).forEach((a) => {
+      if (a.handledAt || (a.state !== 'approved' && a.state !== 'changes')) return;
+      const client = data.clients.find((c) => c.id === a.clientId);
+      const draft = data.drafts.find((d) => d.id === a.draftId);
+      const who = a.answeredBy || (client ? client.name : 'Your client');
+      const changes = a.state === 'changes';
+      add({
+        key: 'c:' + a.id, kind: 'answer', tone: changes ? 'changes' : 'good', ref: shortRef('CLIENT', a.id), kindLabel: changes ? 'Client wants a change' : 'Client said yes',
+        text: String((draft && draft.content) || a.content || '').trim(), context: a.note ? who + ' wrote: ' + a.note : '', note: a.note || '',
+        whoLabel: 'From', who: who + (client && client.name !== who ? ', ' + client.name : ''), av: initialsFrom(who) || '?',
+        since: Date.parse(a.answeredAt || a.updatedAt || '') || now, yes: changes ? 'Fix it' : 'Got it', no: 'Not now',
+        editable: changes && !!draft, item: draft, approval: a
       });
     });
-    const rank = { followup: 0, message: 1, post: 2 };
+
+    (data.outbox || []).forEach((m) => {
+      if (isFollowUpDue(m, now) && !followUpDraftFor(m.id)) {
+        const lead = data.leads.find((l) => l.id === m.leadId);
+        add({
+          key: 'f:' + m.id, kind: 'followup', ref: shortRef('FUP', m.id), kindLabel: 'Follow-up due',
+          text: 'Follow up with ' + (lead ? lead.name : m.recipient) + '. No reply since ' + agoText(now - Date.parse(m.sentAt || m.updatedAt || '')).replace(' ago', '') + '.',
+          context: m.message ? 'You wrote: ' + m.message : '',
+          whoLabel: 'Last sent to', who: m.recipient || 'someone', av: initialsFrom(lead ? lead.name : m.recipient) || '?',
+          since: followUpDueAt(m), yes: 'Write it', no: 'Not now', item: m, drop: 'Stop following up'
+        });
+      }
+      if (m.status === 'draft') {
+        const lead = data.leads.find((l) => l.id === m.leadId);
+        const parent = m.followUpOf ? data.outbox.find((x) => x.id === m.followUpOf) : null;
+        // They answered, so the follow-up waiting here no longer makes sense.
+        if (parent && (parent.repliedAt || parent.bouncedAt)) return;
+        if (m.preparedBy === 'ai' && lead && ['replied', 'won', 'lost'].includes(lead.stage)) return;
+        const email = isEmailChannel(m.channel);
+        add({
+          key: 'm:' + m.id, kind: parent ? 'followup' : 'message', ref: shortRef(email ? 'MAIL' : 'DM', m.id), kindLabel: parent ? 'Follow-up to approve' : (m.channel || 'Message') + ' to approve',
+          subject: email ? m.subject || '' : '', text: String(m.message || '').trim(), context: parent && parent.message ? 'You wrote: ' + parent.message : '',
+          whoLabel: 'To', who: lead ? lead.name + ' (' + m.recipient + ')' : (m.recipient || 'someone'), av: initialsFrom(lead ? lead.name : m.recipient) || '?',
+          since: Date.parse(m.createdAt || m.updatedAt || '') || now, yes: 'Yes, approve', no: 'Not now', item: m, editable: true,
+          drop: parent ? 'Stop following up' : 'Delete it', footnote: email ? 'Sends only when you press send.' : 'You send this one by hand.'
+        });
+      }
+    });
+
+    data.drafts.forEach((d) => {
+      if (d.status !== 'review') return;
+      const client = data.clients.find((c) => c.id === d.clientId);
+      const link = clientHasLink(d.clientId);
+      add({
+        key: 'd:' + d.id, kind: 'post', ref: shortRef('POST', d.id), kindLabel: 'Post to approve',
+        text: String(d.content || '').trim(),
+        whoLabel: 'For', who: client ? client.name : 'No client', av: initialsFrom(client ? client.name : 'P') || 'P',
+        since: Date.parse(d.createdAt || d.updatedAt || '') || now, yes: link ? 'Yes, send to client' : 'Yes, keep it', no: 'Not now', item: d, editable: true, drop: 'Turn it down',
+        footnote: link ? 'They approve it on their private link.' : 'Goes to Drafts, ready to post.', toClient: link
+      });
+    });
+
+    (data.reports || []).forEach((r) => {
+      if (r.status !== 'review') return;
+      const client = data.clients.find((c) => c.id === r.clientId);
+      if (!client) return;
+      const link = clientHasLink(r.clientId);
+      add({
+        key: 'r:' + r.id, kind: 'report', ref: shortRef('REPORT', r.clientId), kindLabel: 'Weekly report', text: String(r.text || '').trim(),
+        context: r.facts.length ? 'Counted from your workspace: ' + r.facts.join('; ') : '',
+        whoLabel: 'For', who: client.name, av: initialsFrom(client.name) || 'R',
+        since: Date.parse(r.createdAt || '') || now, yes: link ? 'Yes, share it' : 'Yes, copy it', no: 'Not now', item: r, editable: true, drop: 'Skip this week',
+        footnote: link ? 'Shows on their private link.' : 'Kept on the client\'s page too.', toClient: link
+      });
+    });
+
+    if (prepState.checked && prepState.configured && !prepState.on && !prepAsked()) {
+      add({
+        key: 's:prep', kind: 'setup', ref: 'NEW', kindLabel: 'One question for you',
+        text: 'Want AI to get your day ready?\n\nEach night it writes the follow-ups that are due, two posts for each client and a short weekly report, then leaves them here for your yes or no.\n\nIt never sends, posts or approves anything.',
+        context: prepPrivacyText(), whoLabel: 'For', who: 'everyone in this workspace', av: 'P',
+        since: now, yes: 'Yes, turn it on', no: 'No thanks', item: null
+      });
+    }
+
+    const rank = { answer: 0, followup: 1, message: 2, post: 3, report: 4, setup: 5 };
     items.sort((a, b) => (rank[a.kind] - rank[b.kind]) || (a.since - b.since));
     return items;
   }
 
+  function needIsAi(it) { return !!(it.item && it.item.preparedBy === 'ai' && it.kind !== 'answer'); }
+
+  // Answers one item. 'yes', 'no' (not now) or 'drop' (turn down for good).
+  // Returns { toast, tone, result, undo } or { open: 'edit' | 'compose' } when it needs more first.
+  function answerNeed(it, answer) {
+    const now = new Date().toISOString();
+    const touched = [];
+    const change = (obj, patch) => { touched.push([obj.id, obj, JSON.parse(JSON.stringify(obj))]); Object.assign(obj, patch, { updatedAt: now }); };
+    const undoAll = (extra) => () => {
+      const at = new Date().toISOString();
+      touched.forEach(([id, , before]) => {
+        const live = [data.outbox, data.drafts, data.reports].map((l) => (l || []).find((x) => x.id === id)).find(Boolean);
+        if (live) Object.assign(live, before, { updatedAt: at });
+      });
+      if (extra) extra();
+    };
+    const refresh = () => { saveData(); renderOutbox(); renderDraftsList(); renderOutreach(); };
+
+    if (it.kind === 'setup') {
+      setPrepAsked();
+      if (answer === 'yes') setPrep(true);
+      return { result: answer === 'yes' ? 'yes' : 'later', toast: answer === 'yes' ? 'On. Your day is being prepared now.' : 'Left off. You can turn it on from Today.', tone: 'success' };
+    }
+    if (answer === 'no') {
+      snoozeNeed(it.key);
+      return { result: 'later', toast: 'Not today. It is back tomorrow.', undo: () => snoozeNeed(it.key, false) };
+    }
+
+    if (it.kind === 'answer') {
+      if (it.tone === 'changes' && it.item) return { open: 'edit' };
+      if (typeof markClientAnswerHandled === 'function') markClientAnswerHandled(it.approval.id);
+      else { it.approval.handledAt = now; it.approval.updatedAt = now; saveData(); }
+      refresh();
+      return { result: 'yes', toast: 'Noted. The post is ready to go out.', tone: 'success' };
+    }
+
+    if (it.kind === 'post') {
+      if (answer === 'drop') { change(it.item, { status: 'skip' }); refresh(); return { result: 'no', toast: 'Turned down. It is in Drafts, marked Skip.', undo: undoAll() }; }
+      change(it.item, { status: 'keep' });
+      if (it.toClient) {
+        sendDraftToClient(it.item.id);
+        refresh();
+        return { result: 'yes', bucket: 'client', toast: 'Sent to ' + it.who + ' for their yes.', tone: 'success' };
+      }
+      refresh();
+      return { result: 'yes', bucket: 'post', toast: 'Approved. It is in Drafts, marked Keep.', tone: 'success', undo: undoAll() };
+    }
+
+    if (it.kind === 'report') {
+      if (answer === 'drop') { change(it.item, { status: 'dismissed' }); refresh(); return { result: 'no', toast: 'No report this week.', undo: undoAll() }; }
+      change(it.item, { status: 'approved', approvedAt: now });
+      if (!it.toClient) copyToClipboard(it.item.text);
+      refresh();
+      renderClientReports();
+      return { result: 'yes', bucket: 'report', toast: it.toClient ? 'Shared on the client\'s link.' : 'Copied. Paste it to your client.', tone: 'success', undo: undoAll(renderClientReports) };
+    }
+
+    // Messages and follow-ups.
+    const m = it.item;
+    if (m.status === 'sent') {
+      if (answer === 'yes') return { open: 'compose' };
+      change(m, { followUpClosedAt: now });
+      refresh();
+      return { result: 'no', toast: 'No more follow-ups for this one.', undo: undoAll() };
+    }
+    if (answer === 'drop') {
+      const parent = m.followUpOf ? data.outbox.find((x) => x.id === m.followUpOf) : null;
+      if (parent) change(parent, { followUpClosedAt: now });
+      const copy = JSON.parse(JSON.stringify(m));
+      data.outbox = data.outbox.filter((x) => x.id !== m.id);
+      recordDeletion(m.id);
+      refresh();
+      return {
+        result: 'no', toast: parent ? 'No more follow-ups for this one.' : 'Message deleted.',
+        undo: undoAll(() => { delete data.deleted[m.id]; data.outbox.unshift({ ...copy, updatedAt: new Date(Date.now() + 1).toISOString() }); })
+      };
+    }
+    const left = unfilledPlaceholders((m.subject || '') + ' ' + m.message);
+    if (left.length) return { open: 'edit', toast: 'Fill these in first: ' + left.join(', '), tone: 'error' };
+    if (isEmailChannel(m.channel) && !String(m.subject || '').trim()) return { open: 'edit', toast: 'This email needs a subject line first.', tone: 'error' };
+    const parent = m.followUpOf ? data.outbox.find((x) => x.id === m.followUpOf) : null;
+    if (parent && !parent.followUpClosedAt) change(parent, { followUpClosedAt: now });
+    change(m, { status: 'approved', approvedAt: now });
+    refresh();
+    return { result: 'yes', bucket: 'send', toast: 'Approved. It goes out only when you send it.', tone: 'success', undo: undoAll() };
+  }
+
+  // ---------- the small stack on Today ----------
   let needsBusy = false;
   function renderNeedsYou(animateTop) {
+    renderPrepRow();
+    if (clearDay.open && !clearDay.busy && !clearDay.editing) renderClearDay();
     const stack = document.getElementById('needsStack');
     if (!stack || needsBusy) return;
     const items = needsYouItems();
@@ -11407,27 +11785,32 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (avgEl) avgEl.textContent = items.length ? waitText(items.reduce((s, it) => s + (now - it.since), 0) / items.length) : '0m';
     const foot = document.getElementById('needsFootText');
     if (foot) foot.hidden = !items.length;
+    const start = document.getElementById('needsStartBtn');
+    if (start) start.hidden = !items.length;
 
     if (!items.length) {
       stack.innerHTML = `
         <div class="needs-empty">
           <span class="needs-empty-ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
-          <strong>You're all caught up</strong>
+          <strong>Your day is clear</strong>
           <span>New posts, messages and follow-ups that need a yes land here.</span>
         </div>`;
       return;
     }
     const shown = items.slice(0, 3);
-    stack.innerHTML = shown.map((it, i) => `
-      <article class="need${i === 0 ? ' is-top' : ''}${i === 0 && animateTop ? ' is-entering' : ''}" data-kind="${it.kind}" data-need="${escapeHtml(it.key)}" style="--i:${i}" ${i ? 'aria-hidden="true"' : ''}>
-        <div class="need-top"><span class="need-chip">${escapeHtml(it.ref)}</span><span class="need-kind">${escapeHtml(it.kindLabel)}</span><span class="need-time">${escapeHtml(agoText(now - it.since))}</span></div>
-        <h4 class="need-title">${escapeHtml(it.title.length > 180 ? it.title.slice(0, 177) + '...' : it.title)}</h4>
+    stack.innerHTML = shown.map((it, i) => {
+      const title = (it.subject ? it.subject + ': ' : '') + it.text;
+      return `
+      <article class="need${i === 0 ? ' is-top' : ''}${i === 0 && animateTop ? ' is-entering' : ''}" data-kind="${it.kind}" data-tone="${it.tone || ''}" data-need="${escapeHtml(it.key)}" style="--i:${i}" ${i ? 'aria-hidden="true"' : ''}>
+        <div class="need-top"><span class="need-kind">${escapeHtml(it.kindLabel)}</span>${needIsAi(it) ? '<span class="need-ai">Written by AI</span>' : ''}<span class="need-time">${escapeHtml(agoText(now - it.since))}</span></div>
+        <h4 class="need-title">${escapeHtml(title.length > 180 ? title.slice(0, 177) + '...' : title)}</h4>
         <p class="need-who"><span class="need-av">${escapeHtml(it.av.slice(0, 2))}</span>${escapeHtml(it.whoLabel)} <strong>${escapeHtml(it.who)}</strong></p>
         <div class="need-actions">
           <button class="need-btn need-no" type="button" data-need-act="no" ${i ? 'tabindex="-1"' : ''}>${escapeHtml(it.no)} <kbd>D</kbd></button>
           <button class="need-btn need-yes" type="button" data-need-act="yes" ${i ? 'tabindex="-1"' : ''}>${escapeHtml(it.yes)} <kbd>A</kbd></button>
         </div>
-      </article>`).join('');
+      </article>`;
+    }).join('');
   }
 
   function actOnNeed(yes) {
@@ -11437,39 +11820,24 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (!top) return;
     const it = needsYouItems().find((x) => x.key === top.getAttribute('data-need'));
     if (!it) { renderNeedsYou(); return; }
-    const now = new Date().toISOString();
+    needsBusy = true; // saving re-renders the page; keep the leaving card in place
+    const out = answerNeed(it, yes ? 'yes' : 'no');
+    if (out.toast) showToast(out.toast, out.tone || '');
+    if (out.open) {
+      needsBusy = false;
+      if (out.open === 'compose') writeFollowUp(it.item);
+      else openClearDay({ key: it.key, edit: true });
+      return;
+    }
     const finish = () => {
       needsBusy = false;
-      saveData();
-      renderOutbox();
-      renderDraftsList();
       renderToday();
       renderNeedsYou(true);
       const next = stack.querySelector('.need.is-top .need-yes');
       if (next && stack.contains(document.activeElement)) next.focus({ preventScroll: true });
     };
-
-    if (it.kind === 'followup' && yes) { writeFollowUp(it.item); return; }
-    if (it.kind === 'post') {
-      it.item.status = yes ? 'keep' : 'skip';
-      it.item.updatedAt = now;
-      showToast(yes ? 'Post approved. It is in Drafts, marked Keep.' : 'Post declined. It is in Drafts, marked Skip.', yes ? 'success' : '');
-    } else if (it.kind === 'message') {
-      if (yes) {
-        it.item.status = 'approved'; it.item.approvedAt = now; it.item.updatedAt = now;
-        showToast('Message approved. It will only send when you confirm it.', 'success');
-      } else {
-        snoozeNeed(it.key);
-        showToast('Moved out of the way for today. It is still in Outbox.');
-      }
-    } else if (it.kind === 'followup') {
-      it.item.followUpClosedAt = now; it.item.updatedAt = now;
-      showToast('Follow-up reminders stopped for this message.', 'success');
-    }
-    if (it.kind === 'message' && yes && typeof checkApprovedNotifications === 'function') window.setTimeout(checkApprovedNotifications, 0);
-
+    if (yes && out.bucket === 'send') window.setTimeout(checkApprovedNotifications, 0);
     if (prefersReducedMotion()) { finish(); return; }
-    needsBusy = true;
     top.classList.add(yes ? 'leave-yes' : 'leave-no');
     stack.querySelectorAll('.need:not(.is-top)').forEach((el) => {
       const i = Number(el.style.getPropertyValue('--i')) || 1;
@@ -11478,13 +11846,454 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     window.setTimeout(finish, yes ? 480 : 440);
   }
 
+  // ---------- the full screen stack ----------
+  const clearDay = { open: false, busy: false, editing: false, key: '', done: 0, tally: null, undo: null, drag: null, aiBusy: false };
+  const RING_LENGTH = 100;
+
+  function tapFeedback(kind) {
+    if (typeof haptic === 'function') { haptic(kind); return; }
+    if (navigator.vibrate && !prefersReducedMotion()) { try { navigator.vibrate(kind === 'success' ? [12, 40, 18] : 10); } catch (e) { /* ignore */ } }
+  }
+
+  function clearDayItems() {
+    const items = needsYouItems();
+    const at = items.findIndex((x) => x.key === clearDay.key);
+    if (at > 0) items.unshift(items.splice(at, 1)[0]); // keep the card being read on top when new work arrives
+    return items;
+  }
+
+  function openClearDay(options) {
+    const dlg = document.getElementById('clearDay');
+    if (!dlg) return;
+    const opts = options || {};
+    Object.assign(clearDay, { open: true, busy: false, editing: false, key: opts.key || '', done: 0, tally: { yes: 0, no: 0, later: 0, send: 0, post: 0, client: 0, report: 0 }, undo: null, drag: null });
+    if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+    renderClearDay('enter');
+    if (opts.edit) startClearEdit();
+  }
+
+  function closeClearDay() {
+    const dlg = document.getElementById('clearDay');
+    clearDay.open = false;
+    clearDay.editing = false;
+    clearDay.busy = false;
+    if (dlg && dlg.open) { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+    renderToday();
+  }
+
+  function clearCardHtml(it, i) {
+    const now = Date.now();
+    const top = i === 0;
+    const extras = !top ? '' : [
+      it.editable && it.kind !== 'answer' ? '<button type="button" class="cd-link" data-cd="edit">Edit</button>' : '',
+      it.drop ? '<button type="button" class="cd-link" data-cd="drop">' + escapeHtml(it.drop) + '</button>' : ''
+    ].join('');
+    return `
+      <article class="cd-card${top ? ' is-top' : ''}" data-kind="${it.kind}" data-tone="${it.tone || ''}" data-key="${escapeHtml(it.key)}" style="--i:${i}" ${top ? '' : 'aria-hidden="true"'}>
+        <span class="cd-stamp cd-stamp-yes" aria-hidden="true">Yes</span><span class="cd-stamp cd-stamp-no" aria-hidden="true">Not now</span>
+        <div class="cd-card-top"><span class="need-kind">${escapeHtml(it.kindLabel)}</span>${needIsAi(it) ? '<span class="need-ai">Written by AI</span>' : ''}<span class="need-time">${it.kind === 'setup' ? '' : escapeHtml(agoText(now - it.since))}</span></div>
+        <p class="cd-who"><span class="need-av">${escapeHtml(it.av.slice(0, 2))}</span><span>${escapeHtml(it.whoLabel)} <strong>${escapeHtml(it.who)}</strong></span></p>
+        <div class="cd-body" ${top ? 'tabindex="0" role="group" aria-label="What needs your answer"' : ''}>
+          ${it.subject ? `<p class="cd-subject">${escapeHtml(it.subject)}</p>` : ''}
+          <p class="cd-text${it.text.length > 320 ? ' is-long' : ''}">${escapeHtml(it.text)}</p>
+          ${it.context ? `<p class="cd-context">${escapeHtml(it.context)}</p>` : ''}
+        </div>
+        <div class="cd-card-foot">${it.footnote ? `<span class="cd-note">${escapeHtml(it.footnote)}</span>` : ''}<span class="cd-links">${extras}</span></div>
+      </article>`;
+  }
+
+  function setClearProgress(left) {
+    const total = clearDay.done + left;
+    const pct = total ? clearDay.done / total : 1;
+    const fill = document.getElementById('cdRingFill');
+    if (fill) fill.setAttribute('stroke-dashoffset', String(RING_LENGTH * (1 - pct)));
+    const label = document.getElementById('cdCount');
+    if (label) label.textContent = left ? left + ' left' : 'All clear';
+  }
+
+  function renderClearDay(mode) {
+    const dlg = document.getElementById('clearDay');
+    const stack = document.getElementById('cdStack');
+    if (!dlg || !stack || !clearDay.open) return;
+    const items = clearDayItems();
+    setClearProgress(items.length);
+    const undoBtn = document.getElementById('cdUndo');
+    if (undoBtn) undoBtn.hidden = !clearDay.undo;
+    dlg.classList.toggle('is-clear', !items.length);
+    dlg.classList.remove('is-editing');
+    if (!items.length) { clearDay.key = ''; renderClearDone(); return; }
+    const top = items[0];
+    // A background sync should not redraw the card someone is reading.
+    const signature = items.slice(0, 3).map((it) => it.key + '|' + it.text + '|' + it.yes).join('~');
+    if (!mode && stack.dataset.signature === signature) return;
+    stack.dataset.signature = signature;
+    clearDay.key = top.key;
+    stack.innerHTML = items.slice(0, 3).map(clearCardHtml).join('');
+    if (mode && !prefersReducedMotion()) stack.querySelector('.is-top').classList.add(mode === 'back' ? 'is-back' : 'is-entering');
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('cdYesLabel', top.yes);
+    set('cdNoLabel', top.no);
+  }
+
+  function renderClearDone() {
+    const box = document.getElementById('cdDone');
+    const stack = document.getElementById('cdStack');
+    if (stack) { stack.innerHTML = ''; stack.dataset.signature = ''; }
+    if (!box) return;
+    const t = clearDay.tally || {};
+    const bits = [];
+    if (t.yes) bits.push(t.yes + ' approved');
+    if (t.no) bits.push(t.no + ' turned down');
+    if (t.later) bits.push(t.later + ' back tomorrow');
+    const next = [];
+    if (t.send) next.push(`<button type="button" class="btn btn-primary" data-cd-go="sender">Send ${t.send === 1 ? 'the message' : 'the ' + t.send + ' messages'}</button>`);
+    if (t.post) next.push(`<button type="button" class="btn ${t.send ? 'btn-secondary' : 'btn-primary'}" data-cd-go="drafts">Schedule ${t.post === 1 ? 'the post' : 'the ' + t.post + ' posts'}</button>`);
+    const sub = document.getElementById('cdDoneSub');
+    if (sub) sub.textContent = prepState.running ? 'AI is still getting things ready. New cards show up here.' : bits.length ? bits.join(', ') + '.' : 'Nothing is waiting on you.';
+    const actions = document.getElementById('cdDoneActions');
+    if (actions) actions.innerHTML = next.join('') + `<button type="button" class="btn ${next.length ? 'btn-ghost' : 'btn-primary'}" data-cd="close">Back to Today</button>`;
+  }
+
+  function answerClear(answer) {
+    const stack = document.getElementById('cdStack');
+    if (!clearDay.open || clearDay.busy || clearDay.editing || !stack) return;
+    const it = clearDayItems()[0];
+    if (!it) return;
+    clearDay.busy = true;
+    const out = answerNeed(it, answer);
+    if (out.open) {
+      clearDay.busy = false;
+      resetClearDrag();
+      if (out.toast) clearSay(out.toast, true);
+      if (out.open === 'compose') { closeClearDay(); writeFollowUp(it.item); } else startClearEdit();
+      return;
+    }
+    const before = { done: clearDay.done, tally: { ...clearDay.tally } };
+    clearDay.done += 1;
+    clearDay.tally[out.result] += 1;
+    if (out.bucket) clearDay.tally[out.bucket] += 1;
+    clearDay.undo = out.undo ? { run: out.undo, key: it.key, before } : null;
+    clearDay.key = '';
+    clearSay(out.toast);
+    tapFeedback(out.result === 'yes' ? 'success' : 'tap');
+    const top = stack.querySelector('.is-top');
+    const finish = () => { clearDay.busy = false; renderClearDay('next'); };
+    setClearProgress(clearDayItems().length);
+    if (!top || prefersReducedMotion()) { finish(); return; }
+    top.style.removeProperty('transition');
+    top.classList.add(out.result === 'yes' ? 'leave-yes' : 'leave-no');
+    stack.querySelectorAll('.cd-card:not(.is-top)').forEach((el) => el.style.setProperty('--i', String((Number(el.style.getPropertyValue('--i')) || 1) - 1)));
+    window.setTimeout(finish, 240);
+  }
+
+  function undoClear() {
+    const u = clearDay.undo;
+    if (!u || clearDay.busy) return;
+    u.run();
+    clearDay.undo = null;
+    clearDay.done = u.before.done;
+    clearDay.tally = u.before.tally;
+    clearDay.key = u.key;
+    saveData();
+    renderOutbox();
+    renderDraftsList();
+    renderOutreach();
+    clearSay('Brought back.');
+    renderClearDay('back');
+  }
+
+  function clearSay(text, isError) {
+    const el = document.getElementById('cdSay');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('is-error', !!isError);
+  }
+
+  // ---------- editing a card ----------
+  function startClearEdit() {
+    const it = clearDayItems()[0];
+    const card = document.querySelector('#cdStack .is-top');
+    if (!it || !it.editable || !card) return;
+    clearDay.editing = true;
+    document.getElementById('clearDay').classList.add('is-editing');
+    const canAi = aiState.configured;
+    card.querySelector('.cd-body').outerHTML = `
+      <div class="cd-edit">
+        ${it.note ? `<p class="cd-context">${escapeHtml(it.context)}</p>` : ''}
+        ${isEmailChannel(it.item.channel) ? `<label class="cd-field"><span>Subject</span><input type="text" id="cdEditSubject" value="${escapeHtml(it.subject || '')}"></label>` : ''}
+        <label class="cd-field cd-field-grow"><span class="visually-hidden">Text</span><textarea id="cdEditText">${escapeHtml(it.text)}</textarea></label>
+        ${canAi ? `<div class="cd-ai">
+          <div class="cd-chips">${['Shorter', 'Warmer', 'Simpler'].map((c) => `<button type="button" class="cd-chip" data-cd-chip="${c}">${c}</button>`).join('')}</div>
+          <div class="cd-ai-row"><input type="text" id="cdAiAsk" aria-label="Tell AI what to change" placeholder="Tell AI what to change" value="${escapeHtml(it.note || '')}"><button type="button" class="btn btn-secondary btn-sm" id="cdAiBtn" data-cd="ai">Rewrite</button></div>
+        </div>` : ''}
+      </div>`;
+    const foot = card.querySelector('.cd-card-foot');
+    if (foot) foot.hidden = true;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const resend = it.kind === 'answer' && typeof sendDraftToClient === 'function';
+    set('cdYesLabel', resend ? 'Send it back' : it.kind === 'answer' ? 'Save the fix' : 'Save');
+    set('cdNoLabel', 'Cancel');
+    const box = document.getElementById('cdEditText');
+    if (box && !(window.matchMedia && matchMedia('(hover: none)').matches)) box.focus();
+  }
+
+  function stopClearEdit() {
+    clearDay.editing = false;
+    clearDay.aiBusy = false;
+    renderClearDay('stay');
+  }
+
+  function saveClearEdit() {
+    if (clearDay.aiBusy) return;
+    const it = clearDayItems()[0];
+    const text = (document.getElementById('cdEditText')?.value || '').trim();
+    if (!it || !it.item) { stopClearEdit(); return; }
+    if (!text) { clearSay('It can\'t be empty.', true); return; }
+    const now = new Date().toISOString();
+    const live = [data.outbox, data.drafts, data.reports].map((l) => (l || []).find((x) => x.id === it.item.id)).find(Boolean);
+    if (!live) { clearSay('Someone else just dealt with this one.', true); stopClearEdit(); return; }
+    if (it.kind === 'report') live.text = text;
+    else if (it.kind === 'post' || it.kind === 'answer') live.content = text;
+    else { live.message = text; const subject = document.getElementById('cdEditSubject'); if (subject) live.subject = subject.value.trim(); }
+    live.updatedAt = now;
+    clearDay.undo = null;
+    if (it.kind === 'answer') {
+      live.status = 'keep';
+      if (typeof sendDraftToClient === 'function') sendDraftToClient(live.id);
+      else { it.approval.handledAt = now; it.approval.updatedAt = now; }
+      clearDay.done += 1;
+      clearDay.tally.yes += 1;
+      clearDay.key = '';
+      clearSay(typeof sendDraftToClient === 'function' ? 'Sent back to ' + it.who + '.' : 'Fixed.');
+      tapFeedback('success');
+    } else {
+      clearSay('Saved. Say yes when it reads right.');
+    }
+    saveData();
+    renderOutbox();
+    renderDraftsList();
+    stopClearEdit();
+  }
+
+  async function rewriteClear(change) {
+    const it = clearDayItems()[0];
+    const box = document.getElementById('cdEditText');
+    const ask = String(change || document.getElementById('cdAiAsk')?.value || '').trim();
+    if (!it || !box || clearDay.aiBusy) return;
+    if (!ask) { document.getElementById('cdAiAsk')?.focus(); clearSay('Say what to change first.', true); return; }
+    clearDay.aiBusy = true;
+    clearSay('Rewriting...');
+    box.classList.add('is-writing');
+    const client = data.clients.find((c) => c.id === it.item.clientId);
+    let r = null;
+    try {
+      r = await gmailPost('/api/ai/run', { task: 'revise', input: { kind: it.kind === 'answer' ? 'Social media post' : it.kindLabel.replace(/ to approve$/, ''), voice: client && it.kind !== 'report' ? client.voiceProfile : '', text: box.value, change: ask } });
+    } catch (e) { /* handled below */ }
+    if (!box.isConnected) return; // closed or cancelled while it was writing
+    clearDay.aiBusy = false;
+    box.classList.remove('is-writing');
+    if (r && r.ok && r.payload.text) { box.value = String(r.payload.text).trim(); clearSay('Rewritten. Edit it or save.'); } else clearSay((r && r.payload && r.payload.error) || 'The AI could not be reached. Try again.', true);
+  }
+
+  // ---------- swipe ----------
+  function resetClearDrag() {
+    const top = document.querySelector('#cdStack .is-top');
+    clearDay.drag = null;
+    if (!top) return;
+    top.classList.remove('is-dragging');
+    top.style.removeProperty('--dx');
+    top.style.removeProperty('--yes');
+    top.style.removeProperty('--no');
+  }
+
+  function wireClearSwipe(stack) {
+    stack.addEventListener('pointerdown', (e) => {
+      if (clearDay.busy || clearDay.editing || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button, a, input, textarea')) return;
+      const card = e.target.closest('.cd-card.is-top');
+      if (card) clearDay.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), card, on: false, dx: 0 };
+    });
+    stack.addEventListener('pointermove', (e) => {
+      const d = clearDay.drag;
+      if (!d || d.id !== e.pointerId) return;
+      const dx = e.clientX - d.x;
+      if (!d.on) {
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - d.y) * 1.2) return;
+        d.on = true;
+        d.x = e.clientX;
+        d.t = Date.now();
+        d.card.classList.add('is-dragging');
+        d.card.setPointerCapture(e.pointerId);
+        return;
+      }
+      const wasPast = Math.abs(d.dx) > d.card.offsetWidth * 0.28;
+      d.dx = dx;
+      const reach = Math.min(1, Math.abs(dx) / (d.card.offsetWidth * 0.28));
+      if (!wasPast && reach === 1) tapFeedback('tap');
+      d.card.style.setProperty('--dx', dx + 'px');
+      d.card.style.setProperty('--yes', dx > 0 ? String(reach) : '0');
+      d.card.style.setProperty('--no', dx < 0 ? String(reach) : '0');
+    });
+    const end = (e) => {
+      const d = clearDay.drag;
+      if (!d || d.id !== e.pointerId) return;
+      const speed = d.on ? d.dx / Math.max(1, Date.now() - d.t) : 0;
+      const far = Math.abs(d.dx) > d.card.offsetWidth * 0.28 || (Math.abs(speed) > 0.6 && Math.abs(d.dx) > 50);
+      const go = e.type === 'pointerup' && d.on && far && (speed === 0 || Math.sign(speed) === Math.sign(d.dx));
+      clearDay.drag = null;
+      if (go) { d.card.classList.remove('is-dragging'); answerClear(d.dx > 0 ? 'yes' : 'no'); } else resetClearDrag();
+    };
+    stack.addEventListener('pointerup', end);
+    stack.addEventListener('pointercancel', end);
+  }
+
+  // ---------- AI getting the day ready (see lib/prepare.js) ----------
+  let prepState = { checked: false, on: false, configured: false, running: false, lastRunAt: '', made: null, note: '', dueNow: false };
+
+  function prepAsked() { try { return !!localStorage.getItem(PREP_ASK_KEY + ':' + settings.workspaceKey); } catch (e) { return false; } }
+  function setPrepAsked() { try { localStorage.setItem(PREP_ASK_KEY + ':' + settings.workspaceKey, '1'); } catch (e) { /* ignore */ } }
+  function prepPrivacyText() {
+    return aiState.provider === 'anthropic'
+      ? 'To write, it sends your client notes, past posts and sent messages to Anthropic, the company behind Claude.'
+      : 'To write, it sends your client notes, past posts and sent messages to Google\'s Gemini. On Google\'s free plan, Google may use that text to improve its products.';
+  }
+
+  async function refreshPrep() {
+    const key = settings.workspaceKey;
+    let next = { checked: false, on: false, configured: false, running: false, lastRunAt: '', made: null, note: '', dueNow: false };
+    if (syncEnabled() && backendAvailable === true) {
+      try {
+        const res = await fetch(gmailUrl('/api/prepare/status'), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const p = await res.json().catch(() => null);
+        if (res.ok && p && p.ok) next = { ...next, ...p, checked: true };
+      } catch (e) { /* stays hidden */ }
+    }
+    if (key !== settings.workspaceKey) return;
+    prepState = next;
+    renderNeedsYou();
+    renderSidebar();
+    if (prepState.dueNow) runPrep(false);
+  }
+
+  async function setPrep(on) {
+    prepState.on = on;
+    renderPrepRow();
+    try {
+      const r = await gmailPost('/api/prepare/settings', { on });
+      if (!r.ok) throw new Error('failed');
+      prepState = { ...prepState, ...r.payload, checked: true };
+      if (on && prepState.configured) runPrep(false);
+    } catch (e) {
+      prepState.on = !on;
+      showToast('Could not change that right now. Try again.', 'error');
+    }
+    renderNeedsYou();
+    renderSidebar();
+  }
+
+  async function runPrep(again) {
+    const key = settings.workspaceKey;
+    if (prepState.running) return;
+    prepState.running = true;
+    renderPrepRow();
+    await syncNow(true); // so the server prepares from what is on this screen
+    let r = null;
+    try { r = await gmailPost('/api/prepare/run', { again: !!again }); } catch (e) { /* the next status check catches up */ }
+    if (key !== settings.workspaceKey) return;
+    prepState.running = false;
+    if (r && r.ok) prepState = { ...prepState, ...r.payload, checked: true };
+    await syncNow(true);
+    renderNeedsYou();
+    renderSidebar();
+    if (r && r.ok && r.payload.ran) {
+      const text = prepMadeText();
+      if (text) showToast('Your day is ready: ' + text + '.', 'success');
+    } else if (again && (!r || !r.ok)) showToast((r && r.payload && r.payload.error) || 'Could not prepare your day right now.', 'error');
+  }
+
+  function prepMadeText() {
+    const m = prepState.made || {};
+    const say = (n, one, many) => (n ? n + ' ' + (n === 1 ? one : many) : '');
+    return [say(m.followups, 'follow-up', 'follow-ups'), say(m.posts, 'post', 'posts'), say(m.reports, 'report', 'reports')].filter(Boolean).join(', ');
+  }
+
+  function renderPrepRow() {
+    const row = document.getElementById('prepRow');
+    if (!row) return;
+    row.hidden = !(prepState.checked && prepState.configured);
+    if (row.hidden) return;
+    const sw = document.getElementById('prepSwitch');
+    if (sw) sw.setAttribute('aria-checked', prepState.on ? 'true' : 'false');
+    const again = document.getElementById('prepAgainBtn');
+    if (again) again.hidden = !prepState.on || prepState.running;
+    row.classList.toggle('is-running', prepState.running);
+    const text = document.getElementById('prepText');
+    if (!text) return;
+    const last = Date.parse(prepState.lastRunAt || '');
+    const made = prepMadeText();
+    text.textContent = !prepState.on ? 'Off. Turn it on to wake up to work already written.'
+      : prepState.running ? 'Writing now. Cards land as they are ready.'
+        : prepState.note === 'limit' ? 'Stopped early: today\'s free AI limit is used up.'
+          : prepState.note === 'error' ? 'Could not reach the AI last time.'
+            : prepState.note === 'time' ? 'Ran out of time. Press Run again for the rest.'
+              : last ? (made ? 'Wrote ' + made : 'Nothing new to write') + ', ' + agoText(Date.now() - last) + '.' : 'Runs every night.';
+  }
+
+  // Approved reports stay on the client's page, ready to copy again.
+  function renderClientReports() {
+    const box = document.getElementById('clientReports');
+    if (!box) return;
+    const list = (data.reports || []).filter((r) => r.clientId === selectedClientId && r.status === 'approved').sort((a, b) => String(b.from).localeCompare(String(a.from)));
+    box.hidden = !list.length;
+    const body = document.getElementById('clientReportsList');
+    if (body) body.innerHTML = list.slice(0, 8).map((r) => `<details class="client-report"><summary>Week of ${escapeHtml(formatDisplayDate(r.from))}</summary><p>${escapeHtml(r.text)}</p><button type="button" class="btn btn-secondary btn-sm" data-copy-report="${escapeHtml(r.id)}">Copy</button></details>`).join('');
+  }
+
   function initNeedsYou() {
     const stack = document.getElementById('needsStack');
-    if (!stack) return;
-    stack.addEventListener('click', (event) => {
-      const btn = event.target.closest('[data-need-act]');
-      if (btn) actOnNeed(btn.getAttribute('data-need-act') === 'yes');
+    if (stack) {
+      stack.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-need-act]');
+        if (btn) actOnNeed(btn.getAttribute('data-need-act') === 'yes');
+        else if (event.target.closest('.need.is-top')) openClearDay({ key: event.target.closest('.need').getAttribute('data-need') });
+      });
+    }
+    document.querySelectorAll('[data-clear-day]').forEach((b) => b.addEventListener('click', () => openClearDay()));
+    document.getElementById('prepSwitch')?.addEventListener('click', () => {
+      if (!prepState.on) showToast(prepPrivacyText());
+      setPrepAsked();
+      setPrep(!prepState.on);
     });
+    document.getElementById('prepAgainBtn')?.addEventListener('click', () => runPrep(true));
+    document.getElementById('clientReportsList')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-copy-report]');
+      const r = btn && data.reports.find((x) => x.id === btn.getAttribute('data-copy-report'));
+      if (r) copyText(r.text, 'Report copied.');
+    });
+
+    const dlg = document.getElementById('clearDay');
+    if (dlg) {
+      wireClearSwipe(document.getElementById('cdStack'));
+      const yes = () => { if (clearDay.editing) saveClearEdit(); else answerClear('yes'); };
+      const no = () => { if (clearDay.editing) { clearSay(''); stopClearEdit(); } else answerClear('no'); };
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (clearDay.editing) no(); else closeClearDay(); });
+      dlg.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-cd-chip]');
+        if (chip) { rewriteClear('Make it ' + chip.getAttribute('data-cd-chip').toLowerCase() + '.'); return; }
+        const go = e.target.closest('[data-cd-go]');
+        if (go) { closeClearDay(); if (initTabs.activate) initTabs.activate(go.getAttribute('data-cd-go')); return; }
+        const act = e.target.closest('[data-cd]');
+        if (!act) return;
+        ({ yes, no, close: closeClearDay, undo: undoClear, edit: startClearEdit, drop: () => answerClear('drop'), ai: () => rewriteClear() })[act.getAttribute('data-cd')]();
+      });
+      dlg.addEventListener('keydown', (e) => {
+        if (e.target.id === 'cdAiAsk' && e.key === 'Enter') { e.preventDefault(); rewriteClear(); return; }
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && clearDay.editing) { e.preventDefault(); saveClearEdit(); return; }
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target) || clearDay.editing) return;
+        const act = { a: yes, arrowright: yes, d: no, arrowleft: no, e: startClearEdit, z: undoClear }[e.key.toLowerCase()];
+        if (act) { e.preventDefault(); act(); }
+      });
+    }
+
     document.addEventListener('keydown', (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
       const key = event.key.toLowerCase();
@@ -11494,11 +12303,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       const gate = document.getElementById('authGate');
       if (gate && gate.classList.contains('is-open')) return;
       if (document.querySelector('dialog[open], .modal.is-open, .sheet.is-open')) return;
-      if (!stack.querySelector('.need.is-top')) return;
+      if (!stack || !stack.querySelector('.need.is-top')) return;
       event.preventDefault();
       actOnNeed(key === 'a');
     });
   }
+  // END CLEAR YOUR DAY
 
   function renderToday() {
     const datePill = document.getElementById('todayDatePill');
@@ -11711,6 +12521,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       initPWA();
       initSidebar();
       initNeedsYou();
+      const seal = document.getElementById('cdSealMark');
+      if (seal) seal.innerHTML = posterixMarkSvg();
       renderAll();
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
