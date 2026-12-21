@@ -4298,7 +4298,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .has-tap { position: relative; }
 .dock .has-tap { position: relative; }
 .px-tap { position: absolute; inset: 0; z-index: 3; margin: 0; opacity: 0; border-radius: inherit; overflow: hidden; cursor: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.px-tap input { position: absolute; left: 0; top: 0; margin: 0; }
+/* The finger must land on the label. An iPhone switch is as big as a small button and would swallow the tap. */
+.px-tap input { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; }
 
 /* rolling numbers */
 .odo { position: relative; display: inline-block; overflow: hidden; overflow: clip; }
