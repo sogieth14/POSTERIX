@@ -1,10 +1,12 @@
-const CACHE_NAME = 'posterix-v18';
+const CACHE_NAME = 'posterix-v20';
 const ASSETS = [
   './',
   './posterix.html',
   './index.html',
   './styles.css',
   './app.js',
+  './results.js',
+  './results.css',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
