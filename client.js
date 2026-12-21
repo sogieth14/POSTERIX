@@ -603,11 +603,13 @@
     const print = () => {
       const title = document.title;
       document.title = (view.client.name || 'Report') + ' ' + from + ' to ' + to;   // the file name when saved as a PDF
-      document.body.classList.add('is-printing');
+      window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
+      // Browsers cut off pages printed out of a dialog, so a plain copy is printed.
+      document.querySelector('.paper')?.remove();
+      document.body.append(el('div', { class: 'paper', 'aria-hidden': 'true' }, dialog.querySelector('.report').cloneNode(true)));
       window.print();
-      document.body.classList.remove('is-printing');
-      document.title = title;
     };
+    dialog.onclose = () => document.querySelector('.paper')?.remove();
     dialog.replaceChildren(
       el('div', { class: 'report-tools' }, el('strong', { text: 'Your report' }), el('div', { class: 'title-tools' },
         el('button', { class: 'btn btn-yes btn-small', type: 'button', id: 'savePdf', text: 'Save as PDF', onclick: print }), el('button', { class: 'round', type: 'button', 'aria-label': 'Close', onclick: () => dialog.close() }, icon('close')))),
