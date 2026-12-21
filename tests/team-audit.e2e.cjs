@@ -68,7 +68,8 @@ async function join(page, key) {
   await A.click('#draftsList [data-action="edit"] >> nth=0');
   d = await D(A);
   log(d.drafts.some((x) => x.content === 'Edited post one'), 'Edit draft text');
-  await A.click('#draftsList [data-action="delete"] >> nth=2');
+  await A.click('#draftsList .more-btn >> nth=2');
+  await A.click('[data-menu-item="delete"]');
   d = await D(A);
   log(d.drafts.length === 2, 'Delete draft');
 
@@ -154,7 +155,8 @@ async function join(page, key) {
   // ---- Delete propagates ----
   await tab(A, 'outbox');
   const before = (await D(B)).outbox.length;
-  await A.click('#outboxList [data-outbox-action="delete"] >> nth=0');
+  await A.click('#outboxList .more-btn >> nth=0');
+  await A.click('[data-menu-item="delete"]');
   await A.waitForTimeout(20000);
   log((await D(B)).outbox.length === before - 1, 'Delete on A reaches B', `B outbox ${before} -> ${(await D(B)).outbox.length}`);
 

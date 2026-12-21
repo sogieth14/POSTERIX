@@ -78,6 +78,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await page.locator(`#outboxList [data-outbox-id="${m.id}"] [data-outbox-action="sent"]`).click();
   d = await D();
   log(d.outbox[0].status === 'sent' && d.leads[0].stage === 'warm', 'Mark sent moves a new lead to warm', d.leads[0].stage);
+  await page.locator(`#outboxList [data-outbox-id="${m.id}"]`, { hasText: 'if no reply' }).waitFor({ timeout: 3000 }).catch(() => {}); // the button celebrates first, then the card redraws
   log(await page.locator(`#outboxList [data-outbox-id="${m.id}"]`).textContent().then((t) => t.includes('if no reply')), 'Sent card shows when to follow up');
 
   // Pretend 4 days passed: follow-up becomes due.
