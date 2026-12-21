@@ -5995,7 +5995,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (me.anchor) { me.anchor.setAttribute('aria-expanded', 'false'); me.anchor.classList.remove('is-open'); }
     if (me.onClose) me.onClose();
     if (o.focus !== false && me.anchor && me.anchor.isConnected && me.returnFocus !== false) me.anchor.focus({ preventScroll: true });
-    const gone = () => { me.el.remove(); if (me.scrim) me.scrim.remove(); };
+    let done = false;
+    const gone = () => { if (done) return; done = true; me.el.remove(); if (me.scrim) me.scrim.remove(); };
     if (calm()) { gone(); return; }
     me.el.style.pointerEvents = 'none';
     if (me.scrim) { me.scrim.style.pointerEvents = 'none'; me.scrim.animate([{ opacity: getComputedStyle(me.scrim).opacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); }
@@ -6004,6 +6005,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       ? me.el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(105%)' }], { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.8, 0.4)', fill: 'forwards' })
       : me.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' });
     anim.finished.then(gone, gone);
+    setTimeout(gone, 400); // animations pause in a hidden tab
   }
   function openPanel(o) {
     closePanel({ focus: false });
@@ -6602,8 +6604,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     s.scrim.style.pointerEvents = 'none';
     s.scrim.animate([{ opacity: getComputedStyle(s.scrim).opacity }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
     const a = s.card.animate([{ transform: `translateY(${(opts && opts.from) || 0}px)` }, { transform: isPhone() ? 'translateY(105%)' : 'translateX(calc(100% + 24px))' }], { duration: 260, easing: 'cubic-bezier(0.4, 0, 0.8, 0.4)', fill: 'forwards' });
-    const done = () => { gone(); a.cancel(); };
+    let ended = false;
+    const done = () => { if (ended) return; ended = true; gone(); a.cancel(); };
     a.finished.then(done, () => {});
+    setTimeout(done, 450);
   }
   document.addEventListener('posterix:tab', () => { closePanel({ focus: false }); while (openSheets.length) closeSheet({ now: true }); });
   const onWide = () => { if (!touchLayoutMq.matches) while (openSheets.length) closeSheet({ now: true }); if (live && live.sheet !== isPhone()) closePanel({ focus: false }); };
@@ -7481,6 +7485,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 
       currentTab = name;
       document.documentElement.dataset.tab = name;
+      if (name === 'today' && !opts.initial) renderToday();
       document.dispatchEvent(new CustomEvent('posterix:tab', { detail: name }));
       if (dock) {
         dock.dataset.activeTab = name;
