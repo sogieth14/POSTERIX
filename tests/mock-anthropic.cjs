@@ -3,6 +3,9 @@
 const http = require('http');
 const PORT = Number(process.argv[2] || 9191);
 const canned = {
+  'guide inside Posterix': '{"kind":"meeting","title":"Book a call with Dana Okafor","person":"Dana Okafor","role":"","company":"Glow Studio","place":"","platform":"Instagram","handle":"","email":"made@up.com","about":"running their Instagram","steps":[]}',
+  'review and send themselves': 'Hey Dana, running Instagram for Glow Studio could take a lot off your plate. Up for a 15-minute call this week?',
+  'posts for a person to review': 'We opened a second studio today.\n---\nTwo studios. One tiny team.\n---\nWhat opening studio two taught us.',
   'first-touch': 'Hey Dana! Congrats on the second studio. Want 5 free clips from your last live to test?',
   'coach someone': 'Interested\n\nGreat to hear! I can send the 5 clips by Friday. What is the best email for the files?',
   'hooks and captions': 'Hook: Nobody tells you this about pricing\nCaption: The one change that doubled her bookings.\nHashtags: #smallbusiness #pricing #beautybiz',
