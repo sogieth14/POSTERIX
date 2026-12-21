@@ -354,5 +354,6 @@ details > :last-child { margin-bottom: 16px; }
   body > .paper { display: block; color: #121311; }
   .report { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .report-kpis div, tr, .row { break-inside: avoid; }
+  .report h2 { break-after: avoid; }
   .report-kpis div { border: 1px solid #dcdcd4; }
 }
