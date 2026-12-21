@@ -17,6 +17,8 @@ async function open(browser, opts, label) {
   await page.addInitScript((iphone) => {
     sessionStorage.setItem('px-intro-seen', '1');
     if (iphone) Object.defineProperty(HTMLInputElement.prototype, 'switch', { configurable: true, get() { return this.hasAttribute('switch'); } });
+    // as big as the real iPhone switch, which covers a small button completely
+    if (iphone) document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'input[switch] { width: 51px !important; height: 31px !important; }'; document.head.appendChild(s); });
   }, opts.userAgent === IPHONE);
   await page.goto(BASE + '/posterix.html');
   await wait(page, 700);
@@ -68,6 +70,14 @@ async function phone(browser) {
   await p.tap('.dock .tab[data-tab="drafts"]');
   await wait(p, 600);
   log(await p.evaluate(() => window.__n) === 1 && await p.evaluate(() => document.documentElement.dataset.tab) === 'drafts', 'iPhone: one tap changes screen once', await p.evaluate(() => window.__n));
+
+  // small buttons are fully covered by the switch
+  await p.tap('#sbOpenBtn'); await wait(p, 700);
+  log(await p.evaluate(() => document.documentElement.classList.contains('sb-menu-open')), 'iPhone: the menu button opens the sidebar');
+  await p.keyboard.press('Escape'); await wait(p);
+  await p.tap('#headMoreBtn'); await wait(p);
+  log(await p.locator('.mn-item').count() > 0, 'iPhone: the header ... button opens its menu');
+  await p.keyboard.press('Escape'); await wait(p);
 
   await p.locator('.draft-card .pk-seg-btn', { hasText: 'Keep' }).first().tap();
   await wait(p);
