@@ -150,10 +150,57 @@ async function run(browser, label, options, theme) {
   await ctx.close();
 }
 
+// The approval loop: a yes sends the post to the client, their answer comes back as a card.
+async function loop(browser) {
+  const key = 'clear-loop-' + Date.now();
+  const at = iso(Date.now() - DAY);
+  const call = async (path, body) => (await fetch(BASE + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })).json();
+  await call('/api/data?key=' + key, { data: { clients: [{ id: 'c1', name: 'Marlow Coffee', createdAt: at, updatedAt: at }], drafts: [{ id: 'd1', clientId: 'c1', content: 'We roast on Tuesdays, so Friday bags are three days old.', status: 'review', createdAt: at, updatedAt: at }] } });
+  const made = await call('/api/client/create?key=' + key, { clientId: 'c1' });
+  const token = (JSON.stringify(made).match(/[a-f0-9]{48}/) || [''])[0];
+  const page = await (await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined })).newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript((k) => {
+    localStorage.setItem('posterix_settings', JSON.stringify({ workspaceKey: k, syncUrl: '', syncEnabled: true }));
+    localStorage.setItem('posterix-prep-asked:' + k, '1'); // the AI question has its own test above
+  }, key);
+  await page.goto(BASE + '/posterix.html');
+  await page.waitForFunction(() => Posterix.getData().drafts.length === 1, null, { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const top = page.locator('#cdStack .cd-card.is-top');
+  const waiting = async (id) => { for (let i = 0; i < 20; i += 1) { const a = ((await call('/api/data?key=' + key)).data.approvals || []).filter((x) => x.state === 'waiting' && x.id !== id)[0]; if (a) return a; await page.waitForTimeout(300); } return null; };
+  await page.locator('[data-clear-day]:visible, #greetReviewBtn:visible').first().click();
+  await page.waitForTimeout(500);
+  log(/send to client/.test(await page.locator('#cdYesLabel').textContent()), 'loop: the yes button says it goes to the client', await page.locator('#cdYesLabel').textContent());
+  await page.click('.cd-actions [data-cd="yes"]');
+  const first = await waiting('');
+  log(!!first && first.content.startsWith('We roast'), 'loop: a yes puts the post on the client page');
+  await call('/api/client/answer', { token, approvalId: first.id, state: 'changes', note: 'Can it mention the Peckham shop?', by: 'Rosa' });
+  await page.waitForSelector('.cd-card[data-tone="changes"]', { timeout: 25000 });
+  log(/Rosa wrote: Can it mention the Peckham shop/.test(await top.textContent()), 'loop: their words come back as a card while the stack is open');
+  if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: SHOTS + '/loop-1-change.png' }); }
+  await page.click('.cd-actions [data-cd="yes"]');
+  await page.fill('#cdEditText', 'We roast on Tuesdays in Peckham, so Friday bags are three days old.');
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/loop-2-fix.png' });
+  await page.click('.cd-actions [data-cd="yes"]');
+  const second = await waiting(first.id);
+  log(!!second && /in Peckham/.test(second.content), 'loop: the fix goes back to the client');
+  await call('/api/client/answer', { token, approvalId: second.id, state: 'approved', by: 'Rosa' });
+  await page.waitForSelector('.cd-card[data-tone="good"]', { timeout: 25000 });
+  if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: SHOTS + '/loop-3-yes.png' }); }
+  await page.click('.cd-actions [data-cd="yes"]');
+  await page.waitForTimeout(600);
+  const d = await page.evaluate(() => Posterix.getData());
+  log(d.approvals.every((a) => a.handledAt) && d.drafts[0].status === 'keep', 'loop: their yes is noted and the post is kept');
+  log(errors.length === 0, 'loop: no page errors', errors.join(' | '));
+}
+
 (async () => {
   const browser = await chromium.launch();
   await run(browser, 'desktop', { viewport: { width: 1360, height: 860 }, deviceScaleFactor: 2 }, 'ash');
   await run(browser, 'phone', { ...devices['iPhone 15'], defaultBrowserType: undefined }, 'light');
+  await loop(browser);
   await browser.close();
   console.log(failed ? failed + ' failed' : 'all passed');
   process.exit(failed ? 1 : 0);
