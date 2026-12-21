@@ -22,7 +22,7 @@ jobs:
           node-version: 22
       - name: Required files are present
         run: |
-          for f in index.html posterix.html manifest.webmanifest sw.js icon-192.png icon-512.png vercel.json; do
+          for f in index.html posterix.html client.html client.css client.js manifest.webmanifest sw.js icon-192.png icon-512.png vercel.json; do
             test -f "$f" || { echo "::error::Missing $f"; exit 1; }
           done
       - name: JavaScript parses
@@ -38,10 +38,16 @@ jobs:
       - name: Every API route has a Vercel function
         run: |
           [ -f lib/api.js ] || { echo "lib/api.js not here yet; skipping"; exit 0; }
-          for r in $(grep -oE "'/api/[a-z/-]+'" lib/api.js | tr -d "'" | sort -u); do
+          for r in $(grep -ohE "'/api/[a-z/-]+'" lib/api.js lib/client-link.js | tr -d "'" | sort -u); do
             f="${r#/}"
             test -f "$f.js" || test -f "$(dirname "$f")/[action].js" || { echo "::error::Route $r has no file $f.js"; exit 1; }
           done
+      - name: Fits Vercel's free plan
+        run: |
+          # The free plan allows 12 function files in one deployment.
+          N=$(find api -name '*.js' -not -path 'api/_*' | wc -l)
+          echo "$N function files"
+          [ "$N" -le 12 ] || { echo "::error::$N files in api/, but Vercel's free plan allows 12. Reuse an [action].js file."; exit 1; }
 
   smoke:
     if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success'

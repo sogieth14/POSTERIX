@@ -19,6 +19,8 @@ async function redis(command) {
 export function createStore() {
   if (!URL_ || !TOKEN) return null;
   return {
+    // Lets a route that has no workspace key in its address take the same write lock.
+    lock: withLock,
     async get(key) {
       const value = await redis(['GET', key]);
       return value == null ? null : String(value);
