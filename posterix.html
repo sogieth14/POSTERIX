@@ -4133,6 +4133,25 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .draft-client.is-yes strong { color: var(--success); }
 .draft-client.is-ask strong { color: var(--warn); }
 .draft-client q { display: block; margin-top: 4px; quotes: none; white-space: pre-wrap; color: var(--ink); }
+.client-inbox { margin-bottom: 16px; }
+.client-inbox[hidden] { display: none; }
+.inbox-item { padding: 16px 0; border-top: 1px solid var(--line); }
+.inbox-item:first-child { padding-top: 0; border-top: 0; }
+.inbox-item > p { margin: 0; line-height: 1.5; }
+.inbox-who { font-size: 13px; color: var(--ink-muted); }
+.inbox-who strong { color: var(--ink); }
+.inbox-text { margin-top: 6px !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-about { margin-top: 8px !important; padding-left: 12px; border-left: 2px solid var(--line); font-size: 13px; color: var(--ink-muted); }
+.inbox-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.inbox-files a { display: inline-flex; align-items: center; min-height: 44px; max-width: 220px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; overflow: hidden; }
+.inbox-files a:has(img) { padding: 0; }
+.inbox-files img { display: block; width: 96px; height: 96px; object-fit: cover; }
+.inbox-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.inbox-actions .btn, .client-inbox summary { min-height: 44px; }
+.inbox-actions .input { flex: 1 1 240px; min-width: 0; }
+.client-inbox summary { display: flex; align-items: center; margin-top: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.draft-talk { flex: 1 1 100%; padding-top: 12px; border-top: 1px solid var(--line); }
+.draft-talk .said { margin: 0 0 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* END CLIENT LINK */
 
 </style>
@@ -4906,6 +4925,18 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
           <button class="btn btn-primary" id="addClientBtn" type="button">+ New client</button>
         </div>
 
+        <!-- BEGIN CLIENT INBOX -->
+        <section class="card client-inbox" id="clientInbox" aria-labelledby="clientInboxTitle" hidden>
+          <div class="card-header">
+            <div>
+              <h3 id="clientInboxTitle">From your clients</h3>
+              <p id="clientInboxSub"></p>
+            </div>
+          </div>
+          <div class="card-body" id="clientInboxBody"></div>
+        </section>
+        <!-- END CLIENT INBOX -->
+
         <div class="clients-layout">
           <div class="card clients-list-card">
             <div class="card-header">
@@ -5027,7 +5058,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
                 <div class="editor-section">
                   <div class="editor-section-head">
                     <h4>Client link</h4>
-                    <p>A private page where this client reads their posts, approves them or asks for changes. No account needed.</p>
+                    <p>A private page where this client approves posts, comments, sends you requests and files, and sees a calendar and their results. No account needed.</p>
                   </div>
                   <div id="clientLinkBody"></div>
                 </div>
@@ -5590,6 +5621,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       postStats: [],
       approvals: [],
       clientResults: [],
+      clientMessages: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -5696,6 +5728,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 
     data.approvals = (Array.isArray(data.approvals) ? data.approvals : []).filter((a) => a && typeof a === 'object' && typeof a.id === 'string').map(normalizeApproval);
     data.clientResults = (Array.isArray(data.clientResults) ? data.clientResults : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string').map(normalizeClientResult);
+    data.clientMessages = (Array.isArray(data.clientMessages) ? data.clientMessages : []).filter((m) => m && typeof m === 'object' && typeof m.id === 'string').map(normalizeClientMessage);
 
     // Ensure leads have required fields.
     data.leads = data.leads
@@ -5798,7 +5831,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats', 'approvals', 'clientResults'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats', 'approvals', 'clientResults', 'clientMessages'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -6501,6 +6534,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderClientsList();
     renderClientEditor();
     renderClientLink();
+    renderClientInbox();
     renderDraftsHeader();
   }
 
@@ -8361,6 +8395,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   function renderDraftsList() {
+    const container = document.getElementById('draftsList');
+    if (container) keepReplyFocus(container, drawDraftsList);
+  }
+  function drawDraftsList() {
     const container = document.getElementById('draftsList');
     const filterEl = document.getElementById('draftStatusFilter');
     if (!container) return;
@@ -11728,6 +11766,19 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     };
   }
 
+  // What clients write from their page, and the team's replies. Each one is its
+  // own item, so two people writing at once never overwrite each other.
+  //   kind 'request' (asks for a post, ideas, files), 'reply' (parentId: a request), 'comment' (draftId: a post)
+  function normalizeClientMessage(m) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    return {
+      id: m.id, clientId: str(m.clientId), kind: ['request', 'reply', 'comment'].includes(m.kind) ? m.kind : 'request', from: m.from === 'team' ? 'team' : 'client',
+      by: str(m.by), text: str(m.text), link: /^https?:\/\//i.test(str(m.link)) ? m.link : '', wantedBy: str(m.wantedBy), draftId: str(m.draftId), parentId: str(m.parentId),
+      files: (Array.isArray(m.files) ? m.files : []).filter((f) => f && typeof f.id === 'string').map((f) => ({ id: f.id, name: str(f.name), type: str(f.type), size: Number(f.size) || 0 })),
+      handledAt: str(m.handledAt), createdAt: str(m.createdAt), updatedAt: str(m.updatedAt)
+    };
+  }
+
   // ----- used by the Clear your day stack too -----
   function clientLinkIsOn(clientId) {
     return clientLinks.key === settings.workspaceKey && !!clientLinks.links[clientId];
@@ -11770,8 +11821,136 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderDraftsList();
   }
 
+  // Everything a client wrote that nobody has dealt with, oldest first.
+  function clientMessagesWaiting() {
+    return (data.clientMessages || []).filter((m) => m.from === 'client' && !m.handledAt && data.clients.some((c) => c.id === m.clientId))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  function markClientMessageHandled(id) {
+    const m = (data.clientMessages || []).find((x) => x.id === id);
+    if (!m || m.handledAt) return;
+    m.handledAt = m.updatedAt = new Date().toISOString();
+    saveData();
+    renderClientInbox();
+    renderDraftsList();
+  }
+  // Answers on the client's page, and marks what they wrote as dealt with.
+  function replyToClient(messageId, text) {
+    const m = (data.clientMessages || []).find((x) => x.id === messageId);
+    const words = String(text || '').trim();
+    if (!m || !words) return false;
+    const now = new Date().toISOString();
+    const about = (x) => (m.kind === 'comment' ? x.kind === 'comment' && x.draftId === m.draftId : x.id === (m.parentId || m.id) || x.parentId === (m.parentId || m.id));
+    data.clientMessages.forEach((x) => { if (x.from === 'client' && x.clientId === m.clientId && !x.handledAt && about(x)) x.handledAt = x.updatedAt = now; });
+    data.clientMessages.push(normalizeClientMessage({
+      id: uid(), clientId: m.clientId, kind: m.kind === 'comment' ? 'comment' : 'reply', from: 'team', by: clientLinks.brand.name || '', text: words.slice(0, 2000),
+      draftId: m.kind === 'comment' ? m.draftId : '', parentId: m.kind === 'comment' ? '' : m.parentId || m.id, handledAt: now, createdAt: now, updatedAt: now
+    }));
+    saveData();
+    renderClientInbox();
+    renderDraftsList();
+    return true;
+  }
+  // Starts a draft from a request. The client sees it as "Being made".
+  function draftFromClientRequest(id) {
+    const m = (data.clientMessages || []).find((x) => x.id === id && x.kind === 'request');
+    if (!m) return null;
+    const now = new Date().toISOString();
+    const draft = { id: uid(), clientId: m.clientId, content: m.text || 'Post from ' + (m.by || 'the client'), status: 'edit', scheduledDate: m.wantedBy, createdAt: now, updatedAt: now };
+    data.drafts = [draft, ...data.drafts];
+    m.draftId = draft.id;
+    m.handledAt = m.handledAt || now;
+    m.updatedAt = now;
+    saveData();
+    renderClientInbox();
+    renderDraftsList();
+    return draft;
+  }
+
+  // ----- what clients sent, at the top of Clients -----
+  const clientReplyTyped = {};     // half-written replies, kept when the list redraws
+  function clientReplyField(id, label) {
+    return `<input class="input" type="text" maxlength="2000" data-client-reply="${escapeHtml(id)}" value="${escapeHtml(clientReplyTyped[id] || '')}" placeholder="Reply" aria-label="${escapeHtml(label)}">
+      <button class="btn btn-secondary btn-sm" type="button" data-inbox="reply" data-id="${escapeHtml(id)}">Send reply</button>`;
+  }
+  function clientMessageHtml(m) {
+    const client = data.clients.find((c) => c.id === m.clientId);
+    const name = client ? client.name : '';
+    const post = m.kind === 'comment' ? data.drafts.find((d) => d.id === m.draftId) : null;
+    const parent = m.kind === 'reply' ? data.clientMessages.find((x) => x.id === m.parentId) : null;
+    const about = post ? post.content : parent ? parent.text : '';
+    const what = m.kind === 'comment' ? 'commented on a post' : m.kind === 'reply' ? 'added to a request' : 'sent a request';
+    const file = (f) => {
+      const href = escapeHtml(clientRoute('file') + '&id=' + encodeURIComponent(f.id));
+      return `<a href="${href}" target="_blank" rel="noopener" title="${escapeHtml(f.name)}">${/^image\/(jpeg|png|webp|gif)$/.test(f.type) ? `<img src="${href}" alt="${escapeHtml(f.name)}" loading="lazy">` : escapeHtml(f.name)}</a>`;
+    };
+    const id = escapeHtml(m.id);
+    return `<article class="inbox-item">
+        <p class="inbox-who"><strong>${escapeHtml(name)}</strong>${m.by ? ' (' + escapeHtml(m.by) + ')' : ''} ${what} ${escapeHtml(agoText(Date.now() - Date.parse(m.createdAt)))}${m.wantedBy ? '. Needed by ' + escapeHtml(formatDisplayDate(m.wantedBy)) : ''}</p>
+        ${m.text ? `<p class="inbox-text">${escapeHtml(m.text)}</p>` : ''}
+        ${m.link ? `<p class="inbox-text"><a href="${escapeHtml(m.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.link.replace(/^https?:\/\//, '').slice(0, 70))}</a></p>` : ''}
+        ${m.files.length ? `<div class="inbox-files">${m.files.map(file).join('')}</div>` : ''}
+        ${about ? `<p class="inbox-about">${escapeHtml(about.length > 140 ? about.slice(0, 137) + '...' : about)}</p>` : ''}
+        <div class="inbox-actions">${clientReplyField(m.id, 'Reply to ' + (m.by || name))}
+          ${m.kind === 'request' && !data.drafts.some((d) => d.id === m.draftId) ? `<button class="btn btn-primary btn-sm" type="button" data-inbox="draft" data-id="${id}">Make it a draft</button>` : ''}
+          ${m.handledAt ? '' : `<button class="btn btn-ghost btn-sm" type="button" data-inbox="done" data-id="${id}">Done</button>`}</div>
+      </article>`;
+  }
+  function renderClientInbox() {
+    const box = document.getElementById('clientInbox');
+    if (!box) return;
+    const waiting = clientMessagesWaiting();
+    const earlier = (data.clientMessages || []).filter((m) => m.from === 'client' && m.handledAt && data.clients.some((c) => c.id === m.clientId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20);
+    box.hidden = !waiting.length && !earlier.length;
+    document.getElementById('clientInboxSub').textContent = waiting.length ? waiting.length + (waiting.length === 1 ? ' message is' : ' messages are') + ' waiting for you. Replies show on the client\'s page.' : 'Nothing is waiting for you.';
+    const body = document.getElementById('clientInboxBody');
+    const html = waiting.map(clientMessageHtml).join('') + (earlier.length ? `<details><summary>Earlier messages (${earlier.length})</summary>${earlier.map(clientMessageHtml).join('')}</details>` : '');
+    if (body.dataset.html === html) return;
+    const open = !!body.querySelector('details[open]');
+    keepReplyFocus(body, () => { body.innerHTML = html; body.dataset.html = html; });
+    if (open && body.querySelector('details')) body.querySelector('details').open = true;
+  }
+  function keepReplyFocus(root, redraw) {
+    const at = document.activeElement;
+    const id = at && root.contains(at) ? at.dataset.clientReply : '';
+    redraw();
+    const back = id && [...root.querySelectorAll('[data-client-reply]')].find((el) => el.dataset.clientReply === id);
+    if (back) { back.focus({ preventScroll: true }); back.setSelectionRange(back.value.length, back.value.length); }
+  }
+  // The same buttons work in the inbox and under a draft.
+  function onClientMessageAction(event) {
+    const b = event.target.closest('[data-inbox]');
+    if (!b) return;
+    const id = b.dataset.id;
+    if (b.dataset.inbox === 'done') { markClientMessageHandled(id); showToast('Done. It is under Earlier messages.', 'success'); return; }
+    if (b.dataset.inbox === 'draft') {
+      const draft = draftFromClientRequest(id);
+      if (!draft) return;
+      initTabs.activate('drafts');
+      editDraftContent(draft.id);
+      return;
+    }
+    const text = clientReplyTyped[id] || '';
+    delete clientReplyTyped[id];
+    if (replyToClient(id, text)) showToast('Sent. It is on the client\'s page now.', 'success');
+    else [...document.querySelectorAll('[data-client-reply]')].find((el) => el.dataset.clientReply === id)?.focus();
+  }
+
   // ----- on each draft -----
+  function renderDraftTalkHtml(draft) {
+    const said = (data.clientMessages || []).filter((m) => m.kind === 'comment' && m.draftId === draft.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const last = said.filter((m) => m.from === 'client').pop();
+    if (!last) return '';
+    return `<div class="draft-talk">${said.slice(-6).map((m) => `<p class="said"><strong>${escapeHtml(m.by || (m.from === 'team' ? 'You' : 'Client'))}:</strong> ${escapeHtml(m.text)}</p>`).join('')}
+        <div class="inbox-actions">${clientReplyField(last.id, 'Reply to this comment')}</div></div>`;
+  }
   function renderDraftClientHtml(draft) {
+    const html = renderDraftAnswerHtml(draft);
+    const talk = html ? renderDraftTalkHtml(draft) : '';
+    return talk ? html.replace(/<\/div>$/, talk + '</div>') : html;
+  }
+  function renderDraftAnswerHtml(draft) {
     const client = data.clients.find((c) => c.id === draft.clientId);
     if (!client || draft.status === 'skip') return '';
     const a = draftApproval(draft.id);
@@ -11809,6 +11988,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       showToast('Taken back. The client no longer sees it.', 'success');
     });
     on('edit-for-client', (id) => editDraftContent(id));
+    container.querySelectorAll('.draft-talk').forEach((el) => el.addEventListener('click', onClientMessageAction));
   }
 
   // ----- link controls on the client's profile -----
@@ -11860,7 +12040,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     } else if (!clientLinks.ok) {
       html = '<p class="client-link-meta">The link could not be checked. Look at your connection, then try again.</p><button class="btn btn-secondary btn-sm" type="button" data-link-act="retry">Try again</button>';
     } else if (!link) {
-      html = `<p class="client-link-meta">They only see posts you send them, results and approved reports, and posts already published. Your outreach, other clients and unsent drafts stay private.</p>
+      html = `<p class="client-link-meta">They only see posts you send them, posts already published, their own accounts' results, and approved reports. Your outreach, competitors, other clients and unsent drafts stay private.</p>
         <button class="btn btn-primary" type="button" data-link-act="create" ${off}>Create link</button>`;
     } else {
       const waiting = data.approvals.filter((a) => {
@@ -12059,6 +12239,9 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const panel = document.getElementById('clientLinkPanel');
     if (!panel) return;
     const on = (id, type, fn) => document.getElementById(id).addEventListener(type, fn);
+    on('clientInboxBody', 'click', onClientMessageAction);
+    document.addEventListener('input', (e) => { const id = e.target.dataset && e.target.dataset.clientReply; if (id) clientReplyTyped[id] = e.target.value; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.clientReply) e.target.parentElement.querySelector('[data-inbox="reply"]').click(); });
     on('shareClientBtn', 'click', shareClientPage);
     on('clientLinkBody', 'click', (e) => { const b = e.target.closest('[data-link-act]'); if (b) onClientLinkAction(b.dataset.linkAct); });
     on('clientLinkBody', 'focusin', (e) => { if (e.target.id === 'clientLinkUrl') e.target.select(); });

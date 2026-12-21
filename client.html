@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self' https://vercel.com https://*.blob.vercel-storage.com; img-src 'self' data: blob:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#e4e4dd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1a19" media="(prefers-color-scheme: dark)">
 <title>Your posts</title>
@@ -19,22 +19,18 @@
 <body>
 <p id="previewBar" class="preview-bar" hidden></p>
 <div id="page" class="page" hidden>
-  <header class="top">
+  <header class="bar">
     <div class="agency"><img id="agencyLogo" class="agency-logo" alt="" hidden><span id="agencyName"></span></div>
-    <h1 id="headline"></h1>
-    <p id="subline" class="sub"></p>
+    <nav class="tabs" id="tabs" aria-label="Your page"></nav>
   </header>
-
-  <main class="layout">
-    <section class="desk" id="desk" aria-label="Waiting for your answer"></section>
-    <div class="record" id="record"></div>
-  </main>
-
+  <main id="view" class="view" tabindex="-1"></main>
   <footer class="foot">
     <p>This page is private. Anyone with the link can open it, so share it only with people who should see it.</p>
     <p>Posterix from Subaru Labs. <a href="privacy.html">Privacy</a></p>
   </footer>
 </div>
+
+<dialog id="reportDialog" class="report-dialog" aria-label="Your report"></dialog>
 
 <div id="closed" class="closed" role="status">
   <h1 id="closedTitle">Opening your page</h1>

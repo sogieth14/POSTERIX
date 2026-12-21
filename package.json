@@ -7,6 +7,7 @@
     "test": "node tests/merge.test.mjs && node tests/campaigns.test.mjs && node tests/outreach.test.mjs && node tests/ai.test.mjs && node tests/ai-gemini.test.mjs && node tests/auth.test.mjs && node tests/posting.test.mjs && node tests/client-link.test.mjs && node tests/results.test.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0"
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@vercel/blob": "^3.0.1"
   }
 }
