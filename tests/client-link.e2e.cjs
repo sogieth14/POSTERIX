@@ -258,7 +258,8 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   log(await app.evaluate(() => {
     const box = document.getElementById('clientLinkPanel');
     const shown = [...box.querySelectorAll('button, input, select')].filter((el) => el.offsetWidth > 2 && !el.matches('.pk-native'));
-    return shown.length > 3 && document.documentElement.scrollWidth <= innerWidth
+    const link = document.getElementById('clientLinkUrl').getBoundingClientRect();
+    return shown.length > 3 && link.top > 60 && link.bottom < innerHeight && document.documentElement.scrollWidth <= innerWidth
       && shown.every((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; });
   }), 'Sharing works from the client sheet on a phone, and its controls fit');
   await shot(app, 'app-link-phone');

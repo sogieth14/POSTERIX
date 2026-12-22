@@ -13779,7 +13779,7 @@ button.guide-row { cursor: pointer; }
     if (clientLinkIsOn(client.id)) { onClientLinkAction('copy'); return; }
     if (!syncEnabled()) showToast('Turn sync on in Accounts first. The client page is served from your workspace online.', 'error');
     else await onClientLinkAction('create');
-    document.getElementById('clientLinkPanel').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    document.getElementById('clientLinkBody').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 
   // ----- results typed in or pasted -----
