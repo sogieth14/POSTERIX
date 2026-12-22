@@ -4601,6 +4601,12 @@ button.guide-row { cursor: pointer; }
   /* out of the way while reading down the page, back on the way up */
   .guide-fab.is-away { opacity: 0; pointer-events: none; transform: translateY(12px); }
 }
+/* phone: one small round button, so the bottom of the screen stays clear */
+@media (max-width: 620px) {
+  .guide-fab { width: 52px; padding: 0; justify-content: center; bottom: calc(100px + var(--safe-b)); }
+  .guide-fab > span:not(.guide-fab-n):not(.px-tap) { display: none; }
+  .guide-fab-n { position: absolute; top: -4px; right: -4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+}
 @media (hover: none) and (pointer: coarse) { .guide-chip, .guide-link { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide.is-open, .guide-spot { animation: none; } .guide-spot { outline: 3px solid var(--accent); } }
 </style>
