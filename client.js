@@ -432,6 +432,18 @@
   const growth = (r) => (typeof r.followers === 'number' && r.followersStart ? ((r.followers - r.followersStart) / r.followersStart) * 100 : null);
   const METRICS = { growth: ['Follower growth', growth, '%'], followers: ['Followers', (r) => r.followers], interactions: ['Interactions', (r) => r.interactions], perPost: ['Per post', (r) => r.perPost], views: ['Views', (r) => r.views] };
 
+  // Busy accounts: posts may only be known for part of the period, so their counts and totals say from when.
+  const since = (r) => (r.partialFrom && r.posts != null ? 'since ' + shortDay(r.partialFrom) : '');
+  const partial = (days) => view.accounts.filter((a) => since(a.ranges[days]));
+  function partialPill(days) {
+    if (!partial(days).length) return null;
+    return el('span', { class: 'pill', text: view.accounts.length === 1 ? 'S' + since(view.accounts[0].ranges[days]).slice(1) : 'Part of ' + days + ' days' });
+  }
+  function partialNote(days) {
+    const l = partial(days);
+    return l.length ? el('p', { class: 'quiet small partial-note', text: 'Posts are only known ' + l.map((a) => since(a.ranges[days]) + ' for ' + a.platform + (a.handle ? ' @' + a.handle.replace(/^@/, '') : '')).join(', ') + '. Post, interaction and view totals start from there, not the full ' + days + ' days.' }) : null;
+  }
+
   function bars(metric, days, canPick) {
     const [, read, unit] = METRICS[metric];
     const rows = view.accounts.map((a, index) => ({ a, index, value: read(a.ranges[days]) })).sort((x, y) => (y.value ?? -Infinity) - (x.value ?? -Infinity));
@@ -533,12 +545,12 @@
       el('button', { type: 'button', 'data-key': label + value, 'aria-pressed': String(value === picked), text, onclick: () => pick(value) })));
   }
   function accountsTable(days) {
-    const cell = (v) => el('td', { text: v == null ? '' : brief(v) });
+    const cell = (v, note) => el('td', {}, v == null ? '' : brief(v), v != null && note ? el('small', { text: note }) : null);
     return el('div', { class: 'scroll' }, el('table', {},
       el('thead', {}, el('tr', {}, ['Account', 'Followers', 'Growth', 'Posts', 'Interactions', 'Views'].map((t) => el('th', { scope: 'col', text: t })))),
       el('tbody', {}, view.accounts.map((a) => {
         const r = a.ranges[days], g = growth(r);
-        return el('tr', {}, el('th', { scope: 'row', text: a.platform }), cell(r.followers), el('td', { text: g == null ? '' : signed(g, '%') }), cell(r.posts), cell(r.interactions), cell(r.views));
+        return el('tr', {}, el('th', { scope: 'row', text: a.platform }), cell(r.followers), el('td', { text: g == null ? '' : signed(g, '%') }), cell(r.posts, since(r)), cell(r.interactions, since(r)), cell(r.views, since(r)));
       }))));
   }
   function typedTable(r) {
@@ -568,14 +580,14 @@
       const chart = el('div', { class: 'chart' });
       const g = growth(r);
       body.push(
-        el('div', { class: 'kpis' }, kpi('Total followers', t.followers, delta(t.followersDiff, t.followersPct), true), kpi('Interactions', t.interactions, delta(t.interactionsDiff, t.interactionsPct)), kpi('Posts', t.posts), kpi('Views', t.views)),
+        el('div', { class: 'kpis' }, kpi('Total followers', t.followers, delta(t.followersDiff, t.followersPct), true), kpi('Interactions', t.interactions, partialPill(days) || delta(t.interactionsDiff, t.interactionsPct)), kpi('Posts', t.posts, partialPill(days)), kpi('Views', t.views, partialPill(days))),
         el('div', { class: 'grid is-results' },
           el('div', { class: 'col' }, el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', { text: 'Account by account' })),
-            segment('Compare by', metrics, results.metric, (m) => { results.metric = m; render(); }), bars(results.metric, days, true),
+            segment('Compare by', metrics, results.metric, (m) => { results.metric = m; render(); }), bars(results.metric, days, true), partialNote(days),
             el('details', {}, el('summary', { text: 'See every number' }), accountsTable(days))), side),
           el('section', { class: 'card' },
             el('div', { class: 'card-head' }, el('div', {}, el('h2', { text: a.platform }), a.handle ? el('p', { class: 'quiet small', text: '@' + a.handle.replace(/^@/, '') }) : null), g == null ? null : el('span', { class: 'pill' + (g > 0 ? ' is-yes' : ''), text: signed(g, '%') + ' followers' })),
-            el('dl', { class: 'stats' }, [['Followers', r.followers], ['Interactions per post', r.perPost], ['Posts', r.posts], ['Views', r.views]].filter(([, v]) => v != null).map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: brief(v) })))),
+            el('dl', { class: 'stats' }, [['Followers', r.followers], ['Interactions per post', r.perPost], ['Posts', r.posts], ['Views', r.views]].filter(([, v]) => v != null).map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: brief(v) }), since(r) && (k === 'Posts' || k === 'Views') ? el('dd', { class: 'since', text: since(r) }) : null))),
             segment('Chart', [['followers', 'Followers'], ['interactions', 'Interactions']], results.line, (v) => { results.line = v; render(); }), chart,
             r.best ? el('p', { class: 'best' }, 'Best post, ' + shortDay(r.best.at) + ': ', el('q', { text: r.best.text.slice(0, 180) + (r.best.text.length > 180 ? '...' : '') }), ' ' + plural(r.best.interactions, 'interaction') + '. ',
               /^https?:\/\//i.test(r.best.url) ? el('a', { href: r.best.url, target: '_blank', rel: 'noopener noreferrer', text: 'See the post' }) : null) : null)));
@@ -598,7 +610,7 @@
     const typedOnes = view.results.filter((r) => inside(r.from, r.to)).slice(0, 1);
     const posts = view.published.filter((p) => dayOf(p.at) >= from && dayOf(p.at) <= to);
     const t = totals(days), live = !chosen && view.accounts.length;
-    const kpis = live ? [['Followers', t.followers, t.followersDiff], ['Interactions', t.interactions, t.interactionsDiff], ['Posts', t.posts], ['Views', t.views]].filter(([, v]) => v != null) : [];
+    const kpis = live ? [['Followers', t.followers, t.followersDiff], ['Interactions', t.interactions, partial(days).length ? null : t.interactionsDiff], ['Posts', t.posts], ['Views', t.views]].filter(([, v]) => v != null) : [];
     const dialog = $('reportDialog');
     const print = () => {
       const title = document.title;
@@ -618,7 +630,7 @@
         el('h1', {}, view.client.name || 'Your report', el('i', { text: '.' })), el('p', { class: 'quiet', text: period({ from, to }) }),
         kpis.length ? el('div', { class: 'report-kpis' }, kpis.map(([k, v, d]) => el('div', {}, el('span', { text: k }), el('b', { text: brief(v) }), d ? el('span', { text: signed(d) + ' in ' + days + ' days' }) : null))) : null,
         words.map((r) => [el('h2', { text: chosen ? 'What happened' : 'What happened, ' + period(r) }), el('p', { class: 'prose', text: r.text })]),
-        live ? [el('h2', { text: 'Account by account' }), bars('followers', days, false), accountsTable(days)] : null,
+        live ? [el('h2', { text: 'Account by account' }), bars('followers', days, false), accountsTable(days), partialNote(days)] : null,
         typedOnes.map((r) => [el('h2', { text: 'Numbers, ' + period(r) }), typedBody(r)]),
         posts.length ? [el('h2', { text: 'Posts that went out' }), el('ul', { class: 'rows' }, posts.map((p) => el('li', { class: 'row' }, dayBox(p.at), el('div', {}, el('p', { class: 'row-text', text: p.content }), el('p', { class: 'row-status', text: platform(p.platform) + (postStats(p) ? ', ' + postStats(p) : '') })))))] : null,
         el('p', { class: 'report-foot', text: 'Made on ' + fmt(today(), { day: 'numeric', month: 'long', year: 'numeric' }) + '. Posterix from Subaru Labs.' })));

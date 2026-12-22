@@ -107,6 +107,10 @@ try {
     let s = summarise(st, p, 30, NOW);
     assert.equal(s.perPostPct, null);
     assert.equal(s.partialFrom, day(20));
+    st.profiles = [p];
+    const facts = buildFacts(st, 30, NOW).map((f) => f.text).join(' ');
+    assert.match(facts, /4 posts in the time since/);
+    assert.doesNotMatch(facts, /in the last 30 days/);
     st.cover.a = { from: day(200), to: day(15) };
     s = summarise(st, p, 7, NOW);
     assert.equal(s.interactionsPrev, null);
@@ -134,6 +138,39 @@ try {
     assert.equal((await add({ kind: 'competitor', platform: 'bluesky', handle: 'rival.bsky.social' })).status, 409);
   });
 
+  await test('a competitor is one brand across platforms, and comparisons are worked out in code', async () => {
+    let r = await add({ kind: 'competitor', platform: 'twitter', handle: 'rivallabs', name: 'Rival Labs' });
+    assert.equal(r.profiles.filter((p) => p.kind === 'competitor' && p.name === 'Rival Labs').length, 2);
+    r = await add({ kind: 'competitor', platform: 'telegram', handle: 'nameless' });
+    const nameless = by(r, 'telegram', 'competitor');
+    assert.equal(nameless.name, 'nameless');
+    await call('remove', { profileId: nameless.id });
+    const s = by(r, 'bluesky', 'competitor').summary;
+    assert.equal(s.perPost, 63);
+    assert.equal(Math.round(s.perThousand * 10), 69); // 63 for 9,100 followers
+    assert.equal(Math.round(s.postsPerWeek), 7);
+    const facts = buildFacts(JSON.parse(mem.get('results:' + KEY + ':' + CLIENT)), 30, Date.now()).map((f) => f.text);
+    assert.ok(facts.some((f) => /Side by side on Bluesky, interactions per post: Competitor Rival Labs 63, ours 11, 5\.7 times ours \(they are ahead\)/.test(f)), facts.join('\n'));
+    assert.ok(facts.some((f) => /for every 1,000 followers: Competitor Rival Labs 6\.9, ours 13\.1, 1\.9 times theirs \(we are ahead\)/.test(f)));
+  });
+
+  await test('posts can be saved by hand where a network cannot be read', async () => {
+    let r = await call('get', {});
+    const x = by(r, 'twitter', 'competitor'), live = by(r, 'bluesky', 'competitor');
+    assert.equal((await call('post', { profileId: live.id, text: 'hello there', date: day(1) })).status, 400);
+    assert.equal((await call('post', { profileId: by(r, 'twitter').id, text: 'hello there', date: day(1) })).status, 404);
+    assert.equal((await call('post', { profileId: x.id, text: 'hello there', interactions: 'lots', date: day(1) })).status, 400);
+    r = await call('post', { profileId: x.id, text: 'Thread: how we cut fees in half', interactions: '1,240', date: day(2), url: 'javascript:alert(1)' });
+    const saved = by(r, 'twitter', 'competitor').topPosts[0];
+    assert.equal(saved.interactions, 1240);
+    assert.equal(saved.url, '');
+    assert.equal(by(r, 'twitter', 'competitor').summary.posts, null); // one saved post is not a post count
+    const facts = buildFacts(JSON.parse(mem.get('results:' + KEY + ':' + CLIENT)), 30, Date.now()).map((f) => f.text).join('\n');
+    assert.match(facts, /X \(Twitter\): another post, .*1,240 interactions: "Thread: how we cut fees/);
+    r = await call('post', { profileId: x.id, removeId: saved.id });
+    assert.equal(by(r, 'twitter', 'competitor').topPosts.length, 0);
+  });
+
   await test('one account failing does not hide the others', async () => {
     const r = await add({ kind: 'competitor', platform: 'bluesky', handle: 'missing.example' });
     const p = r.profiles.find((x) => x.handle === 'missing.example');
@@ -151,6 +188,10 @@ try {
     r = await call('topics', { topics: 'something else' });
     assert.equal(r.status, 200);
     assert.equal(r.news.length, 0);
+    assert.equal(r.newsFailed, true);
+    const tries = other.state.calls.length;
+    await call('refresh', { force: true });
+    assert.equal(other.state.calls.filter((c) => c.startsWith('/api/v2')).length, other.state.calls.slice(0, tries).filter((c) => c.startsWith('/api/v2')).length);
     other.state.newsDown = false;
     await call('topics', { topics: 'stablecoin' });
   });
@@ -161,6 +202,10 @@ try {
     assert.equal(r.read.findings.length, 3);
     assert.ok(r.read.findings.every((f) => f.facts.every((id) => r.read.facts.some((x) => x.id === id))));
     assert.match(other.state.prompts.at(-1), /News, .*Stablecoin rules/);
+    const c = await call('read', { focus: 'competitors' });
+    assert.match(c.rivalRead.headline, /Rival Labs/);
+    assert.equal(c.rivalRead.findings.length, 2);
+    assert.match(c.read.headline, /LinkedIn/); // the two reads are kept apart
     const a = await call('ask', { question: 'What are they doing differently?' });
     assert.match(a.answer, /post more often/);
     assert.equal(a.facts.length, 2);
