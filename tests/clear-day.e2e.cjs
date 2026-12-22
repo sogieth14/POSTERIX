@@ -193,6 +193,25 @@ async function loop(browser) {
   await page.waitForTimeout(600);
   const d = await page.evaluate(() => Posterix.getData());
   log(d.approvals.every((a) => a.handledAt) && d.drafts[0].status === 'keep', 'loop: their yes is noted and the post is kept');
+
+  // What the client writes on their page lands in the stack too.
+  await call('/api/client/send', { token, kind: 'request', text: 'A post about the new decaf', by: 'Rosa' });
+  await page.waitForSelector('.cd-card.is-top[data-kind="client"]', { timeout: 25000 });
+  log(/new decaf/.test(await top.textContent()) && /Start the post/.test(await page.locator('#cdYesLabel').textContent()), 'loop: a client request comes in as a card');
+  if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: SHOTS + '/loop-4-request.png' }); }
+  await page.click('.cd-actions [data-cd="yes"]');
+  await page.waitForTimeout(600);
+  const afterStart = await page.evaluate(() => Posterix.getData());
+  log(afterStart.drafts.some((x) => /new decaf/.test(x.content) && x.status === 'edit') && afterStart.clientMessages[0].handledAt, 'loop: a yes starts the post in Drafts');
+  await call('/api/client/send', { token, kind: 'comment', approvalId: second.id, text: 'Love this one. When does it go out?', by: 'Rosa' });
+  await page.waitForSelector('.cd-card.is-top[data-kind="client"]', { timeout: 25000 });
+  await page.click('.cd-actions [data-cd="yes"]');
+  await page.fill('#cdEditText', 'Friday morning.');
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/loop-5-reply.png' });
+  await page.click('.cd-actions [data-cd="yes"]');
+  await page.waitForTimeout(600);
+  const said = await page.evaluate(() => Posterix.getData().clientMessages);
+  log(said.some((m) => m.from === 'team' && m.text === 'Friday morning.') && said.every((m) => m.handledAt), 'loop: a reply goes to the client page and clears the card');
   log(errors.length === 0, 'loop: no page errors', errors.join(' | '));
 }
 

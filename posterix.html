@@ -13138,6 +13138,27 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       });
     });
 
+    // What clients wrote on their page: requests, answers to requests and comments on posts.
+    clientMessagesWaiting().forEach((m) => {
+      const client = data.clients.find((c) => c.id === m.clientId);
+      const who = m.by || client.name;
+      const request = m.kind === 'request';
+      const post = m.kind === 'comment' ? data.drafts.find((d) => d.id === m.draftId) : null;
+      const asked = m.kind === 'reply' ? data.clientMessages.find((x) => x.id === m.parentId) : null;
+      const context = [
+        post ? 'On the post: ' + post.content : '', asked && asked.text ? 'About their request: ' + asked.text : '',
+        m.wantedBy ? 'Wanted by ' + formatDisplayDate(m.wantedBy) + '.' : '', m.link ? 'Link: ' + m.link : '',
+        m.files.length ? (m.files.length === 1 ? '1 file' : m.files.length + ' files') + ' attached. Open it from Clients.' : ''
+      ].filter(Boolean).join('\n');
+      add({
+        key: 'q:' + m.id, kind: 'client', ref: shortRef('CLIENT', m.id), kindLabel: request ? 'Client request' : m.kind === 'comment' ? 'Client comment' : 'Client message',
+        text: m.text.trim() || (m.link ? 'Sent a link.' : 'Sent files.'), context,
+        whoLabel: 'From', who: who + (client.name !== who ? ', ' + client.name : ''), av: initialsFrom(who) || '?',
+        since: Date.parse(m.createdAt) || now, yes: request ? 'Start the post' : 'Reply', no: 'Not now', item: m,
+        canReply: request, drop: request ? 'Mark as done' : 'No reply needed'
+      });
+    });
+
     (data.outbox || []).forEach((m) => {
       if (isFollowUpDue(m, now) && !followUpDraftFor(m.id)) {
         const lead = data.leads.find((l) => l.id === m.leadId);
@@ -13202,7 +13223,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       });
     }
 
-    const rank = { answer: 0, followup: 1, message: 2, post: 3, report: 4, setup: 5 };
+    const rank = { answer: 0, client: 1, followup: 2, message: 3, post: 4, report: 5, setup: 6 };
     items.sort((a, b) => (rank[a.kind] - rank[b.kind]) || (a.since - b.since));
     return items;
   }
@@ -13218,7 +13239,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const undoAll = (extra) => () => {
       const at = new Date().toISOString();
       touched.forEach(([id, , before]) => {
-        const live = [data.outbox, data.drafts, data.reports].map((l) => (l || []).find((x) => x.id === id)).find(Boolean);
+        const live = [data.outbox, data.drafts, data.reports, data.clientMessages].map((l) => (l || []).find((x) => x.id === id)).find(Boolean);
         if (live) Object.assign(live, before, { updatedAt: at });
       });
       if (extra) extra();
@@ -13241,6 +13262,19 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       else { it.approval.handledAt = now; it.approval.updatedAt = now; saveData(); }
       refresh();
       return { result: 'yes', toast: 'Noted. The post is ready to go out.', tone: 'success' };
+    }
+
+    if (it.kind === 'client') {
+      if (answer === 'drop') {
+        change(it.item, { handledAt: now });
+        refresh();
+        renderClientInbox();
+        return { result: 'no', toast: 'Done. It is under Earlier messages in Clients.', undo: undoAll(renderClientInbox) };
+      }
+      if (it.item.kind !== 'request') return { open: 'edit' };
+      draftFromClientRequest(it.item.id);
+      refresh();
+      return { result: 'yes', bucket: 'start', toast: 'Started in Drafts. They see it as being made.', tone: 'success' };
     }
 
     if (it.kind === 'post') {
@@ -13398,7 +13432,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const dlg = document.getElementById('clearDay');
     if (!dlg) return;
     const opts = options || {};
-    Object.assign(clearDay, { open: true, busy: false, editing: false, key: opts.key || '', done: 0, tally: { yes: 0, no: 0, later: 0, send: 0, post: 0, client: 0, report: 0 }, undo: null, drag: null });
+    Object.assign(clearDay, { open: true, busy: false, editing: false, key: opts.key || '', done: 0, tally: { yes: 0, no: 0, later: 0, send: 0, post: 0, client: 0, report: 0, start: 0 }, undo: null, drag: null });
     if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
     renderClearDay('enter');
     if (opts.edit) startClearEdit();
@@ -13418,6 +13452,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const top = i === 0;
     const extras = !top ? '' : [
       it.editable && it.kind !== 'answer' ? '<button type="button" class="cd-link" data-cd="edit">Edit</button>' : '',
+      it.canReply ? '<button type="button" class="cd-link" data-cd="edit">Reply</button>' : '',
       it.drop ? '<button type="button" class="cd-link" data-cd="drop">' + escapeHtml(it.drop) + '</button>' : ''
     ].join('');
     return `
@@ -13474,7 +13509,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (!box) return;
     const t = clearDay.tally || {};
     const bits = [];
-    if (t.yes) bits.push(t.yes + ' approved');
+    if (t.yes) bits.push(t.yes + (t.start ? ' done' : ' approved'));
     if (t.no) bits.push(t.no + ' turned down');
     if (t.later) bits.push(t.later + ' back tomorrow');
     const next = [];
@@ -13545,15 +13580,17 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   function startClearEdit() {
     const it = clearDayItems()[0];
     const card = document.querySelector('#cdStack .is-top');
-    if (!it || !it.editable || !card) return;
+    const reply = !!it && it.kind === 'client';
+    if (!it || !(it.editable || reply) || !card) return;
     clearDay.editing = true;
     document.getElementById('clearDay').classList.add('is-editing');
-    const canAi = aiState.configured;
+    const canAi = aiState.configured && !reply;
     card.querySelector('.cd-body').outerHTML = `
       <div class="cd-edit">
+        ${reply ? `<p class="cd-text">${escapeHtml(it.text)}</p>` : ''}
         ${it.note ? `<p class="cd-context">${escapeHtml(it.context)}</p>` : ''}
         ${isEmailChannel(it.item.channel) ? `<label class="cd-field"><span>Subject</span><input type="text" id="cdEditSubject" value="${escapeHtml(it.subject || '')}"></label>` : ''}
-        <label class="cd-field cd-field-grow"><span class="visually-hidden">Text</span><textarea id="cdEditText">${escapeHtml(it.text)}</textarea></label>
+        <label class="cd-field cd-field-grow"><span class="visually-hidden">${reply ? 'Your reply' : 'Text'}</span><textarea id="cdEditText" ${reply ? 'maxlength="2000" placeholder="Write your reply"' : ''}>${reply ? '' : escapeHtml(it.text)}</textarea></label>
         ${canAi ? `<div class="cd-ai">
           <div class="cd-chips">${['Shorter', 'Warmer', 'Simpler'].map((c) => `<button type="button" class="cd-chip" data-cd-chip="${c}">${c}</button>`).join('')}</div>
           <div class="cd-ai-row"><input type="text" id="cdAiAsk" aria-label="Tell AI what to change" placeholder="Tell AI what to change" value="${escapeHtml(it.note || '')}"><button type="button" class="btn btn-secondary btn-sm" id="cdAiBtn" data-cd="ai">Rewrite</button></div>
@@ -13563,7 +13600,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (foot) foot.hidden = true;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     const resend = it.kind === 'answer' && typeof sendDraftToClient === 'function';
-    set('cdYesLabel', resend ? 'Send it back' : it.kind === 'answer' ? 'Save the fix' : 'Save');
+    set('cdYesLabel', reply ? 'Send reply' : resend ? 'Send it back' : it.kind === 'answer' ? 'Save the fix' : 'Save');
     set('cdNoLabel', 'Cancel');
     const box = document.getElementById('cdEditText');
     if (box && !(window.matchMedia && matchMedia('(hover: none)').matches)) box.focus();
@@ -13581,6 +13618,17 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const text = (document.getElementById('cdEditText')?.value || '').trim();
     if (!it || !it.item) { stopClearEdit(); return; }
     if (!text) { clearSay('It can\'t be empty.', true); return; }
+    if (it.kind === 'client') {
+      if (!replyToClient(it.item.id, text)) { clearSay('That did not send. Try again.', true); return; }
+      clearDay.undo = null;
+      clearDay.done += 1;
+      clearDay.tally.yes += 1;
+      clearDay.key = '';
+      clearSay('Sent. It is on their page now.');
+      PosterixUI.buzz('success');
+      stopClearEdit();
+      return;
+    }
     const now = new Date().toISOString();
     const live = [data.outbox, data.drafts, data.reports].map((l) => (l || []).find((x) => x.id === it.item.id)).find(Boolean);
     if (!live) { clearSay('Someone else just dealt with this one.', true); stopClearEdit(); return; }
