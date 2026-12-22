@@ -15,6 +15,12 @@ with AI, and sets them next to competitors. Nothing here costs money.
 - **X** charges for every read, so it is only read live if `POSTERIX_X_STATS=on`.
 - **CoinMarketCap** has no API for one page's followers. Community posts per coin need its $299 a month Growth plan.
 
+## Competitors
+Open **Results > Competitors**. Give a competitor a name, then add each platform they are on; accounts with the same name stay together.
+- Every platform shows who leads: interactions per post, the same figure for every 1,000 followers (fair between small and big accounts), growth and pace.
+- Where a network does not share their numbers, type in what you can see and use **Save a post** for the ones that did well. The AI studies those.
+- **Compare us** asks the AI what each competitor does better and how to catch up.
+
 ## Turning the parts on
 1. **AI**: `GEMINI_API_KEY` (see AI-SETUP.md). Google may use what is sent on the free tier to improve its products.
 2. **YouTube**: in Google Cloud, enable *YouTube Data API v3*, create an API key and add it in Vercel as `YOUTUBE_API_KEY`.

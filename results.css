@@ -38,6 +38,19 @@
 .rs-val { position: absolute; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rs-none { font-size: 13px; color: var(--ink-muted); }
 
+/* You against competitors: one group of bars per platform, each on its own scale. */
+.rs-bar.is-still { cursor: default; min-height: 44px; }
+.rs-bar.is-still:hover { background: none; }
+.rs-bar.is-you .rs-fill { background: var(--rs-pick); }
+.rs-match { padding: 14px 0 8px; border-top: 1px solid var(--line); }
+.rs-match-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; margin-bottom: 4px; }
+.rs-match-head span { font-size: 13px; color: var(--ink-muted); }
+.rs .rs-match h4 { margin: 0; }
+.rs-posts { margin: 6px 0 0; padding: 0; list-style: none; }
+.rs-posts li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.rs-posts li:first-child { border-top: 0; }
+.rs-posts small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-muted); }
+
 /* One account */
 .rs-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 0 0 16px; }
 .rs-stats dt { font-size: 12px; color: var(--ink-muted); }
@@ -63,7 +76,7 @@
 .rs-best { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.55; color: var(--ink-muted); }
 .rs-best q { color: var(--ink); overflow-wrap: anywhere; }
 .rs a { color: var(--accent-2); text-underline-offset: 2px; }
-.rs-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rs-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .rs-note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); }
 .rs-note.is-bad { color: var(--danger-text); }
 
@@ -100,10 +113,9 @@
 .rs th:last-child, .rs td:last-child { padding-right: 0; }
 .rs td small { display: block; font-size: 12px; color: var(--ink-muted); }
 .rs-rival { padding: 14px 0; border-top: 1px solid var(--line); }
-.rs-rival:first-of-type { border-top: 0; padding-top: 0; }
 .rs-rival-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .rs-rival-head b { font-size: 14px; }
-.rs-rival td, .rs-rival th { padding-top: 6px; padding-bottom: 6px; white-space: normal; }
+.rs-rival .rs-row-actions { margin-top: 10px; }
 .rs-link { border: 0; background: none; padding: 6px 0; font: inherit; font-size: 13px; font-weight: 650; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rs-link:hover { color: var(--ink); }
 
@@ -124,7 +136,7 @@
   /* One column: the picked account follows the comparison it was picked from. */
   .rs-col { display: contents; }
   .rs-grid .card { grid-column: span 12; order: 5; }
-  .rs-grid .rs-compare { order: 1; } .rs-grid .rs-one { order: 2; } .rs-grid .rs-ai { order: 3; } .rs-grid .rs-rivals { order: 4; }
+  .rs-grid .rs-compare { order: 1; } .rs-grid .rs-one { order: 2; } .rs-grid .rs-ai { order: 3; } .rs-grid .rs-rivals { order: 4; } .rs-grid .rs-brand { order: 4; }
 }
 @media (max-width: 620px) {
   .rs, .rs-grid { gap: 10px; }
