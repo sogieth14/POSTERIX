@@ -4,6 +4,7 @@
 //     PORT=8082 node server.js &
 //   node tests/posting.e2e.cjs http://localhost:8082
 const { chromium } = require('playwright');
+const { autoAnswer, askedTexts } = require('./questions.cjs');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -19,8 +20,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  const dialogs = [];
-  page.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
+  await autoAnswer(page);
   await page.goto(BASE + '/posterix.html');
   await page.waitForTimeout(600);
   const D = () => page.evaluate(() => window.Posterix.getData());
@@ -76,7 +76,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   if (SHOTS) { await page.waitForTimeout(1500); await page.locator('.draft-card').first().screenshot({ path: path.join(SHOTS, 'publish-panel.png') }); }
   await page.click('[data-action="publish-go"]');
   await page.waitForTimeout(2500);
-  log(dialogs.some((m) => m.includes('Post this now?') && m.includes('Bluesky') && m.includes('Threads')), 'Asks to confirm, naming every destination');
+  log((await askedTexts(page)).some((m) => m.includes('Post this now?') && m.includes('Bluesky') && m.includes('Threads')), 'Asks to confirm, naming every destination');
   let d = await D();
   const draft = d.drafts[0];
   log(draft.posts && draft.posts.length === 2 && draft.posts.every((p) => p.status === 'published'), 'Draft records both posts', JSON.stringify(draft.posts));

@@ -249,8 +249,19 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   // App at phone size
   await app.setViewportSize({ width: 390, height: 844 });
   await app.waitForTimeout(400);
-  log(await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Link controls fit a phone');
-  if (SHOTS) await (await app.$('#clientLinkPanel')).screenshot({ path: path.join(SHOTS, 'app-link-phone.png') });
+  await app.click('.client-card[data-client-id="c1"]');
+  await app.waitForSelector('#shareClientBtn:visible');
+  await app.waitForTimeout(600);
+  await app.click('#shareClientBtn');
+  await app.waitForSelector('#clientLinkPanel [data-link-act="copy"]:visible');
+  await app.waitForTimeout(600);
+  log(await app.evaluate(() => {
+    const box = document.getElementById('clientLinkPanel');
+    const shown = [...box.querySelectorAll('button, input, select')].filter((el) => el.offsetWidth > 2 && !el.matches('.pk-native'));
+    return shown.length > 3 && document.documentElement.scrollWidth <= innerWidth
+      && shown.every((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; });
+  }), 'Sharing works from the client sheet on a phone, and its controls fit');
+  await shot(app, 'app-link-phone');
 
   log(!errors.length, 'No script or security-policy errors', errors.join(' | '));
   await browser.close();

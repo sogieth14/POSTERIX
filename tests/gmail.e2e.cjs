@@ -4,6 +4,7 @@
 //     POSTERIX_DAILY_EMAIL_CAP=2 PORT=8081 node server.js &
 //   node tests/gmail.e2e.cjs http://localhost:8081 http://localhost:9090
 const { chromium } = require('playwright');
+const { autoAnswer } = require('./questions.cjs');
 const BASE = process.argv[2] || 'http://localhost:8081';
 const MOCK = process.argv[3] || 'http://localhost:9090';
 const KEY = 'gmail-e2e-' + Date.now();
@@ -16,7 +17,7 @@ const getJson = async (u, init) => (await fetch(u, init)).json();
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('dialog', (d) => d.accept());
+  await autoAnswer(page);
   await page.goto(BASE + '/posterix.html');
   await page.waitForTimeout(600);
   const D = () => page.evaluate(() => window.Posterix.getData());
