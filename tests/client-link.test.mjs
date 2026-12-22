@@ -262,7 +262,9 @@ await test('the client sees their own accounts, never competitors', async () => 
   const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   mem.set('results:' + KEY + ':c1', JSON.stringify({
     profiles: [{ id: 'x1', kind: 'own', platform: 'linkedin', handle: 'acme' }, { id: 'x2', kind: 'competitor', platform: 'linkedin', handle: 'PRIVATE-RIVAL' }],
-    followers: { x1: { [day(20)]: 1000, [day(1)]: 1100 }, x2: { [day(1)]: 5 } }, topics: 'PRIVATE-TOPICS'
+    followers: { x1: { [day(20)]: 1000, [day(1)]: 1100 }, x2: { [day(1)]: 5 } }, topics: 'PRIVATE-TOPICS',
+    posts: { x2: [{ id: 'saved:1', at: new Date(Date.now() - 864e5).toISOString(), text: 'PRIVATE-SAVED', likes: 9 }] },
+    read: { days: 30, summary: 'PRIVATE-READ' }, rivalRead: { days: 30, summary: 'PRIVATE-RIVAL-READ' }
   }));
   const r = await view(token);
   assert.doesNotMatch(r.text, /PRIVATE/);

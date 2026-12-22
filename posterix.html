@@ -5475,6 +5475,7 @@ button.guide-row { cursor: pointer; }
           </div>
           <div class="panel-header-meta" id="resultsActions"></div>
         </div>
+        <input type="hidden" id="resultsView" value="own">
         <div id="resultsBody"></div>
       </section>
 
@@ -12673,7 +12674,8 @@ button.guide-row { cursor: pointer; }
 
   const SIDEBAR_SUBS = {
     drafts: { filter: 'draftStatusFilter', items: [['review', 'Needs review'], ['keep', 'Keep'], ['skip', 'Skip']] },
-    outbox: { filter: 'outboxStatusFilter', items: [['draft', 'Waiting for you'], ['approved', 'Approved'], ['followup', 'Follow-ups due'], ['sent', 'Sent']] }
+    outbox: { filter: 'outboxStatusFilter', items: [['draft', 'Waiting for you'], ['approved', 'Approved'], ['followup', 'Follow-ups due'], ['sent', 'Sent']] },
+    results: { filter: 'resultsView', open: true, items: [['own', 'Our accounts'], ['rivals', 'Competitors']] }
   };
   const SIDEBAR_GROUPS = [
     { id: 'create', label: 'Plan & create', items: ['today', 'drafts', 'campaigns'] },
@@ -12725,7 +12727,7 @@ button.guide-row { cursor: pointer; }
             </button>`;
             if (!sub) return item;
             return item + `
-            <div class="sb-subs" data-sb-subs="${name}" data-open="${open['sub-' + name] ? 'true' : 'false'}"><div class="sb-subs-inner">
+            <div class="sb-subs" data-sb-subs="${name}" data-open="${(open['sub-' + name] == null ? sub.open : open['sub-' + name]) ? 'true' : 'false'}"><div class="sb-subs-inner">
               ${sub.items.map(([value, label]) => `<button class="sb-sub" type="button" data-sb-sub="${name}" data-sb-value="${value}" data-sb-search="${escapeHtml((labelFor(name) + ' ' + label).toLowerCase())}"><span>${escapeHtml(label)}</span><span class="sb-sub-n" data-sb-subcount="${name}:${value}"></span></button>`).join('')}
             </div></div>`;
           }).join('')}
@@ -12811,7 +12813,7 @@ button.guide-row { cursor: pointer; }
         const name = subBtn.getAttribute('data-sb-sub');
         const sel = document.getElementById(SIDEBAR_SUBS[name].filter);
         if (initTabs.activate) initTabs.activate(name);
-        if (sel) { sel.value = subBtn.getAttribute('data-sb-value'); if (name === 'drafts') renderDraftsList(); else renderOutbox(); }
+        if (sel) { sel.value = subBtn.getAttribute('data-sb-value'); if (name === 'drafts') renderDraftsList(); else if (name === 'outbox') renderOutbox(); else sel.dispatchEvent(new Event('change')); }
         markActiveSub();
         if (isDrawer()) setDrawer(false);
         return;
@@ -12976,7 +12978,7 @@ button.guide-row { cursor: pointer; }
         b.classList.toggle('is-active', !!(tab && tab.tab === name && sel && sel.value === b.getAttribute('data-sb-value')));
       });
     }
-    ['draftStatusFilter', 'outboxStatusFilter'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('change', markActiveSub); });
+    ['draftStatusFilter', 'outboxStatusFilter', 'resultsView'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('change', markActiveSub); });
     document.addEventListener('posterix:tab', (e) => {
       const stripIcon = document.getElementById('sbStripIcon');
       const stripName = document.getElementById('sbStripName');

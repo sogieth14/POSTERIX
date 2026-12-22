@@ -30,7 +30,14 @@ function start(port) {
       const id = (re) => (prompt.split('\n').find((l) => re.test(l)) || 'F1:').split(':')[0];
       const reply = state.reply || (/Question from the agency/.test(prompt)
         ? { answer: 'They post more often and almost every post carries a picture. Your posts are mostly text.', facts: [id(/Competitor.*posts in/), id(/Competitor.*picture or video/)] }
-        : {
+        : /only at the competitors/.test(raw) ? {
+          headline: 'Rival Labs gets far more from every Bluesky post than you do',
+          findings: [
+            { what: 'Rival Labs gets several times your interactions per post on Bluesky.', why: 'Nearly every post is a daily chart, a format people learn to expect.', confidence: 'likely', facts: [id(/Side by side on Bluesky, interactions per post:/), id(/Competitor.*picture or video/)] },
+            { what: 'Rival Labs posts far more often than you on Bluesky.', why: 'One repeating format is quicker to make every day.', confidence: 'possible', facts: [id(/Side by side on Bluesky, posts a week/)] }
+          ],
+          next: [{ do: 'Start one repeating picture format on Bluesky and post it every weekday.', because: 'Their daily chart does this.', platform: 'Bluesky', facts: [id(/Competitor.*picture or video/)] }]
+        } : {
           headline: 'LinkedIn is pulling ahead while Bluesky is losing steam',
           findings: [
             { what: 'LinkedIn is growing and each post is doing better than before.', why: 'The post about rebuilding onboarding in public did far better than usual.', confidence: 'likely', facts: [id(/^F\d+: LinkedIn.*followers/), id(/^F\d+: LinkedIn.*best post/)] },

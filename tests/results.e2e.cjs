@@ -97,10 +97,64 @@ const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     await type('facebook', 0, { followers: 5080, posts: 12, interactions: 190, views: 6100 });
     await type('twitter', 31, { followers: 12100, posts: 40, interactions: 1900, views: 88000 });
     await type('twitter', 0, { followers: 12480, posts: 44, interactions: 2300, views: 97000 });
-    await add('[data-rs="rival"]', 'bluesky', 'rival.bsky.social');
+    await page.click('.sb-sub[data-sb-value="rivals"]');
+    log(await page.isVisible('text=Who are you up against?'), 'Competitors has its own place in the sidebar');
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/rivals-empty.png' });
+    await add('#resultsBody [data-rs="rival"]', 'bluesky', 'rival.bsky.social');
+    log((await page.innerText('.rs-brand')).includes('Rival Labs'), 'A competitor is read and named');
+    await add('[data-rs-brand="Rival Labs"]', 'twitter', '@rivallabs');
+    await add('[data-rs-brand="Rival Labs"]', 'tiktok', '@rivallabs');
+    log((await page.locator('.rs-brand').count()) === 1 && (await page.locator('.rs-rival').count()) === 3, 'One competitor holds all its platforms');
+    await page.click('#resultsActions [data-rs="rival"]');
+    await page.fill('#rsName', 'Nova Chain');
+    await pick('#rsPlatform', 'twitter');
+    await page.fill('#rsHandle', '@novachain');
+    await page.click('.rs-dialog [type=submit]');
+    await page.waitForSelector('.rs-dialog', { state: 'detached' });
+    log((await page.locator('.rs-brand').count()) === 2, 'A second competitor gets its own card');
+    const seen = await fetch(`${BASE}/api/results/get?key=${KEY}&client=acme`).then((r) => r.json());
+    const rid = (platform, name) => seen.profiles.find((x) => x.kind === 'competitor' && x.platform === platform && x.name === name).id;
+    const rtype = (id, ago, n) => post('/api/results/numbers', { clientId: 'acme', profileId: id, date: day(ago), covers: 30, ...n });
+    await rtype(rid('twitter', 'Rival Labs'), 31, { followers: 30200, posts: 60, interactions: 7200 });
+    await rtype(rid('twitter', 'Rival Labs'), 0, { followers: 32900, posts: 62, interactions: 8900 });
+    await rtype(rid('twitter', 'Nova Chain'), 31, { followers: 5100, posts: 20, interactions: 700 });
+    await rtype(rid('twitter', 'Nova Chain'), 0, { followers: 5050, posts: 18, interactions: 610 });
+    await rtype(rid('tiktok', 'Rival Labs'), 0, { followers: 15400, posts: 12, interactions: 9100 });
     await page.click('[data-rs="refresh"]');
     await page.waitForFunction(() => !document.querySelector('.rs[aria-busy="true"]'));
-    log((await page.innerText('.rs-rivals')).includes('Rival Labs'), 'A competitor is read and named');
+    const versus = await page.innerText('.rs-compare');
+    log(/Rival Labs leads, 5\.7 times yours/.test(versus) && /no account added here/.test(versus), 'Each platform says who leads, and where you are missing', versus);
+    await page.click(`[data-rs-savepost="${rid('twitter', 'Rival Labs')}"]`);
+    await page.fill('#rsPostText', 'Thread: how we cut fees in half, with the numbers');
+    await page.fill('#rsPostCount', '1240');
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/rivals-savepost.png' });
+    await page.click('.rs-dialog [type=submit]');
+    await page.waitForSelector('.rs-dialog', { state: 'detached' });
+    log((await page.innerText('.rs-posts')).includes('cut fees'), 'A saved post joins what works for them');
+    await page.click('[data-rs="read"]');
+    await page.waitForSelector('.rs-lede');
+    log((await page.innerText('.rs-ai')).includes('How to catch up'), 'The AI explains what they do better');
+    await page.click('[data-rs-idea^="What are our competitors"]');
+    await page.waitForSelector('.rs-answer');
+    log((await page.innerText('.rs-answer')).includes('post more often'), 'A question about competitors gets an answer');
+    if (SHOTS) {
+      await page.waitForTimeout(3000);
+      for (const [name, theme, w, h] of [['desktop-light', 'light', 1440, 1500], ['desktop-dark', 'ash', 1440, 1500], ['phone-dark', 'ash', 390, 844], ['phone-light', 'light', 390, 2600]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t); window.scrollTo(0, 0); }, theme);
+        await page.waitForTimeout(1000);
+        await page.screenshot({ path: `${SHOTS}/rivals-${name}.png` });
+      }
+    }
+    for (const w of [1440, 1024, 390, 320]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(200);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      log(over <= 0, 'Competitors: no sideways scroll at ' + w + 'px', String(over));
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.click('.rs-tools [data-rs-view="own"]');
+    log((await page.innerText('.rs-rivals')).includes('Bluesky'), 'Our accounts points to where a competitor is ahead');
     log(/−2\.3%/.test(await page.innerText('.rs-compare')), 'A shrinking account shows as a drop');
 
     await page.click('[data-rs="topics"]');
@@ -115,10 +169,6 @@ const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
     await page.click('[data-rs-draft="0"]');
     const draft = await page.evaluate(() => window.Posterix.getData().drafts[0]);
     log(draft && draft.clientId === 'acme' && draft.status === 'edit', 'A next step lands in Drafts as an idea');
-    await page.click('[data-rs-idea^="What are our competitors"]');
-    await page.waitForSelector('.rs-answer');
-    log((await page.innerText('.rs-answer')).includes('post more often'), 'A question about competitors gets an answer');
-
     await page.click('.rs-bar:has-text("LinkedIn")');
     const box = await page.locator('#rsChart').boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + 60);
