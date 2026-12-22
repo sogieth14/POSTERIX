@@ -4310,6 +4310,39 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 @keyframes odoRoll { from { transform: translateY(calc(var(--from) * -1lh)); } to { transform: translateY(calc(var(--to) * -1lh)); } }
 
 /* a yes */
+/* ---------- Questions (confirm, prompt, alert) ---------- */
+dialog.ask { position: fixed; inset: 0; z-index: 9500; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font-family: var(--font); overflow: hidden; }
+dialog.ask::backdrop { background: none; }
+dialog.ask[open], dialog.ask.is-leaving { display: grid; place-items: center; }
+dialog.ask.is-leaving { pointer-events: none; }
+.ask-scrim { position: absolute; inset: 0; background: rgba(12, 9, 11, 0.5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.ask-card { position: relative; display: flex; flex-direction: column; width: min(420px, calc(100vw - 40px)); max-height: calc(100dvh - 48px); overflow: hidden; border-radius: var(--r-20); border: 1px solid var(--panel-line); background: var(--panel-bg); box-shadow: var(--panel-shadow); }
+.is-wide .ask-card { width: min(600px, calc(100vw - 40px)); }
+.ask-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-24) var(--sp-24) var(--sp-16); }
+.ask-body h3 { margin: 0; font-size: var(--fs-22); font-weight: 800; line-height: 1.2; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.ask-body p { margin: var(--sp-8) 0 0; font-size: var(--fs-15); line-height: 1.5; color: var(--ink-muted); overflow-wrap: anywhere; }
+.ask-body .ask-note { font-size: var(--fs-13); }
+.ask-facts { display: grid; gap: var(--sp-8); margin: var(--sp-16) 0 0; padding: var(--sp-12) var(--sp-16); border-radius: var(--r-14); background: var(--surface-alt); border: 1px solid var(--line); }
+.ask-facts div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-12); font-size: var(--fs-15); line-height: 1.4; }
+.ask-facts dt { color: var(--ink-muted); }
+.ask-facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.ask-quote { margin: var(--sp-12) 0 0; padding: var(--sp-12) var(--sp-16); border-radius: var(--r-14); background: var(--surface-alt); border: 1px solid var(--line); font-size: var(--fs-15); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask-steps { display: grid; gap: var(--sp-12); margin: var(--sp-16) 0 0; padding: 0; list-style: none; counter-reset: s; }
+.ask-steps li { counter-increment: s; display: flex; align-items: center; gap: var(--sp-12); font-size: var(--fs-15); line-height: 1.4; }
+.ask-steps li::before { content: counter(s); flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-size: var(--fs-13); font-weight: 800; color: var(--accent-ink, var(--accent)); background: var(--accent-soft); }
+.ask .ask-input { width: 100%; margin-top: var(--sp-16); font-size: 16px; }
+.ask textarea.ask-input { min-height: 180px; line-height: 1.55; resize: vertical; }
+.ask-actions { flex: none; display: flex; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-8) var(--sp-24) var(--sp-24); }
+.ask-actions .btn { position: relative; min-height: 44px; justify-content: center; padding: 0 20px; }
+.ask-danger { color: #fff; background: #b3261e; border: 1px solid transparent; }
+.ask-danger:hover { background: #981f18; }
+.ask.is-phone[open], .ask.is-phone.is-leaving { place-items: end stretch; }
+.is-phone .ask-card { width: auto; max-height: calc(var(--vh, 100dvh) - 24px - var(--safe-t)); margin-bottom: var(--kb, 0px); border: 0; border-radius: 28px 28px 0 0; transition: margin-bottom var(--t-move) var(--ease); }
+.is-phone .ask-grab { position: relative; flex: none; height: 28px; touch-action: none; }
+.is-phone .ask-body { padding: var(--sp-8) 20px var(--sp-16); }
+.is-phone .ask-actions { padding: var(--sp-8) 20px calc(20px + var(--safe-b)); }
+.is-phone .ask-actions .btn { flex: 1 1 0; min-height: 52px; font-size: 16px; }
+
 .px-burst { position: fixed; z-index: 8500; width: 0; height: 0; pointer-events: none; }
 .px-burst i { position: absolute; width: 10px; height: 10px; }
 .btn.is-folding, .need-btn.is-folding { min-width: 0 !important; flex: none !important; padding: 0 !important; justify-content: center; border-radius: 999px; color: #1b1a19 !important; background: #c8de72 !important; border-color: transparent !important; transition: width 320ms var(--ease), background-color 200ms ease; margin-inline: auto; overflow: hidden; }
@@ -6191,6 +6224,7 @@ button.guide-row { cursor: pointer; }
     return { el, sheet, place };
   }
   document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog.ask[open]')) return; // a question on top handles its own keys
     if (e.key === 'Escape' && live) { e.preventDefault(); e.stopPropagation(); closePanel(); return; }
     if (e.key === 'Escape' && openSheets.length) { e.preventDefault(); e.stopPropagation(); closeSheet(); }
   }, true);
@@ -6726,6 +6760,84 @@ button.guide-row { cursor: pointer; }
   const onWide = () => { if (!touchLayoutMq.matches) while (openSheets.length) closeSheet({ now: true }); if (live && live.sheet !== isPhone()) closePanel({ focus: false }); };
   if (touchLayoutMq.addEventListener) { touchLayoutMq.addEventListener('change', onWide); phoneMq.addEventListener('change', onWide); }
 
+  /* ---------- Questions: our own version of the browser's confirm, prompt and alert ----------
+     Resolves true for yes, false for the other button, null when dismissed. With an input it resolves to the text, or null. */
+  function ask(o) {
+    if (live) closePanel({ focus: false });
+    const d = document.createElement('dialog');
+    const phone = isPhone(), field = o.input;
+    d.className = 'ask' + (phone ? ' is-phone' : '') + (field && field.multiline ? ' is-wide' : '');
+    d.setAttribute('aria-labelledby', 'askTitle');
+    if (o.text) d.setAttribute('aria-describedby', 'askText');
+    const facts = (o.facts || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+    const box = field ? (field.multiline
+      ? `<textarea class="textarea ask-input" rows="7" aria-labelledby="askTitle"></textarea>`
+      : `<input class="input ask-input" type="text" autocomplete="off" enterkeyhint="done" aria-labelledby="askTitle" placeholder="${esc(field.placeholder || '')}">`) : '';
+    d.innerHTML = `<div class="ask-scrim"></div><div class="ask-card">
+        ${phone ? '<div class="ask-grab"><span class="px-grabber" aria-hidden="true"></span></div>' : ''}
+        <div class="ask-body">
+          <h3 id="askTitle">${esc(o.title)}</h3>
+          ${o.text ? `<p id="askText">${esc(o.text)}</p>` : ''}
+          ${facts ? `<dl class="ask-facts">${facts}</dl>` : ''}
+          ${o.quote ? `<blockquote class="ask-quote">${esc(o.quote)}</blockquote>` : ''}
+          ${o.steps ? `<ol class="ask-steps">${o.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+          ${o.note ? `<p class="ask-note">${esc(o.note)}</p>` : ''}
+          ${box}
+        </div>
+        <div class="ask-actions">${o.no === false ? '' : `<button type="button" class="btn btn-secondary ask-no">${esc(o.no || 'Cancel')}</button>`}<button type="button" class="btn ${o.danger ? 'ask-danger' : 'btn-primary'} ask-yes">${esc(o.yes || 'OK')}</button></div>
+      </div>`;
+    document.body.appendChild(d);
+    const card = d.querySelector('.ask-card'), scrim = d.querySelector('.ask-scrim');
+    const input = d.querySelector('.ask-input'), yes = d.querySelector('.ask-yes'), no = d.querySelector('.ask-no');
+    if (input) input.value = field.value || '';
+    d.showModal();
+    if (input) { input.focus(); if (field.multiline) input.setSelectionRange(input.value.length, input.value.length); else input.select(); }
+    else (o.danger && no ? no : yes).focus({ preventScroll: true });
+    // Keep the card above the on-screen keyboard.
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!vv) return;
+      d.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');
+      d.style.setProperty('--vh', Math.round(vv.height) + 'px');
+    };
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+    if (!calm()) {
+      scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+      card.animate(phone ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ opacity: 0, transform: 'scale(0.94) translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: phone ? 420 : 240, easing: EASE });
+    }
+    return new Promise((resolve) => {
+      let over = false;
+      const end = (value, from) => {
+        if (over) return;
+        over = true;
+        if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
+        d.close(); // hands focus back before the answer is acted on
+        let gone = false;
+        const remove = () => { if (!gone) { gone = true; d.remove(); } };
+        if (calm()) remove();
+        else {
+          d.classList.add('is-leaving');
+          scrim.animate([{ opacity: getComputedStyle(scrim).opacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+          card.animate(phone ? [{ transform: `translateY(${from || 0}px)` }, { transform: 'translateY(110%)' }] : [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.97)' }], { duration: phone ? 240 : 120, easing: 'ease-in', fill: 'forwards' }).finished.then(remove, remove);
+          setTimeout(remove, 400);
+        }
+        resolve(value);
+      };
+      const accept = () => end(input ? input.value : true);
+      yes.addEventListener('click', () => { if (o.danger) buzz('warn'); accept(); });
+      if (no) no.addEventListener('click', () => end(input ? null : false));
+      scrim.addEventListener('click', () => { if (!input || input.value === (field.value || '')) end(null); }); // never lose typed text to a stray tap
+      d.addEventListener('cancel', (e) => { e.preventDefault(); end(null); });
+      d.addEventListener('close', () => end(null));
+      d.addEventListener('keydown', (e) => {
+        e.stopPropagation(); // app shortcuts stay quiet behind a question
+        if (e.key === 'Escape') { e.preventDefault(); end(null); }
+        else if (e.key === 'Enter' && input && e.target === input && !e.isComposing && (!field.multiline || e.metaKey || e.ctrlKey)) { e.preventDefault(); accept(); }
+      });
+      if (phone) dragToClose(d.querySelector('.ask-grab'), card, scrim, (from) => end(null, from));
+    });
+  }
+
   /* ---------- 7. Rolling numbers ---------- */
   function rollNumber(el, from, to, suffix) {
     clearTimeout(el._rollT);
@@ -6789,7 +6901,7 @@ button.guide-row { cursor: pointer; }
   upgrade(document.body);
 
   window.PosterixUI = {
-    ICON, buzz, menu: openMenu, closePanel, sheet: openSheet, closeSheet, rollNumber, burst, celebrate, isPhone,
+    ICON, buzz, ask, menu: openMenu, closePanel, sheet: openSheet, closeSheet, rollNumber, burst, celebrate, isPhone,
     usesSheets: () => touchLayoutMq.matches,
     haptics: { supported: isIPhone || canVibrate, on: () => hapticsOn, set: setHaptics }
   };
@@ -7840,11 +7952,11 @@ button.guide-row { cursor: pointer; }
     PosterixUI.closeSheet();
   }
 
-  function deleteSelectedClient() {
+  async function deleteSelectedClient() {
     const client = getSelectedClient();
     if (!client) return;
 
-    const confirmed = window.confirm(`Delete "${client.name}"? This removes the client and their voice profile. Drafts you already created will stay.`);
+    const confirmed = await PosterixUI.ask({ title: `Delete ${client.name || 'this client'}?`, text: 'This removes the client and their voice profile. Drafts you already created will stay.', yes: 'Delete client', danger: true });
     if (!confirmed) return;
 
     data.clients = data.clients.filter((c) => c.id !== client.id);
@@ -8169,10 +8281,10 @@ button.guide-row { cursor: pointer; }
     PosterixUI.closeSheet();
   }
 
-  function deleteSelectedLead() {
+  async function deleteSelectedLead() {
     const lead = data.leads.find((item) => item.id === selectedLeadId);
     if (!lead) return;
-    const confirmed = window.confirm(`Delete "${lead.name || 'this lead'}"? This removes their notes from this workspace.`);
+    const confirmed = await PosterixUI.ask({ title: `Delete ${lead.name || 'this lead'}?`, text: 'This removes their notes from this workspace.', yes: 'Delete lead', danger: true });
     if (!confirmed) return;
     data.leads = data.leads.filter((item) => item.id !== lead.id);
     recordDeletion(lead.id);
@@ -8734,10 +8846,10 @@ button.guide-row { cursor: pointer; }
     PosterixUI.closeSheet();
   }
 
-  function deleteSelectedCampaign() {
+  async function deleteSelectedCampaign() {
     const c = selectedCampaign();
     if (!c) return;
-    if (!window.confirm(`Delete "${c.name}" and its tracked items?`)) return;
+    if (!(await PosterixUI.ask({ title: `Delete ${c.name || 'this campaign'}?`, text: 'Its tracked items go with it.', yes: 'Delete campaign', danger: true }))) return;
     data.campaignItems.filter((it) => it.campaignId === c.id).forEach((it) => recordDeletion(it.id));
     data.campaignItems = data.campaignItems.filter((it) => it.campaignId !== c.id);
     data.campaigns = data.campaigns.filter((x) => x.id !== c.id);
@@ -9106,10 +9218,10 @@ button.guide-row { cursor: pointer; }
     showToast('List saved.', 'success');
   }
 
-  function deleteLeadList() {
+  async function deleteLeadList() {
     const list = selectedList();
     if (!list) return;
-    if (!window.confirm(`Delete the list "${list.name}"? Its people stay in your pipeline.`)) return;
+    if (!(await PosterixUI.ask({ title: `Delete the list ${list.name}?`, text: 'Its people stay in your pipeline.', yes: 'Delete list', danger: true }))) return;
     data.leads.forEach((l) => { if (l.listId === list.id) { l.listId = ''; l.updatedAt = new Date().toISOString(); } });
     data.leadLists = data.leadLists.filter((l) => l.id !== list.id);
     recordDeletion(list.id);
@@ -9407,7 +9519,7 @@ button.guide-row { cursor: pointer; }
     }
   }
 
-  function buildPrompt() {
+  async function buildPrompt() {
     const notesEl = document.getElementById('promptNotes');
     const outputEl = document.getElementById('promptOutput');
     const notes = (notesEl ? notesEl.value : '').trim();
@@ -9420,7 +9532,7 @@ button.guide-row { cursor: pointer; }
 
     const active = getActiveClient();
     if (!active) {
-      const go = window.confirm('No active client is selected. Build the prompt without a voice profile?');
+      const go = await PosterixUI.ask({ title: 'Build without a client?', text: 'No client is selected, so the prompt will not have a voice profile.', yes: 'Build anyway' });
       if (!go) return;
     }
 
@@ -9589,10 +9701,12 @@ button.guide-row { cursor: pointer; }
     showSaveStatus('Schedule saved');
   }
 
-  function deleteDraft(id) {
+  const excerpt = (t, n) => { const x = String(t || '').trim(); return x.length > n ? x.slice(0, n).trimEnd() + '...' : x; };
+
+  async function deleteDraft(id) {
     const draft = data.drafts.find((d) => d.id === id);
     if (!draft) return;
-    const ok = window.confirm('Delete this draft?');
+    const ok = await PosterixUI.ask({ title: 'Delete this draft?', quote: excerpt(draft.content, 160), yes: 'Delete draft', danger: true });
     if (!ok) return;
     data.drafts = data.drafts.filter((d) => d.id !== id);
     recordDeletion(id);
@@ -9601,11 +9715,13 @@ button.guide-row { cursor: pointer; }
     showToast('Draft deleted.', 'success');
   }
 
-  function editDraftContent(id) {
-    const draft = data.drafts.find((d) => d.id === id);
+  async function editDraftContent(id) {
+    let draft = data.drafts.find((d) => d.id === id);
     if (!draft) return;
-    const next = window.prompt('Edit draft text:', draft.content);
+    const next = await PosterixUI.ask({ title: 'Edit draft', yes: 'Save', input: { value: draft.content, multiline: true } });
     if (next === null) return;
+    draft = data.drafts.find((d) => d.id === id); // a sync may have replaced it while the box was open
+    if (!draft) { showToast('This draft was deleted while you were editing.', 'error'); return; }
     const trimmed = next.trim();
     if (!trimmed) {
       showToast('Draft cannot be empty.', 'error');
@@ -9766,7 +9882,7 @@ button.guide-row { cursor: pointer; }
   function importData(file) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         const parsed = JSON.parse(String(e.target.result || ''));
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -9776,9 +9892,9 @@ button.guide-row { cursor: pointer; }
         const hasKnownKey = knownKeys.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
         if (!hasKnownKey) throw new Error('Not a Posterix backup.');
 
-        const confirmed = window.confirm(syncEnabled()
-          ? 'Import this backup? Its items will be added to this workspace. Newer versions of the same items are kept.'
-          : 'Import this backup? This will replace the data currently saved in this browser.');
+        const confirmed = await PosterixUI.ask(syncEnabled()
+          ? { title: 'Import this backup?', text: 'Its items will be added to this workspace. Newer versions of the same items are kept.', yes: 'Import' }
+          : { title: 'Import this backup?', text: 'This replaces the data currently saved in this browser.', yes: 'Replace my data', danger: true });
         if (!confirmed) return;
 
         data = normalizeData(parsed);
@@ -10063,7 +10179,7 @@ button.guide-row { cursor: pointer; }
 
   async function signOut() {
     if (localDirty && syncEnabled()) await syncNow(true);
-    if (localDirty && !window.confirm('Some changes on this device have not reached the server yet. Sign out anyway and lose them?')) return;
+    if (localDirty && !(await PosterixUI.ask({ title: 'Sign out and lose changes?', text: 'Some changes on this device have not reached the server yet.', yes: 'Sign out', danger: true }))) return;
     await apiJson('/api/auth/logout', { body: {} });
     // Your work lives in your account. Clear this device's copy so the next person can't see it.
     try {
@@ -10140,7 +10256,7 @@ button.guide-row { cursor: pointer; }
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
     bind('signOutBtn', signOut);
     bind('resetInviteBtn', async () => {
-      if (!window.confirm('Reset the invite link? The old link stops working. People already in the workspace stay.')) return;
+      if (!(await PosterixUI.ask({ title: 'Reset the invite link?', text: 'The old link stops working. People already in the workspace stay.', yes: 'Reset link' }))) return;
       const r = await apiJson('/api/workspaces/invite?key=' + encodeURIComponent(settings.workspaceKey), { body: { reset: true } });
       if (!r.ok) { showToast(r.payload.error || 'Could not reset the link.', 'error'); return; }
       copyText(r.payload.link, 'New invite link copied. The old one no longer works.');
@@ -10149,7 +10265,7 @@ button.guide-row { cursor: pointer; }
     if (list) list.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-remove-member]');
       if (!btn) return;
-      if (!window.confirm('Remove ' + btn.dataset.memberLabel + ' from this workspace? They lose access straight away.')) return;
+      if (!(await PosterixUI.ask({ title: 'Remove ' + btn.dataset.memberLabel + '?', text: 'They lose access to this workspace straight away.', yes: 'Remove', danger: true }))) return;
       const r = await apiJson('/api/workspaces/remove?key=' + encodeURIComponent(settings.workspaceKey), { body: { userId: btn.dataset.removeMember } });
       if (!r.ok) { showToast(r.payload.error || 'Could not remove them.', 'error'); return; }
       showToast('Removed ' + btn.dataset.memberLabel + '.', 'success');
@@ -10274,14 +10390,19 @@ button.guide-row { cursor: pointer; }
   }
 
   async function createTeamWorkspace() {
-    const name = window.prompt('Name your team workspace:', 'Team');
+    const name = await PosterixUI.ask({ title: 'Name your team workspace', yes: 'Continue', input: { value: 'Team' } });
     if (name === null) return;
     const key = 'team-' + randomWorkspaceKey().replace(/^posterix-/, '');
     const current = findWorkspace(settings.workspaceKey);
     let copyItems = false;
     if (hasLocalContent()) {
-      copyItems = window.confirm('Copy the ' + localItemCount() + ' item(s) from "' + (current ? current.name : 'this workspace') +
-        '" into the new team workspace?\n\nOK = copy them. Cancel = start empty.\nEither way, "' + (current ? current.name : 'this workspace') + '" stays as it is.');
+      const from = current ? current.name : 'this workspace', n = localItemCount();
+      const answer = await PosterixUI.ask({
+        title: 'Bring your items along?', text: 'You can copy ' + n + ' item' + (n === 1 ? '' : 's') + ' from ' + from + ' into the new workspace, or start empty. ' + from + ' stays as it is either way.',
+        yes: 'Copy them', no: 'Start empty'
+      });
+      if (answer === null) return; // closed without choosing: make nothing
+      copyItems = answer;
     }
     let teamKey = key;
     let teamName = name.trim() || 'Team';
@@ -10299,19 +10420,19 @@ button.guide-row { cursor: pointer; }
 
   async function joinTeamWorkspace() {
     if (accountMode()) {
-      const link = window.prompt('Paste the invite link your teammate shared:');
+      const link = await PosterixUI.ask({ title: 'Join a team', text: 'Paste the invite link your teammate shared.', yes: 'Join', input: { placeholder: 'https://' } });
       if (link === null) return;
       const invite = inviteCodeFrom(link);
       if (!invite) { showToast('That invite link does not look right.', 'error'); return; }
       await joinWithCode(invite);
       return;
     }
-    const code = window.prompt('Paste the invite code your teammate shared:');
+    const code = await PosterixUI.ask({ title: 'Join a team', text: 'Paste the invite code your teammate shared.', yes: 'Join', input: { placeholder: 'Invite code' } });
     if (code === null) return;
     const key = sanitizeWorkspaceKey(code);
     if (key.length < 3) { showToast('That invite code does not look right.', 'error'); return; }
     if (!findWorkspace(key)) {
-      const name = window.prompt('What should this workspace be called on your device?', 'Team');
+      const name = await PosterixUI.ask({ title: 'Name this workspace', text: 'Only you see this name, on this device.', yes: 'Save', input: { value: 'Team' } });
       if (name === null) return;
       addWorkspaceEntry(key, name.trim() || 'Team', 'team');
     }
@@ -10323,7 +10444,7 @@ button.guide-row { cursor: pointer; }
     const w = findWorkspace(settings.workspaceKey);
     if (!w) return;
     if (accountMode() && w.role !== 'owner') { showToast('Only the owner can rename this workspace.', 'error'); return; }
-    const name = window.prompt(accountMode() ? 'Rename this workspace:' : 'Rename this workspace (only on this device):', w.name);
+    const name = await PosterixUI.ask({ title: 'Rename workspace', text: accountMode() ? '' : 'The name changes on this device only.', yes: 'Rename', input: { value: w.name } });
     if (name === null || !name.trim()) return;
     if (accountMode()) {
       const r = await apiJson('/api/workspaces/rename?key=' + encodeURIComponent(w.key), { body: { name: name.trim() } });
@@ -10340,9 +10461,9 @@ button.guide-row { cursor: pointer; }
     const others = (settings.workspaces || []).filter((x) => x.key !== settings.workspaceKey);
     if (!w || !others.length) { showToast('This is your only workspace, so it cannot be removed.', 'error'); return; }
     if (accountMode()) {
-      const sure = window.confirm(w.kind === 'team' && w.role !== 'owner'
-        ? 'Leave "' + w.name + '"? You lose access until someone invites you again. The team keeps its items.'
-        : 'Remove "' + w.name + '" from your account? Its items stay saved, but it will no longer show up for you.');
+      const sure = await PosterixUI.ask(w.kind === 'team' && w.role !== 'owner'
+        ? { title: 'Leave ' + w.name + '?', text: 'You lose access until someone invites you again. The team keeps its items.', yes: 'Leave', danger: true }
+        : { title: 'Remove ' + w.name + '?', text: 'Its items stay saved, but it will no longer show up in your account.', yes: 'Remove', danger: true });
       if (!sure) return;
       const r = await apiJson('/api/workspaces/leave?key=' + encodeURIComponent(w.key), { body: {} });
       if (!r.ok) { showToast(r.payload.error || 'Could not leave this workspace.', 'error'); return; }
@@ -10355,9 +10476,11 @@ button.guide-row { cursor: pointer; }
       showToast('Left "' + w.name + '".', 'success');
       return;
     }
-    const ok = window.confirm('Remove "' + w.name + '" from this device?\n\n' +
-      (w.kind === 'team' ? 'Your team keeps all its items. You can join again with the invite code.' :
-        'Its items stay on the sync server. Keep the key (' + w.key + ') if you want to come back.'));
+    const ok = await PosterixUI.ask({
+      title: 'Remove ' + w.name + ' from this device?', yes: 'Remove', danger: true,
+      text: w.kind === 'team' ? 'Your team keeps all its items. You can join again with the invite code.' :
+        'Its items stay on the sync server. Keep the key (' + w.key + ') if you want to come back.'
+    });
     if (!ok) return;
     const leavingKey = w.key;
     await switchWorkspace(others[0].key);
@@ -10591,11 +10714,11 @@ button.guide-row { cursor: pointer; }
       });
     });
     list.querySelectorAll('[data-account-action="delete"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
         const a = data.accounts.find((x) => x.id === id);
         if (!a) return;
-        if (!window.confirm(`Remove ${a.platform || 'this account'}${a.handle ? ' (' + a.handle + ')' : ''}?`)) return;
+        if (!(await PosterixUI.ask({ title: `Remove ${a.handle || a.platform || 'this account'}?`, text: a.handle && a.platform ? 'This is your ' + a.platform + ' account.' : '', yes: 'Remove', danger: true }))) return;
         data.accounts = data.accounts.filter((x) => x.id !== id);
         recordDeletion(id);
         if (data.activeAccountId === id) data.activeAccountId = data.accounts[0] ? data.accounts[0].id : '';
@@ -10731,7 +10854,7 @@ button.guide-row { cursor: pointer; }
     if (recipientEl) recipientEl.placeholder = email ? 'e.g. jane@company.com or Jane Doe <jane@company.com>' : 'e.g. @janedoe or Jane Doe';
   }
 
-  function applySelectedTemplate() {
+  async function applySelectedTemplate() {
     const select = document.getElementById('outboxTemplateSelect');
     const delBtn = document.getElementById('deleteOutboxTemplateBtn');
     const id = select ? select.value : '';
@@ -10743,7 +10866,7 @@ button.guide-row { cursor: pointer; }
     const subjectEl = document.getElementById('outboxSubjectInput');
     const channelEl = document.getElementById('outboxChannelSelect');
     const recipientEl = document.getElementById('outboxRecipientInput');
-    if (messageEl && messageEl.value.trim() && !window.confirm('Replace the current message with this template?')) {
+    if (messageEl && messageEl.value.trim() && !(await PosterixUI.ask({ title: 'Replace your message?', text: 'The template takes the place of what you have written.', yes: 'Replace' }))) {
       select.value = '';
       return;
     }
@@ -10762,13 +10885,13 @@ button.guide-row { cursor: pointer; }
     if (messageEl) messageEl.focus({ preventScroll: true });
   }
 
-  function saveComposerAsTemplate() {
+  async function saveComposerAsTemplate() {
     const messageEl = document.getElementById('outboxMessageInput');
     const subjectEl = document.getElementById('outboxSubjectInput');
     const channelEl = document.getElementById('outboxChannelSelect');
     const body = messageEl ? messageEl.value.trim() : '';
     if (!body) { showToast('Write the message first, then save it as a template.', 'error'); return; }
-    const name = window.prompt('Name this template (tip: use {first_name}, {name} or {handle} in the text so it fills itself in):', '');
+    const name = await PosterixUI.ask({ title: 'Name this template', text: 'Tip: use {first_name}, {name} or {handle} in the text and it fills itself in.', yes: 'Save template', input: { placeholder: 'e.g. Friendly opener' } });
     if (name === null) return;
     const now = new Date().toISOString();
     const channel = channelEl ? channelEl.value : '';
@@ -10790,12 +10913,12 @@ button.guide-row { cursor: pointer; }
     showToast('Template saved for the whole workspace.', 'success');
   }
 
-  function deleteSelectedTemplate() {
+  async function deleteSelectedTemplate() {
     const select = document.getElementById('outboxTemplateSelect');
     const id = select ? select.value : '';
     const template = (data.templates || []).find((t) => t.id === id);
     if (!template) return;
-    if (!window.confirm('Delete the template "' + template.name + '"?')) return;
+    if (!(await PosterixUI.ask({ title: 'Delete the template ' + template.name + '?', yes: 'Delete template', danger: true }))) return;
     data.templates = data.templates.filter((t) => t.id !== id);
     recordDeletion(id);
     saveData();
@@ -11286,10 +11409,10 @@ button.guide-row { cursor: pointer; }
 
   function wireOutboxActions(container) {
     container.querySelectorAll('[data-outbox-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
         const action = btn.getAttribute('data-outbox-action');
-        const item = data.outbox.find((x) => x.id === id);
+        let item = data.outbox.find((x) => x.id === id);
         if (!item) return;
         const now = new Date().toISOString();
 
@@ -11355,8 +11478,10 @@ button.guide-row { cursor: pointer; }
             pulseOutboxCard(item.id);
           });
         } else if (action === 'failed') {
-          const reason = window.prompt('What went wrong? (optional)', item.sendError || '');
+          const reason = await PosterixUI.ask({ title: 'What went wrong?', text: 'Optional. It helps when you try again.', yes: 'Mark as failed', input: { value: item.sendError || '' } });
           if (reason === null) return;
+          item = data.outbox.find((x) => x.id === id); // a sync may have replaced it while the box was open
+          if (!item) return;
           item.status = 'failed';
           item.sendError = reason.trim();
           item.updatedAt = now;
@@ -11369,7 +11494,7 @@ button.guide-row { cursor: pointer; }
           window.scrollTo({ top: 0, behavior: 'smooth' });
           if (initTabs.activate) initTabs.activate('outbox');
         } else if (action === 'delete') {
-          if (!window.confirm('Delete this message?')) return;
+          if (!(await PosterixUI.ask({ title: 'Delete this message?', text: 'To ' + (item.recipient || 'someone'), quote: excerpt(item.message, 160), yes: 'Delete message', danger: true }))) return;
           data.outbox = data.outbox.filter((x) => x.id !== id);
           recordDeletion(id);
           saveData();
@@ -11526,7 +11651,7 @@ button.guide-row { cursor: pointer; }
   }
 
   async function disconnectGmail() {
-    if (!window.confirm('Disconnect ' + (gmailState.email || 'Gmail') + '? Posterix will stop sending and checking replies for this workspace.')) return;
+    if (!(await PosterixUI.ask({ title: 'Disconnect ' + (gmailState.email || 'Gmail') + '?', text: 'Posterix will stop sending and checking replies for this workspace.', yes: 'Disconnect', danger: true }))) return;
     const r = await gmailPost('/api/google/disconnect');
     showToast(r.ok ? 'Gmail disconnected.' : 'Could not disconnect right now.', r.ok ? 'success' : 'error');
     refreshGmailStatus();
@@ -11537,7 +11662,15 @@ button.guide-row { cursor: pointer; }
     const to = extractEmail(item.recipient);
     if (!gmailState.connected) { showToast('Connect Gmail in Accounts first.', 'error'); return; }
     if (!to || !String(item.subject || '').trim()) { showToast('This email needs an address and a subject. Edit it first.', 'error'); return; }
-    if (!window.confirm(`Send this email now?\n\nFrom: ${gmailState.email}\nTo: ${to}\nSubject: ${item.subject}`)) return;
+    const shown = [item.recipient, item.subject, item.message].join('\n');
+    if (!(await PosterixUI.ask({ title: 'Send this email now?', facts: [['From', gmailState.email], ['To', to], ['Subject', item.subject]], quote: excerpt(item.message, 240), yes: 'Send email' }))) return;
+    const latest = data.outbox.find((x) => x.id === item.id);
+    if (gmailSending[item.id]) return;
+    if (!latest || latest.status !== item.status || [latest.recipient, latest.subject, latest.message].join('\n') !== shown) {
+      showToast('This email changed while you were looking at it. Check it and press send again.', 'error');
+      renderOutbox();
+      return;
+    }
     gmailSending[item.id] = true;
     renderOutbox();
     try {
@@ -11783,7 +11916,7 @@ button.guide-row { cursor: pointer; }
   async function disconnectPostingAccount(id) {
     const a = postingState.accounts.find((x) => x.id === id);
     if (!a) return;
-    if (!window.confirm(`Disconnect ${a.label || platformLabel(a.platform)}${a.username ? ' @' + a.username : ''}? Posterix will stop posting to it.`)) return;
+    if (!(await PosterixUI.ask({ title: `Disconnect ${a.label || platformLabel(a.platform)}${a.username ? ' @' + a.username : ''}?`, text: 'Posterix will stop posting to it.', yes: 'Disconnect', danger: true }))) return;
     const r = await gmailPost('/api/social/disconnect', { accountId: id });
     showToast(r.ok ? 'Disconnected.' : (r.payload.error || 'Could not disconnect right now.'), r.ok ? 'success' : 'error');
     refreshPostingStatus();
@@ -11896,15 +12029,18 @@ button.guide-row { cursor: pointer; }
     if (when && !(when.getTime() > Date.now() + 60000)) { showToast('Pick a time in the future, or leave it empty to post now.', 'error'); return; }
     const xCount = targets.filter((a) => a.platform === 'twitter').length;
     const xCost = xCount * (draftHasLink(draft.content) ? X_LINK_POST_USD : X_POST_USD);
-    const lines = [
-      (when ? 'Schedule this post for ' + when.toLocaleString() + '?' : 'Post this now?'),
-      '',
-      'To: ' + targets.map((a) => (a.label || platformLabel(a.platform)) + (a.username ? ' @' + a.username : '')).join(', '),
-      '',
-      String(draft.content || '').slice(0, 240) + (String(draft.content || '').length > 240 ? '...' : '')
-    ];
-    if (xCount) lines.push('', `X fees: about $${xCost.toFixed(3)}${draftHasLink(draft.content) ? ' (posts with a link cost $0.20 each on X)' : ''}.`);
-    if (!window.confirm(lines.join('\n'))) return;
+    const shown = String(draft.content || '');
+    const facts = [['To', targets.map((a) => (a.label || platformLabel(a.platform)) + (a.username ? ' @' + a.username : '')).join(', ')]];
+    if (when) facts.push(['When', when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })]);
+    if (xCount) facts.push(['X fees', `About $${xCost.toFixed(3)}${draftHasLink(draft.content) ? ' (posts with a link cost $0.20 each on X)' : ''}`]);
+    if (!(await PosterixUI.ask({ title: when ? 'Schedule this post?' : 'Post this now?', facts, quote: excerpt(shown, 240), yes: when ? 'Schedule' : 'Post now' }))) return;
+    const latest = data.drafts.find((d) => d.id === draftId);
+    if (postingBusy['pub-' + draftId]) return;
+    if (!latest || String(latest.content || '') !== shown) {
+      showToast('This draft changed while you were looking at it. Check it and post again.', 'error');
+      renderDraftsList();
+      return;
+    }
     postingBusy['pub-' + draftId] = true;
     renderDraftsList();
     try {
@@ -14367,9 +14503,19 @@ button.guide-row { cursor: pointer; }
         // Fallback instructions (iOS / file:// / unsupported context)
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
         if (isIOS) {
-          window.alert('To install Posterix on iPhone/iPad:\n\n1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nNote: for full app install (offline + icon) Posterix needs to be opened from a web link (https), not just a local file.');
+          await PosterixUI.ask({
+            title: 'Put Posterix on your Home Screen', no: false, yes: 'Got it',
+            steps: ['Open this page in Safari.', 'Tap the Share button.', 'Tap Add to Home Screen.'],
+            note: location.protocol === 'file:' ? 'You opened Posterix from a file. Open its web address first, or it will not install fully.' : ''
+          });
         } else {
-          window.alert('To install Posterix:\n\n- On desktop Chrome/Edge: open this page over http/https and use the install icon in the address bar (or this button).\n- On Android Chrome: open the menu and tap "Add to Home screen" / "Install app".\n\nImportant: service worker/offline install works when Posterix is served from a local server or a website (https). If you opened posterix.html as a local file, it will still work in the browser, but install/offline features may be limited.');
+          await PosterixUI.ask({
+            title: 'Install Posterix', no: false, yes: 'Got it',
+            steps: /android/i.test(navigator.userAgent)
+              ? ['Open this page in Chrome.', 'Open the browser menu.', 'Tap Add to Home screen or Install app.']
+              : ['Open this page in Chrome or Edge.', 'Press the install icon in the address bar.'],
+            note: location.protocol === 'file:' ? 'You opened Posterix from a file. Open its web address first, or it will not install fully.' : ''
+          });
         }
       });
     }

@@ -3,6 +3,7 @@
 //   ANTHROPIC_API_KEY=test ANTHROPIC_BASE_URL=http://localhost:9191 PORT=8082 node server.js &
 //   node tests/guide.e2e.cjs http://localhost:8082 [folder for screenshots]
 const { chromium } = require('playwright');
+const { autoAnswer } = require('./questions.cjs');
 const BASE = process.argv[2] || 'http://localhost:8082';
 const SHOTS = process.argv[3] || '';
 let failed = 0;
@@ -14,7 +15,7 @@ async function open(browser, opts, ai, theme) {
   const errors = [];
   const opened = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('dialog', (d) => d.accept());
+  await autoAnswer(page);
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
   ctx.on('page', (p) => { if (p !== page) p.close(); });
   await page.addInitScript(([key, on, th]) => {

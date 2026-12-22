@@ -13,7 +13,7 @@ async function open(browser, opts, label) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => { page.errors.push('browser pop-up: ' + d.message()); d.accept(); });
   await page.addInitScript((iphone) => {
     sessionStorage.setItem('px-intro-seen', '1');
     if (iphone) Object.defineProperty(HTMLInputElement.prototype, 'switch', { configurable: true, get() { return this.hasAttribute('switch'); } });
@@ -75,6 +75,7 @@ async function phone(browser) {
   await p.tap('#sbOpenBtn'); await wait(p, 700);
   log(await p.evaluate(() => document.documentElement.classList.contains('sb-menu-open')), 'iPhone: the menu button opens the sidebar');
   await p.touchscreen.tap(385, 420); await wait(p, 700);
+  await p.waitForFunction(() => getComputedStyle(document.getElementById('sidebar')).visibility === 'hidden', null, { timeout: 4000 }).catch(() => {});
   const side = await p.evaluate(() => { const el = document.getElementById('sidebar'); return [Math.round(el.getBoundingClientRect().right), getComputedStyle(el).visibility]; });
   log(side[0] <= 0 && side[1] === 'hidden', 'iPhone: the closed sidebar is completely off the screen', side);
   const bar3 = await p.evaluate(() => Array.from(document.querySelectorAll('.dock .tab')).filter((t) => t.offsetWidth).map((t) => t.dataset.tab).join());
@@ -108,6 +109,20 @@ async function phone(browser) {
   const bar = await center(p.locator('.px-sheet-bar'));
   await drag(p, { x: 120, y: bar.y }, { x: 120, y: bar.y + 380 }); await wait(p, 700);
   log(await p.locator('.px-sheet').count() === 0, 'iPhone: dragging a sheet down closes it');
+
+  // a question over an open page: type, keep typed text on a stray tap, save
+  await p.evaluate(() => document.querySelector('.tab[data-tab="drafts"]').click()); await wait(p, 800);
+  await p.locator('.draft-card [data-action="edit"]').first().tap(); await wait(p, 600);
+  await p.fill('.ask-input', 'Rewritten on a phone');
+  await p.touchscreen.tap(200, 40); await wait(p, 300);
+  log(await p.locator('dialog.ask[open]').count() === 1, 'iPhone: a stray tap does not lose typed text');
+  await p.tap('.ask-yes'); await wait(p, 600);
+  log((await D(p)).drafts.some((x) => x.content === 'Rewritten on a phone'), 'iPhone: editing a draft saves');
+  await p.locator('.draft-card [data-action="edit"]').first().tap(); await wait(p, 600);
+  await p.waitForFunction(() => document.querySelector('.ask-card').getAnimations().length === 0); // measured once it has settled
+  const grab = await center(p.locator('.ask-grab'));
+  await drag(p, { x: 100, y: grab.y }, { x: 100, y: grab.y + 260 }); await wait(p, 600);
+  log(await p.locator('dialog.ask').count() === 0, 'iPhone: dragging a question down dismisses it');
 
   // long press on a card
   const card = await center(p.locator('.draft-card .draft-text').first()).catch(() => null);
@@ -171,7 +186,8 @@ async function desktop(browser) {
   await p.keyboard.type('ema'); await p.keyboard.press('Enter'); await wait(p, 300);
   log(await p.inputValue('#outboxChannelSelect') === 'Email', 'Desktop: keyboard alone can choose', await p.inputValue('#outboxChannelSelect'));
   log(await p.evaluate(() => document.activeElement.matches('#outboxChannelSelect ~ .pk-trigger')), 'Desktop: focus returns to the control');
-  await p.keyboard.press('ArrowDown'); await wait(p, 250); await p.keyboard.press('Escape'); await wait(p, 600);
+  await p.keyboard.press('ArrowDown'); await wait(p, 250); await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.pk-opt'), null, { timeout: 4000 }).catch(() => {});
   log(await p.locator('.pk-opt').count() === 0 && await p.inputValue('#outboxChannelSelect') === 'Email', 'Desktop: Escape closes and changes nothing');
   await p.evaluate(() => { document.getElementById('outboxChannelSelect').value = 'TikTok DM'; }); await wait(p, 100);
   log(/TikTok/.test(await p.textContent('#outboxChannelSelect ~ .pk-trigger')), 'Desktop: control follows changes made by the app');
@@ -186,6 +202,12 @@ async function desktop(browser) {
   log(await p.locator('[data-menu-item="delete"]').count() === 1, 'Desktop: menu stays open when the list is redrawn');
   const n = (await D(p)).drafts.length;
   await p.click('[data-menu-item="delete"]'); await wait(p, 400);
+  log(await p.evaluate(() => document.activeElement.classList.contains('ask-no')), 'Desktop: a delete question starts on Cancel');
+  await p.keyboard.press('Escape'); await wait(p, 500);
+  log((await D(p)).drafts.length === n && await p.locator('dialog.ask').count() === 0, 'Desktop: Escape keeps the draft');
+  await p.locator('.draft-card .more-btn').nth(1).click(); await wait(p, 300);
+  await p.click('[data-menu-item="delete"]'); await wait(p, 300);
+  await p.click('.ask-yes'); await wait(p, 400);
   log((await D(p)).drafts.length === n - 1, 'Desktop: delete from the menu works');
   await noNativePickers(p);
   log(p.errors.length === 0, 'Desktop: no page errors', p.errors);
