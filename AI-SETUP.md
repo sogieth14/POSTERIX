@@ -12,7 +12,7 @@ Posterix runs on **Google Gemini's free tier** by default, so you don't need a c
 
 Good to know:
 - The free tier has per-minute and per-day limits per model. That's plenty for testing and the first users. When you outgrow it, turn on billing in AI Studio and the same key keeps working.
-- Outside the EU, UK and Switzerland, Google may use free-tier prompts to improve its models. Posterix only sends what the task needs: the lead or campaign details you typed, or in the guide your goal, the person's name, role and company, and the message or reply you are working on.
+- Outside the EU, UK and Switzerland, Google may use free-tier prompts to improve its models. Posterix only sends what the task needs: the lead or campaign details you typed, or in the guide your question, which screen you are on, a short count of what is waiting, your goal, the person's name, role and company, and the message or reply you are working on.
 
 ## 2. Add it in Vercel
 
@@ -43,6 +43,6 @@ On Windows PowerShell: `$env:GEMINI_API_KEY="your-key"; node server.js`
 
 ## What it can and can't do
 
-- Fixed tasks only: opener, reply coach, brief, caption, and the guide (reading a goal, writing its messages, three takes on a post). The server holds the prompts, so the endpoint can't be used as a general chatbot.
+- Fixed tasks only: opener, reply coach, brief, caption, and the guide (reading a goal, answering questions about the app, writing its messages, three takes on a post). The server holds the prompts, so the endpoint can't be used as a general chatbot.
 - Each workspace has a daily cap, so a leaked workspace key can't run up a large bill.
 - It never sends anything. Every message is still sent by you.

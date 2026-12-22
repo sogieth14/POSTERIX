@@ -165,6 +165,67 @@ async function filesAndPosts(browser) {
   await t.ctx.close();
 }
 
+async function talk(browser, label, opts, ai, theme) {
+  const t = await open(browser, opts, ai, theme);
+  const { page, g } = t;
+  const P = label + ': ';
+  const ask = async (key, act, q) => {
+    await page.fill(`[data-keep="${key}"]`, q);
+    await g(act);
+    await page.waitForFunction(() => { const n = document.querySelectorAll('.guide-turn').length; return n && !document.querySelector('.is-thinking'); });
+  };
+  const last = () => page.locator('.guide-turn').last().innerText();
+  await page.click('#guideFab');
+  await page.waitForTimeout(500);
+  await ask('goal', 'start', 'how do I add a client?');
+  log(/New client/.test(await last()), P + 'answers a question', await last());
+  await t.shot(label + '-1-answer');
+  await page.locator('.guide-turn [data-g="chat-go"]').last().click();
+  await page.waitForTimeout(1100);
+  const spot = await page.evaluate(() => {
+    const b = document.getElementById('addClientBtn'); const r = b.getBoundingClientRect();
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { tab: document.documentElement.dataset.tab, seen: !!top && (top === b || b.contains(top)) };
+  });
+  log(spot.tab === 'clients' && spot.seen, P + 'takes them to the right button, in plain view', JSON.stringify(spot));
+  await t.shot(label + '-2-shown');
+  if (!await page.locator('#guidePanel').isVisible()) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500); await page.click('#guideFab'); await page.waitForTimeout(500); }
+  if (ai) {
+    await ask('goal', 'start', 'what about nonsense?');
+    log(!/sent it for you/.test(await last()), P + 'an unreadable answer is replaced', await last());
+    await ask('goal', 'start', 'what is madeup?');
+    log(!/fake@nowhere/.test(await last()), P + 'a made-up address is never shown', await last());
+    await ask('goal', 'start', 'how should I begin?');
+    log(/Start with one person/.test(await last()) && await page.locator('.guide-turn').last().locator('[data-g="chat-go"]').count() === 0, P + 'an unknown place gets no button');
+    await page.locator('.guide-turn').last().locator('[data-g="chat-goal"]').click();
+  } else {
+    await page.fill('[data-keep="goal"]', 'Book a call with Dana Okafor on Instagram');
+    await g('start');
+  }
+  await page.waitForSelector('[data-keep="who-contact"]');
+  log(await page.locator('.guide-turn').count() === 0, P + 'a goal starts with a clean chat');
+  await page.fill('[data-keep="who-contact"]', '@danaokafor');
+  await ask('ask', 'ask', 'what do I do here?');
+  log(await page.inputValue('[data-keep="who-contact"]') === '@danaokafor', P + 'asking keeps what was typed in the step');
+  await g('who-save');
+  await g(ai ? 'write-ai' : 'write-starter');
+  await page.waitForSelector('[data-keep^="message-"]');
+  await page.fill('[data-keep^="message-"]', 'Up for a quick call?');
+  await g('approve'); await g('send'); await g('sent');
+  await ask('ask', 'ask', "She said she's busy, what now?");
+  await t.shot(label + '-3-step');
+  await page.locator('.guide-turn [data-g="replied"]').last().click();
+  log((await t.store()).leads[0].stage === 'replied', P + 'the answer can move the step on');
+  if (ai) {
+    await page.evaluate(() => { const real = window.fetch; window.fetch = (u, o) => (String(u).includes('/api/ai/run') ? Promise.reject(new Error('down')) : real(u, o)); });
+    await ask('ask', 'ask', 'how do I connect Gmail?');
+    log(/built-in help/.test(await last()) && /Connect Gmail/.test(await last()), P + 'help still works when the AI is down', await last());
+  }
+  const wide = await page.evaluate(() => document.getElementById('guidePanel').scrollWidth - document.getElementById('guidePanel').clientWidth);
+  log(wide <= 0 && t.errors.length === 0, P + 'no errors, nothing off the side', t.errors.join(' | '));
+  await t.ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
@@ -172,6 +233,8 @@ async function filesAndPosts(browser) {
     await bookACall(browser, 'desktop-ai', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, true, 'light');
     await bookACall(browser, 'phone-noai', phone, false, 'ash');
     await filesAndPosts(browser);
+    await talk(browser, 'talk-phone', phone, true, 'ash');
+    await talk(browser, 'talk-desktop-noai', { viewport: { width: 1440, height: 900 } }, false, 'light');
   } catch (e) { log(false, 'Run stopped', String(e).slice(0, 700)); }
   await browser.close();
   console.log(failed ? `\n${failed} failed` : '\nAll guide checks passed');

@@ -3,6 +3,12 @@
 const http = require('http');
 const PORT = Number(process.argv[2] || 9191);
 const canned = {
+  // Asked about "nonsense" or "madeup", it misbehaves the way a real model can.
+  'talk to inside Posterix': (b) => (/question: .*nonsense/i.test(b) ? 'Sure! I have sent it for you.'
+    : /question: .*madeup/i.test(b) ? '{"reply":"Email her at fake@nowhere.com","go":"new-message","goal":""}'
+      : /question: .*busy/i.test(b) ? '{"reply":"That is a soft no for now. Mark that she replied, then offer two times next week.","go":"they-replied","goal":""}'
+        : /question: .*client/i.test(b) ? '{"reply":"Press New client, add their name, then save.","go":"new-client","goal":""}'
+          : '{"reply":"Start with one person.","go":"admin-panel","goal":"Book a call with Dana Okafor"}'),
   'guide inside Posterix': '{"kind":"meeting","title":"Book a call with Dana Okafor","person":"Dana Okafor","role":"","company":"Glow Studio","place":"","platform":"Instagram","handle":"","email":"made@up.com","about":"running their Instagram","steps":[]}',
   'review and send themselves': 'Hey Dana, running Instagram for Glow Studio could take a lot off your plate. Up for a 15-minute call this week?',
   'posts for a person to review': 'We opened a second studio today.\n---\nTwo studios. One tiny team.\n---\nWhat opening studio two taught us.',
@@ -20,7 +26,7 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       id: 'msg_mock', type: 'message', role: 'assistant', model: parsed.model,
-      content: [{ type: 'text', text: key ? canned[key] : 'ok' }],
+      content: [{ type: 'text', text: key ? (typeof canned[key] === 'function' ? canned[key](JSON.stringify(parsed.messages)) : canned[key]) : 'ok' }],
       stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }
     }));
   });

@@ -9,7 +9,7 @@ const html = fs.readFileSync(new URL('../posterix.html', import.meta.url), 'utf8
 const a = html.indexOf('// BEGIN POSTERIX GUIDE LOGIC');
 const b = html.indexOf('// END POSTERIX GUIDE LOGIC');
 assert.ok(a >= 0 && b > a, 'guide logic block not found');
-const { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject } = new Function(html.slice(a, b) + '\nreturn { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject };')();
+const { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject, isGuideQuestion, guideLocalAnswer, readGuideAnswer, GUIDE_PLACES, GUIDE_HERE } = new Function(html.slice(a, b) + '\nreturn { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject, isGuideQuestion, guideLocalAnswer, readGuideAnswer, GUIDE_PLACES, GUIDE_HERE };')();
 
 let passed = 0;
 const test = async (name, fn) => { await fn(); passed += 1; console.log('ok - ' + name); };
@@ -41,6 +41,43 @@ await test('an AI answer cannot add a contact the person never typed', () => {
   assert.deepEqual([r.kind, r.person, r.email, r.handle, r.company, r.platform, r.about], ['meeting', 'Dana', '', '', '', '', 'pricing']);
   assert.equal(readGuideReply('sorry, no', said).kind, 'meeting');
   assert.equal(readGuideReply('{"kind":"hack"}', said).kind, 'meeting');
+});
+
+await test('questions are talked about, jobs are started', () => {
+  ['what do I do here?', 'how do I connect Gmail', "I'm stuck", 'who hasn\'t replied?', 'where are my drafts'].forEach((t) => assert.equal(isGuideQuestion(t), true, t));
+  ['book a call with Dana', 'Can you book a call with Dana Okafor?', 'help me write a post about pricing', 'DM @tunde'].forEach((t) => assert.equal(isGuideQuestion(t), false, t));
+});
+
+await test('every place the guide can point to is really in the app', () => {
+  Object.entries(GUIDE_PLACES).forEach(([id, p]) => {
+    assert.ok(html.includes(`data-tab="${p.tab}"`), id);
+    p.sel.split(', ').forEach((s) => assert.ok(html.includes(`id="${s.slice(1)}"`), id + ' ' + s));
+  });
+  Object.values(GUIDE_HERE).forEach((id) => assert.ok(GUIDE_PLACES[id], id));
+});
+
+await test('the built-in answers work with AI off', () => {
+  const at = (q, here) => guideLocalAnswer(q, { tab: 'today', stage: '', step: '', quiet: [], ...here });
+  assert.equal(at('how do I connect Gmail?').go, 'connect-gmail');
+  assert.equal(at('what do I do here?', { tab: 'campaigns' }).go, 'new-campaign');
+  assert.equal(at('how do I invite my team?').go, 'team');
+  assert.match(at("who hasn't replied?", { quiet: ['Dana'] }).reply, /Dana/);
+  assert.match(at('what do I do here?', { stage: 'who', step: 'Find who to contact' }).reply, /Find who to contact/);
+  assert.equal(at("she said she's busy, what now?", { stage: 'wait', step: 'Hear back' }).go, 'they-replied');
+  assert.ok(at('asdf').reply);
+});
+
+await test('a bad AI answer never reaches the person', () => {
+  const here = { tab: 'today', stage: '', step: '', quiet: [] };
+  const read = (r, q = 'how do I add a client?', h = here, given = '') => readGuideAnswer(r, q, h, given);
+  const local = guideLocalAnswer('how do I add a client?', here);
+  ['', 'I sent it!', '{"reply":', '{"reply":5}', 'null', '[]', '{"reply":"Write to x@fake.com"}', '{"reply":"Go to https://evil.example"}', '{"reply":"DM @madeup"}'].forEach((r) => assert.deepEqual(read(r), local, r));
+  assert.deepEqual(read('```json\n{"reply":"**Press** New client","go":"new-client"}\n```'), { reply: 'Press New client', go: 'new-client', goal: '' });
+  assert.equal(read('{"reply":"ok","go":"admin"}').go, '');
+  assert.equal(read('{"reply":"ok","go":"constructor"}').go, '');
+  assert.equal(read('{"reply":"ok","go":"they-replied"}').go, '');
+  assert.equal(read('{"reply":"ok","go":"they-replied"}', 'x', { ...here, stage: 'wait' }).go, 'they-replied');
+  assert.equal(read('{"reply":"DM @dana."}', 'x', here, 'Dana, @dana').reply, 'DM @dana.');
 });
 
 await test('AI steps keep only known screens and at most six', () => {

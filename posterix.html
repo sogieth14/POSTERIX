@@ -4591,6 +4591,13 @@ button.guide-row { cursor: pointer; }
 .guide-quote { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-14); background: var(--panel-hover); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .guide-sub { padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--panel-line); }
 .guide-foot { margin-top: 20px; }
+.guide-chat { display: grid; gap: 18px; margin: 4px 0 16px; }
+.guide-turn { display: grid; justify-items: start; gap: 8px; }
+.guide-turn .guide-actions { margin-top: 2px; }
+.guide-q { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 18px 18px 6px 18px; font-size: 14px; line-height: 1.45; color: #fff; background: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.guide-a { max-width: 94%; font-size: var(--fs-15); line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.guide-a small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ink-muted); }
+.guide-a.is-thinking { color: var(--ink-muted); }
 .guide-link { padding: 8px 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 650; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .guide-spot { animation: guideSpot 1.1s var(--ease) 2; border-radius: var(--r-14); }
 @keyframes guideSpot { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 98, 143, 0); } 40% { box-shadow: 0 0 0 6px rgba(224, 98, 143, 0.45); } }
@@ -13401,6 +13408,80 @@ button.guide-row { cursor: pointer; }
     return Number.isNaN(sent) ? 0 : sent + m.followUpDays * GUIDE_DAY;
   }
 
+  // Everywhere the guide can take someone. An answer can only point at one of
+  // these, so it can never send a person to something that is not there.
+  // sel lists the spots to point at; the first one on screen is used.
+  var GUIDE_PLACES = {
+    'needs-you': { tab: 'today', sel: '#needsYou', label: 'Needs you', how: 'Everything waiting for a yes or no is here, one card at a time. Nothing sends until you confirm.', words: /\b(approv\w*|waiting|to ?do|today|next|start)\b/i },
+    'write-posts': { tab: 'drafts', sel: '#promptNotes', label: 'Build a prompt', how: 'Type rough notes, press Build prompt, copy it into any AI app, then paste the posts back under Paste results.', words: /\b(prompt|notes|write|writing|idea\w*|post|posts|tweet|caption)\b/i },
+    'saved-drafts': { tab: 'drafts', sel: '#draftsList', label: 'Saved drafts', how: 'Keep, edit, skip, schedule or publish each draft here.', words: /\b(drafts?|publish\w*|schedul\w*)\b/i },
+    'new-lead': { tab: 'outreach', sel: '#addLeadBtn', label: 'New lead', how: 'Press New lead, add their name and where to reach them, then save.', words: /\b(leads?|prospects?|person|contact)\b/i },
+    'upload-list': { tab: 'outreach', sel: '#listImportInput, #emptyAddLeadListBtn, #addLeadListBtn', label: 'Add a list of people', how: 'Make a list, then paste rows with a name and a handle or email. You can also upload the CSV file in this guide.', words: /\b(lists?|csv|spreadsheet|import|upload|file)\b/i },
+    'todays-dms': { tab: 'outreach', sel: '#dmQueue, #addLeadListBtn', label: "Today's DMs", how: "Today's opening messages are here. Copy one, send it yourself, then mark it sent.", words: /\b(dms?|openers?|queue)\b/i },
+    'their-reply': { tab: 'outreach', sel: '#leadReplyInput, #addLeadBtn', label: 'Answer a reply', how: 'Open the lead, paste what they said, and get a suggested next message.', words: /\b(repl(y|ied|ies)|answered|said|responded)\b/i },
+    'new-campaign': { tab: 'campaigns', sel: '#addCampaignBtn', label: 'New campaign', how: 'Press New campaign, choose clipping, UGC or paid ads, then fill in the brief and the pay.', words: /\b(campaigns?|clips?|clipping|ugc|ads?|brief)\b/i },
+    'new-client': { tab: 'clients', sel: '#addClientBtn', label: 'New client', how: 'Press New client, add their name and goal, then save.', words: /\b(clients?|brands?|customer)\b/i },
+    'client-voice': { tab: 'clients', sel: '#clientVoiceInput, #addClientBtn', label: 'Voice examples', how: 'Open the client and paste 5 to 10 of their posts, so new posts sound like them.', words: /\b(voice|tone|sound)\b/i },
+    'new-message': { tab: 'outbox', sel: '#newOutboxBtn', label: 'New message', how: 'Press New message, choose the channel and the person, write it, then approve it.', words: /\b(messages?|e-?mails?)\b/i },
+    'outbox': { tab: 'outbox', sel: '#outboxList', label: 'Message queue', how: 'Every message is here with where it stands: draft, approved, sent or replied.', words: /\b(outbox|sent|status)\b/i },
+    'send-now': { tab: 'sender', sel: '#senderQueueList', label: 'Ready to send', how: 'Approved messages are here. Open each one, send it yourself, then mark it sent.', words: /\b(send|sending|sender)\b/i },
+    'connect-gmail': { tab: 'accounts', sel: '#connectGmailBtn, #gmailCard', label: 'Gmail', how: 'Press Connect Gmail and sign in. Emails can then go out from Posterix after you confirm each one.', words: /\bgmail\b/i },
+    'connect-social': { tab: 'accounts', sel: '#postingConnect, #postingCard', label: 'Posting accounts', how: 'Choose the network and connect it here, so approved posts can go out from Posterix.', words: /\b(connect|bluesky|threads|facebook|linkedin|instagram|accounts?)\b/i },
+    'x-numbers': { tab: 'accounts', sel: '#postingCard', label: 'Upload X analytics', how: 'Download the CSV file from X analytics, then upload it here or in this guide.', words: /\b(analytics|numbers|stats|results|views)\b/i },
+    'team': { tab: 'accounts', sel: '#membersBlock, #newTeamWorkspaceBtn, #accountBar', label: 'Workspace and team', how: 'Invite people to this workspace from here.', words: /\b(team|invite|teammate|member|workspace|sync)\b/i }
+  };
+  var GUIDE_HERE = { today: 'needs-you', drafts: 'write-posts', outreach: 'new-lead', campaigns: 'new-campaign', clients: 'new-client', outbox: 'outbox', sender: 'send-now', accounts: 'connect-social' };
+  // Goal stages where the person can be waiting on somebody.
+  var GUIDE_WAITING = ['wait', 'chase', 'stalled'];
+
+  // Is this something to talk about, rather than a job to start?
+  function isGuideQuestion(text) {
+    var t = String(text || '').trim();
+    if (/^(please|(can|could|will|would) you|help me)\b/i.test(t) && readGoalText(t).kind) return false;
+    return /\?\s*$/.test(t) || /^(what|how|where|why|when|who|which|is|are|am|do|does|did|can|could|should|will|would|help|explain|show me|tell me|i'?m (stuck|lost|confused)|i (don'?t|do not) (know|understand|get))\b/i.test(t);
+  }
+
+  // The built-in answer, for when AI is off, busy or makes no sense.
+  function guideLocalAnswer(text, here) {
+    var t = String(text || '');
+    if (here.stage && /\b(repl(y|ied)|answered|responded|wrote back|got back|(she|he|they)('ve| has| have)? said)\b/i.test(t) && GUIDE_WAITING.indexOf(here.stage) >= 0) {
+      return { reply: 'If they answered, tap They replied. The next step then helps you write back.', go: 'they-replied', goal: '' };
+    }
+    if (/\b(who|anyone|anybody)\b.*\b(repl\w*|answer\w*|heard|quiet|waiting)\b|\b(heard|hear) (back|from)\b/i.test(t)) {
+      return { reply: here.quiet && here.quiet.length ? "You haven't heard back from " + here.quiet.join(', ') + '.' : 'Nobody you messaged is waiting on a reply right now.', go: 'outbox', goal: '' };
+    }
+    var aboutHere = /\b(here|this (screen|page|step|place)|do i do|what now|what next|stuck|lost|confused)\b/i.test(t);
+    if (here.step && aboutHere) return { reply: 'You are on "' + here.step + '". Do what that step says above, and the next one opens by itself.', go: '', goal: '' };
+    var best = '', most = 0;
+    if (!/\b(here|this (screen|page))\b/i.test(t)) {
+      Object.keys(GUIDE_PLACES).forEach(function (id) {
+        var n = (t.match(new RegExp(GUIDE_PLACES[id].words.source, 'gi')) || []).length;
+        if (n > most) { most = n; best = id; }
+      });
+    }
+    if (!best) best = GUIDE_HERE[here.tab] || 'needs-you';
+    return { reply: GUIDE_PLACES[best].how, go: best, goal: '' };
+  }
+
+  // Reads the AI's answer. It is dropped for the built-in one when it is not
+  // readable or when it brings in an address or link nobody gave it.
+  function readGuideAnswer(reply, text, here, given) {
+    var raw = null;
+    try {
+      var s = String(reply || '');
+      raw = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
+    } catch (e) { raw = null; }
+    var said = raw && typeof raw.reply === 'string' ? raw.reply.replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').trim().slice(0, 900) : '';
+    if (!said) return guideLocalAnswer(text, here);
+    var known = (String(text || '') + '\n' + String(given || '')).toLowerCase();
+    var found = said.match(/https?:\/\/\S+|\bwww\.\S+|[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}|(?:^|\s)@[\w.]{2,30}/gi) || [];
+    var madeUp = found.some(function (x) { return known.indexOf(x.trim().toLowerCase().replace(/[).,;:!?'"]+$/, '')) < 0; });
+    if (madeUp) return guideLocalAnswer(text, here);
+    var go = typeof raw.go === 'string' ? raw.go : '';
+    var ok = Object.prototype.hasOwnProperty.call(GUIDE_PLACES, go) || (go === 'they-replied' && GUIDE_WAITING.indexOf(here.stage) >= 0);
+    return { reply: said, go: ok ? go : '', goal: typeof raw.goal === 'string' && !here.stage ? raw.goal.trim().slice(0, 200) : '' };
+  }
+
   // Splits "Subject: ..." off the top of an email the AI wrote.
   function splitSubject(text) {
     var m = String(text || '').trim().match(/^subject:\s*(.+)\n+([\s\S]+)$/i);
@@ -13423,7 +13504,7 @@ button.guide-row { cursor: pointer; }
     ['Message a list of people', 'I want to message my list of people'],
     ['Add my X numbers', 'I want to upload my X analytics']
   ];
-  const guide = { open: false, goalId: '', busy: '', html: '', note: '', keep: {}, pickKind: '' };
+  const guide = { open: false, goalId: '', busy: '', html: '', note: '', keep: {}, pickKind: '', chat: [] };
   let guideTimer = 0;
 
   const guideEl = (id) => document.getElementById(id);
@@ -13574,6 +13655,103 @@ button.guide-row { cursor: pointer; }
     }
   }
 
+  // --- Talking to the guide ---
+  // What the guide knows when it answers: this screen, this step, what is waiting.
+  function guideHere(goal) {
+    const plan = goal ? planOf(goal) : null;
+    const now = Date.now();
+    const who = (m) => { const l = data.leads.find((x) => x.id === m.leadId); return (l && l.name) || m.recipient || ''; };
+    const quiet = [...new Set(data.outbox.filter((m) => goalDueAt(m)).map(who).filter(Boolean))].slice(0, 8);
+    return {
+      tab: document.documentElement.dataset.tab || 'today',
+      stage: plan && !plan.finished ? plan.stage : '',
+      step: plan && !plan.finished ? (plan.steps[plan.index] || '') : '',
+      line: plan ? guideLine(goal, plan) : '',
+      quiet,
+      late: data.outbox.filter((m) => goalDueAt(m) && goalDueAt(m) <= now).length
+    };
+  }
+
+  function guideFacts(goal, here) {
+    const plan = goal ? planOf(goal) : null;
+    const client = getActiveClient();
+    const lead = plan ? plan.lead : (here.tab === 'outreach' ? data.leads.find((l) => l.id === selectedLeadId) : null);
+    const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    return {
+      screen: here.tab,
+      goal: goal ? `${goal.title}. Step now: ${here.step || 'finished'}. ${here.line}.` : '',
+      person: lead ? [lead.name, lead.role, lead.company, lead.platform].filter(Boolean).join(', ') : '',
+      sent: plan && plan.message ? plan.message.message.slice(0, 600) : '',
+      state: [
+        client ? 'Client chosen: ' + client.name : 'No client yet',
+        count(data.leads.length, 'lead', 'leads'),
+        count(data.drafts.filter((d) => d.status === 'review').length, 'draft to review', 'drafts to review'),
+        count(data.outbox.filter((m) => m.status === 'draft').length, 'message to approve', 'messages to approve'),
+        count(data.outbox.filter((m) => m.status === 'approved').length, 'message approved but not sent', 'messages approved but not sent'),
+        here.quiet.length ? 'No reply yet from: ' + here.quiet.join(', ') : 'Nobody is overdue a reply',
+        count(here.late, 'follow-up due', 'follow-ups due'),
+        'Gmail ' + (gmailState.connected ? 'connected' : 'not connected'),
+        postingState.available && postingState.accounts.length ? 'Social accounts connected' : 'No social account connected'
+      ].join('. '),
+      places: Object.keys(GUIDE_PLACES).map((id) => `${id}: ${GUIDE_PLACES[id].how}`).concat(GUIDE_WAITING.includes(here.stage) ? ['they-replied: marks that this person has replied'] : []).join('\n')
+    };
+  }
+
+  async function askGuide(text) {
+    const goal = guideGoal();
+    const goalId = goal ? goal.id : '';
+    const here = guideHere(goal);
+    const facts = guideFacts(goal, here);
+    const earlier = guide.chat.filter((c) => c.goalId === goalId && c.a).slice(-4).map((c) => `Person: ${c.q}\nYou: ${c.a.reply}`).join('\n').slice(-2500);
+    const turn = { id: uid(), goalId, q: text, a: null, note: '' };
+    guide.chat = guide.chat.concat(turn).slice(-20);
+    delete guide.keep.ask;
+    delete guide.keep.goal;
+    guide.pickKind = '';
+    guide.busy = 'ask';
+    ['ask', 'goal'].forEach((k) => { const el = guideEl('guideBody').querySelector(`[data-keep="${k}"]`); if (el) el.value = ''; });
+    renderGuide();
+    showTurn(turn.id);
+    try {
+      if (aiState.configured) {
+        const r = await gmailPost('/api/ai/run', { task: 'guide_chat', input: { question: text, earlier, ...facts } });
+        if (r.ok) {
+          aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday;
+          turn.a = readGuideAnswer(r.payload.text, text, here, [earlier, facts.goal, facts.person, facts.sent, facts.state].join('\n'));
+        }
+      }
+    } catch (e) { /* the built-in answer below */ }
+    if (!turn.a) {
+      turn.a = guideLocalAnswer(text, here);
+      if (aiState.configured) turn.note = 'The AI is busy, so this is the built-in help.';
+    }
+    guide.busy = '';
+    renderGuide();
+    showTurn(turn.id);
+  }
+
+  function showTurn(id) {
+    const el = guideEl('guideBody').querySelector(`[data-turn="${CSS.escape(id)}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  function guideChatHtml(goal) {
+    const turns = guide.chat.filter((c) => c.goalId === (goal ? goal.id : ''));
+    if (!turns.length) return '';
+    return `<div class="guide-chat" role="log" aria-live="polite" aria-label="Your questions">${turns.map((c) => {
+      const place = c.a && c.a.go ? (c.a.go === 'they-replied' ? null : GUIDE_PLACES[c.a.go]) : null;
+      const canReply = c.a && c.a.go === 'they-replied' && goal && GUIDE_WAITING.includes(planOf(goal).stage);
+      const buttons = [
+        c.a && c.a.goal && guideButton('chat-goal', 'Walk me through it', 'btn-primary', `data-id="${escapeHtml(c.id)}"`),
+        place && guideButton('chat-go', 'Show me: ' + place.label, c.a.goal ? 'btn-ghost' : 'btn-secondary', `data-id="${escapeHtml(c.a.go)}"`),
+        canReply && guideButton('replied', 'They replied', 'btn-secondary')
+      ].filter(Boolean).join('');
+      return `<div class="guide-turn" data-turn="${escapeHtml(c.id)}"><div class="guide-q">${escapeHtml(c.q)}</div>${c.a
+        ? `<div class="guide-a">${c.note ? `<small>${escapeHtml(c.note)}</small>` : ''}${escapeHtml(c.a.reply)}</div>${buttons ? `<div class="guide-actions">${buttons}</div>` : ''}`
+        : '<div class="guide-a is-thinking">Thinking...</div>'}</div>`;
+    }).join('')}</div>`;
+  }
+
   function guideHomeHtml() {
     const now = Date.now();
     const active = data.goals.filter((g) => g.status === 'active').map((g) => ({ g, p: planOf(g) }))
@@ -13584,8 +13762,8 @@ button.guide-row { cursor: pointer; }
       .sort((a, b) => goalDueAt(a) - goalDueAt(b));
     const who = (m) => { const l = data.leads.find((x) => x.id === m.leadId); return (l && l.name) || m.recipient || 'someone'; };
     const kinds = guide.pickKind ? `<p>I didn't catch what kind of thing this is. Which is closest?</p><div class="guide-chips">${[['meeting', 'Book a call or meeting'], ['contact', 'Get in touch with someone'], ['post', 'Write a post'], ['list', 'Message a list of people'], ['stats', 'Add my X numbers']].map(([k, t]) => `<button class="guide-chip" type="button" data-g="kind" data-id="${k}">${t}</button>`).join('')}</div>` : '';
-    return `
-      ${guideArea('goal', '', 'e.g. Book a call with Dana Okafor at Glow Studio on Instagram', 3).replace('<textarea', '<textarea aria-label="What do you need to do?"')}
+    return `${guideChatHtml(null)}
+      ${guideArea('goal', '', guide.chat.some((c) => !c.goalId) ? 'Ask something else, or say what you need to do' : 'e.g. Book a call with Dana Okafor on Instagram. Or ask: what do I do on this screen?', 3).replace('<textarea', '<textarea aria-label="Say what you need to do, or ask a question"')}
       <div class="guide-actions">${guideButton('start', 'Guide me')}${guideButton('file', 'Upload a file', 'btn-ghost')}</div>
       ${kinds || `<div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>`}
       ${aiState.checked && !aiState.configured ? '<p style="margin-top:14px">AI is off, so you get the built-in steps and ready-made messages.</p>' : ''}
@@ -13620,7 +13798,7 @@ button.guide-row { cursor: pointer; }
     return `<ol class="guide-steps">${plan.steps.map((s, i) => {
       const state = i < plan.index ? 'is-done' : i === plan.index ? 'is-now' : '';
       return `<li class="guide-step ${state}" ${i === plan.index ? 'aria-current="step"' : ''}><span class="guide-dot" aria-hidden="true">${i < plan.index ? GUIDE_ICON.tick : i + 1}</span><span class="guide-step-name">${escapeHtml(s)}</span>${i === plan.index ? `<div class="guide-now">${guideStageHtml(goal, plan)}</div>` : ''}</li>`;
-    }).join('')}</ol><div class="guide-foot"><button class="guide-link" type="button" data-g="drop">Stop this goal</button></div>`;
+    }).join('')}</ol><div class="guide-sub">${guideChatHtml(goal)}${guideField('Stuck? Ask me', guideArea('ask', '', "e.g. She said she's busy, what now?", 2))}<div class="guide-actions">${guideButton('ask', 'Ask', 'btn-secondary')}</div></div><div class="guide-foot"><button class="guide-link" type="button" data-g="drop">Stop this goal</button></div>`;
   }
 
   function renderGuide(reset) {
@@ -13679,7 +13857,7 @@ button.guide-row { cursor: pointer; }
     if (initTabs.activate) initTabs.activate(tab);
     if (!selector) return;
     window.setTimeout(() => {
-      const el = document.querySelector(selector);
+      const el = [...document.querySelectorAll(selector)].find((x) => x.offsetParent !== null) || null;
       if (!el) return;
       el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       el.classList.add('guide-spot');
@@ -13895,9 +14073,19 @@ button.guide-row { cursor: pointer; }
     if (act === 'start') {
       const text = kept('goal');
       if (text.length < 4) { showToast('Tell me what you need to do first.', 'error'); return; }
+      const talking = guide.chat.some((c) => !c.goalId) && !readGoalText(text).kind;
+      if (isGuideQuestion(text) || talking) { await askGuide(text); return; }
       await startGuide(text);
       return;
     }
+    if (act === 'ask') {
+      const text = kept('ask');
+      if (text.length < 2) { showToast('Type your question first.', 'error'); return; }
+      await askGuide(text);
+      return;
+    }
+    if (act === 'chat-go') { const p = GUIDE_PLACES[id]; if (p) guideGo(p.tab, p.sel); return; }
+    if (act === 'chat-goal') { const c = guide.chat.find((x) => x.id === id); if (c && c.a) await startGuide(c.a.goal); return; }
     if (act === 'kind') { await startGuide(guide.pickKind, id); return; }
     if (act === 'file') { guideEl('guideFile').click(); return; }
     if (act === 'quiet-replied') {
@@ -14117,7 +14305,7 @@ button.guide-row { cursor: pointer; }
     panel.addEventListener('input', remember);
     panel.addEventListener('change', remember);
     panel.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.dataset && e.target.dataset.keep === 'goal') { e.preventDefault(); guideAct('start'); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.dataset && /^(goal|ask)$/.test(e.target.dataset.keep)) { e.preventDefault(); if (!guide.busy) guideAct(e.target.dataset.keep === 'ask' ? 'ask' : 'start'); }
       if (e.key === 'Escape' && !PosterixUI.usesSheets()) closeGuide();
     });
     panel.addEventListener('px:sheet-closed', closeGuide);
