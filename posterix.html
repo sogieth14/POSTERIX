@@ -4528,6 +4528,106 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   .pk-scrim, .px-sheet-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
+/* ==========================================================
+   GUIDE: say what you need to do, get the exact next step
+   ========================================================== */
+.guide-fab {
+  position: fixed; z-index: 90; right: 24px; bottom: 24px; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: var(--r-pill);
+  font: inherit; font-size: var(--fs-15); font-weight: 750; color: #fff; background: var(--brand-gradient); cursor: pointer;
+  box-shadow: 0 16px 34px -14px rgba(163, 21, 79, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.26); transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+}
+.guide-fab svg { width: 22px; height: 22px; }
+.guide-fab:hover { transform: translateY(-2px); }
+.guide-fab:active { transform: scale(0.95); }
+.guide-fab:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 3px; }
+.guide-fab-n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #6e0c35; background: #fff; }
+.guide-fab-n[hidden] { display: none; }
+html.guide-open .guide-fab, html.px-sheet-open .guide-fab { opacity: 0; pointer-events: none; transform: translateY(12px); }
+
+.guide { display: none; color: var(--ink); font-family: var(--font); }
+.guide.is-open { display: block; }
+.guide .card-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guide .card-header h3 { margin: 0; font-size: var(--fs-22); line-height: 1.2; overflow-wrap: anywhere; }
+.guide-back { position: relative; z-index: 6; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; margin: -8px 0 0 -6px; padding: 6px; border: 0; background: none; font: inherit; font-size: var(--fs-13); font-weight: 700; color: var(--ink-muted); cursor: pointer; }
+.guide-back svg { width: 15px; height: 15px; }
+.guide-back[hidden] { display: none; }
+.guide-x { flex: none; align-self: flex-start; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; color: var(--ink-muted); background: var(--panel-hover); cursor: pointer; }
+.guide-x svg { width: 18px; height: 18px; }
+.guide .card-body { padding: 4px 22px 26px; }
+.guide h4 { margin: 26px 0 10px; font-size: var(--fs-15); font-weight: 750; color: var(--ink); }
+.guide p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
+.guide .field { margin-top: 14px; }
+.guide .textarea { min-height: 96px; }
+.guide .input, .guide .textarea, .guide .pk-trigger { font-weight: 500; }
+.guide .field > label > .input, .guide .field > label > .textarea, .guide .field > label > .pk { margin-top: 6px; }
+.guide a.btn { text-decoration: none; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.guide-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.guide-chip { min-height: 38px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); font: inherit; font-size: 13px; font-weight: 650; color: var(--ink); background: none; cursor: pointer; }
+.guide-chip:hover { background: var(--panel-hover); }
+.guide-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--panel-line); background: none; font: inherit; text-align: left; color: var(--ink); }
+button.guide-row { cursor: pointer; }
+.guide-row-t { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.guide-row-t small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--ink-muted); }
+.guide-row > svg { flex: none; width: 16px; height: 16px; color: var(--ink-dim); }
+.guide-pie { flex: none; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, var(--panel-bg) 56%, transparent 58%), conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); }
+.guide-pie.is-waiting { background: radial-gradient(circle, var(--panel-bg) 56%, transparent 58%), conic-gradient(var(--ink-dim) calc(var(--p) * 1%), var(--line) 0); }
+
+.guide-steps { list-style: none; margin: 14px 0 0; padding: 0; }
+.guide-step { position: relative; padding: 0 0 18px 40px; }
+.guide-step::before { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--line); }
+.guide-step:last-child::before { display: none; }
+.guide-step.is-done::before { background: var(--success); }
+.guide-dot { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 800; color: var(--ink-muted); border: 1.5px solid var(--line-strong); }
+.guide-dot svg { width: 14px; height: 14px; }
+.guide-step.is-done .guide-dot { color: #fff; background: var(--success); border-color: var(--success); }
+.guide-step.is-now .guide-dot { color: #fff; background: var(--accent); border-color: var(--accent); }
+.guide-step-name { display: block; min-height: 26px; line-height: 26px; font-size: var(--fs-15); font-weight: 650; color: var(--ink-muted); }
+.guide-step.is-now .guide-step-name { font-weight: 800; color: var(--ink); }
+.guide-now { margin-top: 6px; }
+.guide-now > p + p { margin-top: 8px; }
+.guide-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
+.guide-links a { padding: 6px 0; font-size: 14px; font-weight: 700; color: var(--accent-ink, var(--accent)); }
+.guide-quote { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-14); background: var(--panel-hover); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.guide-sub { padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--panel-line); }
+.guide-foot { margin-top: 20px; }
+.guide-chat { display: grid; gap: 18px; margin: 4px 0 16px; }
+.guide-turn { display: grid; justify-items: start; gap: 8px; }
+.guide-turn .guide-actions { margin-top: 2px; }
+.guide-q { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 18px 18px 6px 18px; font-size: 14px; line-height: 1.45; color: #fff; background: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.guide-a { max-width: 94%; font-size: var(--fs-15); line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.guide-a small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ink-muted); }
+.guide-a.is-thinking { color: var(--ink-muted); }
+.guide-link { padding: 8px 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 650; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.guide-spot { animation: guideSpot 1.1s var(--ease) 2; border-radius: var(--r-14); }
+@keyframes guideSpot { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 98, 143, 0); } 40% { box-shadow: 0 0 0 6px rgba(224, 98, 143, 0.45); } }
+
+@media (min-width: 1100px) {
+  .guide {
+    position: fixed; z-index: 105; top: 16px; right: 16px; bottom: 16px; width: 400px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    border: 1px solid var(--panel-line); border-radius: 28px; background: var(--panel-bg); box-shadow: var(--panel-shadow);
+  }
+  .guide.is-open { animation: guideIn var(--t-sheet) var(--ease); }
+  .guide .card-header { padding: 22px 18px 8px 22px; }
+  .toast { transition: opacity var(--t-move), transform var(--t-move), right var(--t-move); }
+  html.guide-open .toast { right: 440px; }
+}
+@media (min-width: 1360px) { html.guide-open .app { padding-right: 432px; } }
+@keyframes guideIn { from { transform: translateX(calc(100% + 24px)); } to { transform: none; } }
+@media (max-width: 1099.98px) {
+  .guide-x { display: none; }
+  .guide-fab { right: 16px; bottom: calc(104px + var(--safe-b)); padding: 0 18px 0 14px; }
+  /* out of the way while reading down the page, back on the way up */
+  .guide-fab.is-away { opacity: 0; pointer-events: none; transform: translateY(12px); }
+}
+/* phone: one small round button, so the bottom of the screen stays clear */
+@media (max-width: 620px) {
+  .guide-fab { width: 52px; padding: 0; justify-content: center; bottom: calc(100px + var(--safe-b)); }
+  .guide-fab > span:not(.guide-fab-n):not(.px-tap) { display: none; }
+  .guide-fab-n { position: absolute; top: -4px; right: -4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+}
+@media (hover: none) and (pointer: coarse) { .guide-chip, .guide-link { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .guide.is-open, .guide-spot { animation: none; } .guide-spot { outline: 3px solid var(--accent); } }
 </style>
 </head>
 <body>
@@ -6420,7 +6520,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     input._pk = trigger;
     function sync() {
       const d = parseIso(input.value);
-      let text = withTime ? 'Post now' : 'Pick a date';
+      let text = input.getAttribute('placeholder') || (withTime ? 'Post now' : 'Pick a date');
       if (d) text = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + (withTime ? ', ' + timeLabel((/T(\d\d:\d\d)/.exec(input.value) || [])[1] || '09:00') : '');
       trigger.innerHTML = `<span class="pk-ic">${ICON.calendar}</span><span class="pk-value${d ? '' : ' is-empty'}">${esc(text)}</span><span class="pk-chev">${ICON.chevron}</span>`;
       trigger.setAttribute('aria-label', (labelText(input) || 'Date') + ': ' + text);
@@ -6767,6 +6867,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       campaignItems: [],
       leadLists: [],
       postStats: [],
+      goals: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -6919,6 +7020,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         rfcMessageId: typeof m.rfcMessageId === 'string' ? m.rfcMessageId : ''
       }));
 
+    data.goals = (Array.isArray(data.goals) ? data.goals : []).filter((g) => g && typeof g === 'object').map(normalizeGoal);
+
     // Ensure saved message templates have required fields.
     data.templates = data.templates
       .filter((t) => t && typeof t === 'object')
@@ -6972,7 +7075,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats', 'goals'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -7273,6 +7376,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       showSaveStatus();
       scheduleSidebar();
+      scheduleGuide();
       if (!skipSync) scheduleSyncPush();
     } catch (err) {
       console.error('Posterix: could not save data.', err);
@@ -9148,6 +9252,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       }
     }
     document.body.classList.toggle('ai-on', aiState.configured);
+    scheduleGuide();
   }
 
   function aiOffMessage() {
@@ -10595,7 +10700,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   function unfilledPlaceholders(text) {
-    const found = String(text || '').match(/\{(first_name|name|handle|platform)\}|\[(Your name|One specific[^\]]*|specific[^\]]*)\]/g);
+    const found = String(text || '').match(/\{(first_name|name|handle|platform)\}|\[(Your name|One specific[^\]]*|specific[^\]]*|what it is about|day and time|your answer)\]/g);
     return found ? Array.from(new Set(found)) : [];
   }
 
@@ -13018,6 +13123,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderAccounts();
     renderOutbox();
     renderToday();
+    scheduleGuide();
   }
 
   // --------------------------------------------------
@@ -13073,6 +13179,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     const icon = (name) => { const svg = document.querySelector(`.tab[data-tab="${name}"] svg`); return svg ? svg.outerHTML : ''; };
     const go = (name) => { if (initTabs.activate) initTabs.activate(name); };
     return [
+      { id: 'guide', label: 'Guide me', hint: 'Say what you need to do, get the next step', icon: GUIDE_ICON.guide, run: () => openGuide() },
       { id: 'draft', label: 'New draft', hint: 'Turn rough notes into posts', icon: icon('drafts'), run: () => { go('drafts'); const el = document.getElementById('promptNotes'); if (el) el.focus({ preventScroll: true }); } },
       { id: 'message', label: 'New message', hint: 'A DM, reply or email to approve', icon: icon('outbox'), run: () => { go('outbox'); openOutboxComposer(null); } },
       { id: 'lead', label: 'New lead', hint: 'Someone to start a conversation with', icon: icon('outreach'), run: () => { go('outreach'); addLead(); } },
@@ -13112,6 +13219,1098 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       const top = card.getBoundingClientRect().top + window.scrollY - document.getElementById('appHeader').offsetHeight - 24;
       window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     });
+  }
+
+  // --------------------------------------------------
+  // Guide: say what you need to do and get the exact next step.
+  // The steps come from what is really in the workspace (the lead, the outbox
+  // message, the draft), so they stay right with or without AI. AI only reads
+  // the first sentence and writes suggestions; the person approves and sends.
+  // --------------------------------------------------
+  // BEGIN POSTERIX GUIDE LOGIC (pure functions, checked by tests/guide.test.mjs)
+  var GUIDE_KINDS = ['meeting', 'contact', 'post', 'list', 'stats', 'other'];
+  var GUIDE_SCREENS = ['today', 'drafts', 'outreach', 'campaigns', 'clients', 'outbox', 'sender', 'accounts'];
+  var GUIDE_CHANNELS = { X: 'X DM', LinkedIn: 'LinkedIn DM', Instagram: 'Instagram DM', TikTok: 'TikTok DM', Email: 'Email', Other: 'Other' };
+  var GUIDE_STEPS = {
+    meeting: ['Find who to contact', 'Write the message', 'Send it', 'Hear back', 'Agree a time', 'Have the call'],
+    contact: ['Find who to contact', 'Write the message', 'Send it', 'Hear back', 'Answer them'],
+    post: ['Say what the post is about', 'Pick the draft you like', 'Post it'],
+    list: ['Upload your list', 'Say what you offer', "Send today's messages", 'Chase the quiet ones'],
+    stats: ['Upload the file from X', 'See what worked']
+  };
+  var GUIDE_DAY = 24 * 60 * 60 * 1000;
+
+  function normalizeGoal(g) {
+    var str = function (v, max) { return typeof v === 'string' ? v.slice(0, max || 300) : ''; };
+    var now = new Date().toISOString();
+    var who = g.who && typeof g.who === 'object' ? g.who : {};
+    var kind = GUIDE_KINDS.indexOf(g.kind) >= 0 ? g.kind : 'other';
+    return {
+      id: str(g.id) || String(Date.now()) + Math.random().toString(36).slice(2, 8),
+      kind: kind,
+      text: str(g.text, 1000),
+      title: str(g.title, 120) || str(g.text, 80) || 'My goal',
+      about: str(g.about),
+      who: { name: str(who.name), role: str(who.role), company: str(who.company), place: str(who.place), platform: GUIDE_CHANNELS[who.platform] ? who.platform : '', handle: str(who.handle), email: str(who.email) },
+      leadId: str(g.leadId),
+      listId: str(g.listId),
+      draftIds: Array.isArray(g.draftIds) ? g.draftIds.filter(function (x) { return typeof x === 'string'; }) : [],
+      since: str(g.since),
+      meetingAt: str(g.meetingAt),
+      meetingWhere: str(g.meetingWhere),
+      fileNote: str(g.fileNote),
+      pickWay: g.pickWay === true, // choosing another way to reach them
+      steps: (Array.isArray(g.steps) ? g.steps : []).filter(function (s) { return s && typeof s === 'object' && typeof s.title === 'string' && s.title.trim(); }).slice(0, 6).map(function (s) {
+        return { title: str(s.title, 120), detail: str(s.detail, 400), screen: GUIDE_SCREENS.indexOf(s.screen) >= 0 ? s.screen : '', doneAt: str(s.doneAt) };
+      }),
+      status: ['active', 'done', 'closed'].indexOf(g.status) >= 0 ? g.status : 'active',
+      createdAt: str(g.createdAt) || now,
+      updatedAt: str(g.updatedAt) || now
+    };
+  }
+
+  // Reads the sentence without AI. Good enough to pick the right path; the
+  // person confirms who it is in the first step.
+  function readGoalText(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    var out = { kind: '', title: t.slice(0, 80), person: '', role: '', company: '', place: '', platform: '', handle: '', email: '', about: '', steps: [] };
+    var email = t.match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[a-z]{2,}/i);
+    if (email) out.email = email[0];
+    var handle = t.replace(out.email, ' ').match(/(?:^|\s)@([\w.]{2,30})/);
+    if (handle) out.handle = '@' + handle[1].replace(/\.$/, '');
+    if (/linkedin/i.test(t)) out.platform = 'LinkedIn';
+    else if (/instagram|\binsta\b|\big\b/i.test(t)) out.platform = 'Instagram';
+    else if (/tiktok/i.test(t)) out.platform = 'TikTok';
+    else if (/twitter|\bon x\b|\bx dm\b/i.test(t)) out.platform = 'X';
+    else if (out.email || /\be-?mail\b/i.test(t)) out.platform = 'Email';
+    if (/analytics|(upload|import|add|bring in)\b.*\b(stats|numbers|results|figures)/i.test(t)) out.kind = 'stats';
+    else if (/\b(call|meeting|demo|zoom|appointment|coffee|catch[- ]?up)\b/i.test(t) && /\b(book|schedule|set|arrange|get|have|organi[sz]e|plan|want|need|line up)\b/i.test(t) || /\bmeet(ing)? (up )?with\b/i.test(t)) out.kind = 'meeting';
+    else if (/\b(csv|spreadsheet|my list|a list|lead list|everyone|bulk)\b|\b\d{2,}\s+(people|leads|brands|creators|founders|companies|businesses|prospects)\b/i.test(t)) out.kind = 'list';
+    else if (/\b(get in touch|reach|reach out|contact|message|dm|e-?mail|talk to|speak to|write to|connect with|follow up|chase|hear(d)? back|reply from)\b/i.test(t)) out.kind = 'contact';
+    else if (/\b(post|tweet|thread|caption|publish|announce|content)\b/i.test(t)) out.kind = 'post';
+    var NAME = "(\\p{Lu}[\\p{L}\\p{M}'’&.-]*(?: \\p{Lu}[\\p{L}\\p{M}'’&.-]*){0,3})";
+    var skip = /^(X|I|LinkedIn|Instagram|TikTok|Twitter|Email|Gmail|Posterix|Zoom|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)$/;
+    var grab = function (words) {
+      var m = t.match(new RegExp('(?:^|\\s)(?:' + words + ')\\s+(?:the\\s+)?' + NAME, 'u'));
+      var v = m ? m[1].replace(/[.'’-]+$/, '') : '';
+      return skip.test(v) ? '' : v;
+    };
+    out.person = grab('with|to|contact|reach|email|Email|dm|DM|message|Message|from|meet|chase');
+    out.company = grab('at|from');
+    if (out.company === out.person) out.company = '';
+    out.place = grab('in|near|around');
+    var about = t.match(/\b(?:about|regarding)\s+(.{3,160}?)[.!?]?$/i);
+    if (about) out.about = about[1];
+    if (out.person && out.kind === 'meeting') out.title = 'Book a call with ' + out.person;
+    else if (out.person && out.kind === 'contact') out.title = 'Get in touch with ' + out.person;
+    else if (t.length > 60) out.title = t.slice(0, 60).replace(/\s+\S*$/, '') + '...';
+    return out;
+  }
+
+  // Reads the AI's answer. Names and addresses are kept only when the person
+  // typed them, so a made-up contact can never reach a message.
+  function readGuideReply(reply, text) {
+    var local = readGoalText(text);
+    var raw = null;
+    try {
+      var s = String(reply || '');
+      raw = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
+    } catch (e) { return local; }
+    if (!raw || typeof raw !== 'object' || GUIDE_KINDS.indexOf(raw.kind) < 0) return local;
+    var said = String(text || '').toLowerCase();
+    var str = function (v) { return typeof v === 'string' ? v.trim().slice(0, 300) : ''; };
+    var out = { kind: raw.kind, title: str(raw.title).slice(0, 120) || local.title, about: str(raw.about) || local.about, platform: GUIDE_CHANNELS[raw.platform] ? raw.platform : local.platform };
+    ['person', 'role', 'company', 'place', 'handle', 'email'].forEach(function (k) {
+      var v = str(raw[k]);
+      var typed = k === 'handle' && !/^https?:/i.test(v) ? '@' + v.replace(/^@/, '') : v;
+      out[k] = v && said.indexOf(typed.toLowerCase()) >= 0 ? typed : local[k];
+    });
+    out.steps = raw.kind === 'other' && Array.isArray(raw.steps) ? normalizeGoal({ kind: 'other', steps: raw.steps }).steps : [];
+    if (out.kind === 'other' && !out.steps.length) out.kind = local.kind;
+    return out;
+  }
+
+  function goalChannel(goal, lead) {
+    var p = goal.who.platform || (lead && lead.platform) || '';
+    var key = Object.keys(GUIDE_CHANNELS).filter(function (k) { return k.toLowerCase() === String(p).toLowerCase(); })[0];
+    if (!key && /twitter/i.test(p)) key = 'X';
+    if (!key) key = lead && lead.email && !lead.handle ? 'Email' : (p ? 'Other' : 'X');
+    return GUIDE_CHANNELS[key];
+  }
+
+  // Works out where a goal really stands. Returns the stage, which step that
+  // is, and whether the person has something to do or is waiting on someone.
+  function goalPlan(goal, ws, now) {
+    var done = function (stage, i, extra) { return Object.assign({ stage: stage, index: i, waiting: false, finished: false, lead: null, message: null, steps: GUIDE_STEPS[goal.kind] || [] }, extra || {}); };
+    if (goal.status !== 'active') return done('finished', 99, { finished: true });
+
+    if (goal.kind === 'other') {
+      var at = goal.steps.findIndex(function (s) { return !s.doneAt; });
+      return done(at < 0 ? 'alldone' : 'custom', at < 0 ? goal.steps.length : at, { steps: goal.steps.map(function (s) { return s.title; }) });
+    }
+    if (goal.kind === 'post') {
+      var drafts = (ws.drafts || []).filter(function (d) { return goal.draftIds.indexOf(d.id) >= 0; });
+      var live = drafts.filter(function (d) { return d.publishedAt || (d.posts || []).some(function (p) { return p.status === 'published' || p.status === 'scheduled'; }); })[0];
+      if (live) return done('posted', 3, { draft: live });
+      var keep = drafts.filter(function (d) { return d.status === 'keep'; })[0];
+      if (keep) return done('publish', 2, { draft: keep });
+      var open = drafts.filter(function (d) { return d.status !== 'skip'; });
+      return open.length ? done('pick', 1, { drafts: open }) : done('idea', 0);
+    }
+    if (goal.kind === 'stats') return goal.fileNote ? done('look', 1) : done('upload', 0);
+    if (goal.kind === 'list') {
+      var list = (ws.leadLists || []).filter(function (l) { return l.id === goal.listId; })[0];
+      var people = list ? (ws.leads || []).filter(function (l) { return l.listId === list.id; }) : [];
+      if (!people.length) return done('upload', 0);
+      if (!list.offer) return done('offer', 1, { list: list, people: people });
+      var ids = {};
+      people.forEach(function (l) { ids[l.id] = true; });
+      var sent = (ws.outbox || []).filter(function (m) { return ids[m.leadId] && m.status === 'sent'; });
+      var due = sent.filter(function (m) { return goalDueAt(m) && goalDueAt(m) <= now; });
+      var x = { list: list, people: people, due: due.length, quiet: sent.filter(function (m) { return goalDueAt(m); }).length, queue: ws.queueFor ? ws.queueFor(list) : { queue: [], waiting: 0 } };
+      if (x.queue.queue.length) return done('queue', 2, x);
+      if (due.length) return done('listchase', 3, x);
+      return done('listwait', x.queue.waiting ? 2 : 3, Object.assign(x, { waiting: true }));
+    }
+
+    // meeting and contact: follow one person
+    var lead = (ws.leads || []).filter(function (l) { return l.id === goal.leadId; })[0] || null;
+    if (goal.kind === 'meeting' && goal.meetingAt) {
+      return Date.parse(goal.meetingAt) > now ? done('booked', 5, { lead: lead, waiting: true }) : done('after', 5, { lead: lead });
+    }
+    if (!lead) return done('who', 0);
+    var channel = goalChannel(goal, lead);
+    var since = Date.parse(goal.since || goal.createdAt) || 0;
+    var msgs = (ws.outbox || []).map(function (m, i) { return { m: m, i: i }; })
+      .filter(function (r) { return r.m.leadId === lead.id && (Date.parse(r.m.createdAt) || 0) >= since; })
+      .sort(function (a, b) { return ((Date.parse(a.m.createdAt) || 0) - (Date.parse(b.m.createdAt) || 0)) || (b.i - a.i); })
+      .map(function (r) { return r.m; });
+    var last = msgs[msgs.length - 1] || null;
+    var heard = msgs.some(function (m) { return m.repliedAt; });
+    var base = { lead: lead, channel: channel, message: last, heard: heard };
+    var step = function (stage, i, extra) { return done(stage, heard ? 4 : i, Object.assign({}, base, extra || {})); };
+    if (!last && goal.pickWay) return step('who', 0);
+    if (!last) return (channel === 'Email' ? lead.email : (lead.handle || lead.name && channel === 'Other')) ? step('write', 1) : step('who', 0);
+    if (last.status === 'draft') return step('approve', 1);
+    if (last.status !== 'sent') return step('send', 2);
+    if (last.bouncedAt) return step('bounced', 0);
+    if (last.repliedAt) return step('answer', 4);
+    if (last.followUpClosedAt) return step('stalled', 3);
+    var dueAt = goalDueAt(last);
+    if (dueAt) return dueAt <= now ? step('chase', 3) : step('wait', 3, { waiting: true, dueAt: dueAt });
+    var sentAt = Date.parse(last.sentAt || last.updatedAt) || now;
+    return now - sentAt > 3 * GUIDE_DAY ? step('stalled', 3) : step('wait', 3, { waiting: true, dueAt: 0 });
+  }
+
+  function goalDueAt(m) {
+    if (!m || m.status !== 'sent' || !m.followUpDays || m.repliedAt || m.bouncedAt || m.followUpClosedAt) return 0;
+    var sent = Date.parse(m.sentAt || m.updatedAt || '');
+    return Number.isNaN(sent) ? 0 : sent + m.followUpDays * GUIDE_DAY;
+  }
+
+  // Everywhere the guide can take someone. An answer can only point at one of
+  // these, so it can never send a person to something that is not there.
+  // sel lists the spots to point at; the first one on screen is used.
+  var GUIDE_PLACES = {
+    'needs-you': { tab: 'today', sel: '#needsYou', label: 'Needs you', how: 'Everything waiting for a yes or no is here, one card at a time. Nothing sends until you confirm.', words: /\b(approv\w*|waiting|to ?do|today|next|start)\b/i },
+    'write-posts': { tab: 'drafts', sel: '#promptNotes', label: 'Build a prompt', how: 'Type rough notes, press Build prompt, copy it into any AI app, then paste the posts back under Paste results.', words: /\b(prompt|notes|write|writing|idea\w*|post|posts|tweet|caption)\b/i },
+    'saved-drafts': { tab: 'drafts', sel: '#draftsList', label: 'Saved drafts', how: 'Keep, edit, skip, schedule or publish each draft here.', words: /\b(drafts?|publish\w*|schedul\w*)\b/i },
+    'new-lead': { tab: 'outreach', sel: '#addLeadBtn', label: 'New lead', how: 'Press New lead, add their name and where to reach them, then save.', words: /\b(leads?|prospects?|person|contact)\b/i },
+    'upload-list': { tab: 'outreach', sel: '#listImportInput, #emptyAddLeadListBtn, #addLeadListBtn', label: 'Add a list of people', how: 'Make a list, then paste rows with a name and a handle or email. You can also upload the CSV file in this guide.', words: /\b(lists?|csv|spreadsheet|import|upload|file)\b/i },
+    'todays-dms': { tab: 'outreach', sel: '#dmQueue, #addLeadListBtn', label: "Today's DMs", how: "Today's opening messages are here. Copy one, send it yourself, then mark it sent.", words: /\b(dms?|openers?|queue)\b/i },
+    'their-reply': { tab: 'outreach', sel: '#leadReplyInput, #addLeadBtn', label: 'Answer a reply', how: 'Open the lead, paste what they said, and get a suggested next message.', words: /\b(repl(y|ied|ies)|answered|said|responded)\b/i },
+    'new-campaign': { tab: 'campaigns', sel: '#addCampaignBtn', label: 'New campaign', how: 'Press New campaign, choose clipping, UGC or paid ads, then fill in the brief and the pay.', words: /\b(campaigns?|clips?|clipping|ugc|ads?|brief)\b/i },
+    'new-client': { tab: 'clients', sel: '#addClientBtn', label: 'New client', how: 'Press New client, add their name and goal, then save.', words: /\b(clients?|brands?|customer)\b/i },
+    'client-voice': { tab: 'clients', sel: '#clientVoiceInput, #addClientBtn', label: 'Voice examples', how: 'Open the client and paste 5 to 10 of their posts, so new posts sound like them.', words: /\b(voice|tone|sound)\b/i },
+    'new-message': { tab: 'outbox', sel: '#newOutboxBtn', label: 'New message', how: 'Press New message, choose the channel and the person, write it, then approve it.', words: /\b(messages?|e-?mails?)\b/i },
+    'outbox': { tab: 'outbox', sel: '#outboxList', label: 'Message queue', how: 'Every message is here with where it stands: draft, approved, sent or replied.', words: /\b(outbox|sent|status)\b/i },
+    'send-now': { tab: 'sender', sel: '#senderQueueList', label: 'Ready to send', how: 'Approved messages are here. Open each one, send it yourself, then mark it sent.', words: /\b(send|sending|sender)\b/i },
+    'connect-gmail': { tab: 'accounts', sel: '#connectGmailBtn, #gmailCard', label: 'Gmail', how: 'Press Connect Gmail and sign in. Emails can then go out from Posterix after you confirm each one.', words: /\bgmail\b/i },
+    'connect-social': { tab: 'accounts', sel: '#postingConnect, #postingCard', label: 'Posting accounts', how: 'Choose the network and connect it here, so approved posts can go out from Posterix.', words: /\b(connect|bluesky|threads|facebook|linkedin|instagram|accounts?)\b/i },
+    'x-numbers': { tab: 'accounts', sel: '#postingCard', label: 'Upload X analytics', how: 'Download the CSV file from X analytics, then upload it here or in this guide.', words: /\b(analytics|numbers|stats|results|views)\b/i },
+    'team': { tab: 'accounts', sel: '#membersBlock, #newTeamWorkspaceBtn, #accountBar', label: 'Workspace and team', how: 'Invite people to this workspace from here.', words: /\b(team|invite|teammate|member|workspace|sync)\b/i }
+  };
+  var GUIDE_HERE = { today: 'needs-you', drafts: 'write-posts', outreach: 'new-lead', campaigns: 'new-campaign', clients: 'new-client', outbox: 'outbox', sender: 'send-now', accounts: 'connect-social' };
+  // Goal stages where the person can be waiting on somebody.
+  var GUIDE_WAITING = ['wait', 'chase', 'stalled'];
+
+  // Is this something to talk about, rather than a job to start?
+  function isGuideQuestion(text) {
+    var t = String(text || '').trim();
+    if (/^(please|(can|could|will|would) you|help me)\b/i.test(t) && readGoalText(t).kind) return false;
+    return /\?\s*$/.test(t) || /^(what|how|where|why|when|who|which|is|are|am|do|does|did|can|could|should|will|would|help|explain|show me|tell me|i'?m (stuck|lost|confused)|i (don'?t|do not) (know|understand|get))\b/i.test(t);
+  }
+
+  // The built-in answer, for when AI is off, busy or makes no sense.
+  function guideLocalAnswer(text, here) {
+    var t = String(text || '');
+    if (here.stage && /\b(repl(y|ied)|answered|responded|wrote back|got back|(she|he|they)('ve| has| have)? said)\b/i.test(t) && GUIDE_WAITING.indexOf(here.stage) >= 0) {
+      return { reply: 'If they answered, tap They replied. The next step then helps you write back.', go: 'they-replied', goal: '' };
+    }
+    if (/\b(who|anyone|anybody)\b.*\b(repl\w*|answer\w*|heard|quiet|waiting)\b|\b(heard|hear) (back|from)\b/i.test(t)) {
+      return { reply: here.quiet && here.quiet.length ? "You haven't heard back from " + here.quiet.join(', ') + '.' : 'Nobody you messaged is waiting on a reply right now.', go: 'outbox', goal: '' };
+    }
+    var aboutHere = /\b(here|this (screen|page|step|place)|do i do|what now|what next|stuck|lost|confused)\b/i.test(t);
+    if (here.step && aboutHere) return { reply: 'You are on "' + here.step + '". Do what that step says above, and the next one opens by itself.', go: '', goal: '' };
+    var best = '', most = 0;
+    if (!/\b(here|this (screen|page))\b/i.test(t)) {
+      Object.keys(GUIDE_PLACES).forEach(function (id) {
+        var n = (t.match(new RegExp(GUIDE_PLACES[id].words.source, 'gi')) || []).length;
+        if (n > most) { most = n; best = id; }
+      });
+    }
+    if (!best) best = GUIDE_HERE[here.tab] || 'needs-you';
+    return { reply: GUIDE_PLACES[best].how, go: best, goal: '' };
+  }
+
+  // Reads the AI's answer. It is dropped for the built-in one when it is not
+  // readable or when it brings in an address or link nobody gave it.
+  function readGuideAnswer(reply, text, here, given) {
+    var raw = null;
+    try {
+      var s = String(reply || '');
+      raw = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
+    } catch (e) { raw = null; }
+    var said = raw && typeof raw.reply === 'string' ? raw.reply.replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').trim().slice(0, 900) : '';
+    if (!said) return guideLocalAnswer(text, here);
+    var known = (String(text || '') + '\n' + String(given || '')).toLowerCase();
+    var found = said.match(/https?:\/\/\S+|\bwww\.\S+|[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}|(?:^|\s)@[\w.]{2,30}/gi) || [];
+    var madeUp = found.some(function (x) { return known.indexOf(x.trim().toLowerCase().replace(/[).,;:!?'"]+$/, '')) < 0; });
+    if (madeUp) return guideLocalAnswer(text, here);
+    var go = typeof raw.go === 'string' ? raw.go : '';
+    var ok = Object.prototype.hasOwnProperty.call(GUIDE_PLACES, go) || (go === 'they-replied' && GUIDE_WAITING.indexOf(here.stage) >= 0);
+    return { reply: said, go: ok ? go : '', goal: typeof raw.goal === 'string' && !here.stage ? raw.goal.trim().slice(0, 200) : '' };
+  }
+
+  // Splits "Subject: ..." off the top of an email the AI wrote.
+  function splitSubject(text) {
+    var m = String(text || '').trim().match(/^subject:\s*(.+)\n+([\s\S]+)$/i);
+    return m ? { subject: m[1].trim(), message: m[2].trim() } : { subject: '', message: String(text || '').trim() };
+  }
+
+  function calendarStamp(ms) { return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); }
+  // END POSTERIX GUIDE LOGIC
+
+  const GUIDE_ICON = {
+    guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.1 4.9-4.9 2.1 2.1-4.9Z"/></svg>',
+    tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>'
+  };
+  const GUIDE_STARTS = [
+    ['Book a call', 'I want to book a call with '],
+    ['Get in touch with someone', 'I want to get in touch with '],
+    ['Write a post', 'I want to post about '],
+    ['Message a list of people', 'I want to message my list of people'],
+    ['Add my X numbers', 'I want to upload my X analytics']
+  ];
+  const guide = { open: false, goalId: '', busy: '', html: '', note: '', keep: {}, pickKind: '', chat: [] };
+  let guideTimer = 0;
+
+  const guideEl = (id) => document.getElementById(id);
+  const guideGoal = () => data.goals.find((g) => g.id === guide.goalId) || null;
+  const guideWs = () => ({ leads: data.leads, outbox: data.outbox, drafts: data.drafts, leadLists: data.leadLists, queueFor: (list) => buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, new Date().toISOString().slice(0, 10)) });
+  const planOf = (goal) => goalPlan(goal, guideWs(), Date.now());
+  const guideDay = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 'them';
+  const isDm = (channel) => !isEmailChannel(channel);
+  const appName = (channel) => (isEmailChannel(channel) ? 'email' : channel === 'Other' ? 'the app you use' : String(channel).replace(/ (DM|Reply)$/i, ''));
+
+  function touchGoal(goal, patch) {
+    Object.assign(goal, patch || {}, { updatedAt: new Date().toISOString() });
+    saveData();
+  }
+
+  function guideButton(act, label, kind, extra) {
+    const busy = guide.busy === act;
+    return `<button class="btn ${kind || 'btn-primary'} btn-sm" type="button" data-g="${act}" ${extra || ''} ${guide.busy ? 'disabled' : ''}>${escapeHtml(busy ? 'Working...' : label)}</button>`;
+  }
+  const guideField = (label, control, hint) => `<div class="field"><label>${escapeHtml(label)}${control}</label>${hint ? `<p class="field-hint">${escapeHtml(hint)}</p>` : ''}</div>`;
+  const guideInput = (keep, value, placeholder, type) => `<input class="input" data-keep="${escapeHtml(keep)}" type="${type || 'text'}" value="${escapeHtml(value || '')}" placeholder="${escapeHtml(placeholder || '')}">`;
+  const guideArea = (keep, value, placeholder, rows) => `<textarea class="textarea" data-keep="${escapeHtml(keep)}" rows="${rows || 4}" placeholder="${escapeHtml(placeholder || '')}">${escapeHtml(value || '')}</textarea>`;
+  const kept = (key) => { const el = guideEl('guideBody').querySelector(`[data-keep="${CSS.escape(key)}"]`); return el ? el.value.trim() : ''; };
+
+  // Where to look someone up. Posterix opens the search; the person picks.
+  function findLinks(goal) {
+    const w = goal.who;
+    const words = [w.name, w.role, w.company, w.place].filter(Boolean).join(' ');
+    if (!words) return '';
+    const q = encodeURIComponent(words);
+    const links = [
+      ['Search LinkedIn', 'https://www.linkedin.com/search/results/people/?keywords=' + q],
+      ['Search Instagram', 'https://www.google.com/search?q=' + encodeURIComponent('site:instagram.com ' + words)],
+      ['Search X', 'https://x.com/search?f=user&q=' + q],
+      ['Find an email', 'https://www.google.com/search?q=' + encodeURIComponent(words + ' email contact')]
+    ];
+    if (w.company || w.place) links.push(['Look on Google Maps', 'https://www.google.com/maps/search/' + encodeURIComponent([w.company, w.place].filter(Boolean).join(' '))]);
+    return `<div class="guide-links">${links.map(([t, u]) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(t)}</a>`).join('')}</div>`;
+  }
+
+  // What the current step says and offers.
+  function guideStageHtml(goal, plan) {
+    const lead = plan.lead;
+    const msg = plan.message;
+    const name = firstName(lead ? lead.name : goal.who.name);
+    const channel = msg ? msg.channel : (plan.channel || '');
+    const app = appName(channel);
+    const sentAgo = msg ? agoText(Date.now() - Date.parse(msg.sentAt || msg.updatedAt || '')) : '';
+    const cantSee = isDm(channel) ? `<p>Posterix can't read ${escapeHtml(channel === 'Other' ? 'your messages' : app + ' messages')}, so tell it when they answer.</p>`
+      : (gmailState.connected && msg && msg.sentVia === 'gmail' ? '<p>If they answer by email, Posterix picks it up by itself.</p>' : '<p>Tap below when they answer.</p>');
+    const row = (...b) => `<div class="guide-actions">${b.filter(Boolean).join('')}</div>`;
+
+    switch (plan.stage) {
+      case 'who': {
+        const w = goal.who;
+        const platform = w.platform || (lead && Object.keys(GUIDE_CHANNELS).find((k) => k.toLowerCase() === String(lead.platform).toLowerCase())) || (w.email ? 'Email' : 'X');
+        const contact = (platform === 'Email' ? (w.email || (lead && lead.email)) : (w.handle || (lead && String(lead.platform).toLowerCase() === platform.toLowerCase() && lead.handle))) || '';
+        const links = contact ? '' : findLinks(goal);
+        return `<p>${contact ? 'Check this is right.' : links ? "Look them up, then paste their handle, profile link or email here. Posterix can't look people up itself." : 'Tell me who it is and where you can reach them.'}</p>${links}
+          ${guideField('Name', guideInput('who-name', (lead && lead.name) || w.name, 'e.g. Dana Okafor'))}
+          ${guideField('Where will you reach them?', `<select class="select" data-keep="who-platform">${Object.keys(GUIDE_CHANNELS).map((k) => `<option value="${k}" ${k === platform ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
+          ${guideField('Handle, profile link or email', guideInput('who-contact', contact, '@handle or name@company.com'))}
+          ${guideField('Company or place (optional)', guideInput('who-company', (lead && lead.company) || w.company || w.place, ''))}
+          ${row(guideButton('who-save', 'Save and continue'))}`;
+      }
+      case 'write':
+        return `<p>${aiState.configured ? `Say what it's about and I'll write it for ${escapeHtml(name)}. You check it before anything goes out.` : `Start from a ready-made message for ${escapeHtml(name)} and make it yours.`}</p>
+          ${guideField('What is it about?', guideArea('about', goal.about, 'e.g. running their Instagram for the new studio', 2))}
+          ${row(aiState.configured && guideButton('write-ai', 'Write it for me'), guideButton('write-starter', 'Use a ready-made message', aiState.configured ? 'btn-ghost' : 'btn-primary'))}`;
+      case 'approve': {
+        const email = isEmailChannel(msg.channel);
+        return `<p>Read it and change anything you like. ${msg.followUpOf ? 'This is a follow-up. ' : ''}Nothing is sent yet.</p>
+          ${email ? guideField('Subject', guideInput('subject-' + msg.id, msg.subject, 'Short and specific')) : ''}
+          ${guideField('Message to ' + (msg.recipient || name), guideArea('message-' + msg.id, msg.message, '', 7))}
+          ${row(guideButton('approve', "It's good to go"), aiState.configured && guideButton('rewrite', 'Write another', 'btn-ghost'))}`;
+      }
+      case 'send': {
+        const email = isEmailChannel(msg.channel);
+        const err = msg.status === 'failed' ? `<p>It didn't go through${msg.sendError ? ': ' + escapeHtml(msg.sendError) : ''}. Try again.</p>` : '';
+        if (msg.status === 'sending') {
+          return `<p>Did you send it? Once you say yes, I'll remind you if ${escapeHtml(name)} goes quiet.</p>${row(guideButton('sent', "Yes, it's sent"), guideButton('send', email ? 'Open it again' : 'Copy and open again', 'btn-ghost'))}`;
+        }
+        if (email && gmailState.connected) return `${err}<p>It goes from ${escapeHtml(gmailState.email)}, and you confirm it first.</p>${row(guideButton('gmail', 'Send with Gmail'), guideButton('send', 'Use my mail app', 'btn-ghost'))}`;
+        if (email) return `${err}<p>This opens your mail app with everything filled in. Attach any file there, then press send.</p>${row(guideButton('send', 'Open the email'))}`;
+        return `${err}<p>I'll copy the message and open ${escapeHtml(app)}. Paste it, add any photo or file there, and send it yourself.</p>${row(guideButton('send', channel === 'Other' ? 'Copy the message' : 'Copy and open ' + app))}`;
+      }
+      case 'wait':
+        return `<p>Sent ${escapeHtml(sentAgo)}. Nothing to do right now. ${plan.dueAt ? `If ${escapeHtml(name)} is still quiet on ${escapeHtml(guideDay(plan.dueAt))}, I'll bring this back with a follow-up.` : 'This was the last follow-up.'}</p>${cantSee}
+          ${row(guideButton('replied', 'They replied'))}`;
+      case 'chase':
+        return `<p><strong>We haven't heard from ${escapeHtml(name)}.</strong> Your last message went ${escapeHtml(sentAgo)}. A short follow-up is the next move.</p>${cantSee}
+          ${row(guideButton(aiState.configured ? 'write-ai' : 'write-starter', 'Write the follow-up'), guideButton('replied', 'They replied', 'btn-ghost'), guideButton('stop', 'Stop chasing', 'btn-ghost'))}`;
+      case 'stalled':
+        return `<p>No answer from ${escapeHtml(name)}, and follow-ups are finished here. Try them somewhere else, or let this one go.</p>
+          ${row(guideButton('elsewhere', 'Try another way'), guideButton('replied', 'They replied', 'btn-ghost'), guideButton('drop', 'Let it go', 'btn-ghost'))}`;
+      case 'bounced':
+        return `<p>That address bounced, so ${escapeHtml(name)} never got it. Find another way to reach them.</p>${row(guideButton('elsewhere', 'Change the contact'))}`;
+      case 'answer': {
+        const coach = `${guideField('Paste what they said', guideArea('reply', '', 'Their reply', 3))}
+          ${row(aiState.configured && guideButton('answer-ai', 'Suggest my answer'), guideButton('answer-starter', goal.kind === 'meeting' ? 'Offer two times' : 'Write my answer', aiState.configured ? 'btn-ghost' : goal.kind === 'meeting' ? 'btn-secondary' : 'btn-primary'))}`;
+        if (goal.kind === 'contact') return `<p>${escapeHtml(name)} replied. Answer while it's warm.</p>${coach}<div class="guide-sub">${row(guideButton('to-meeting', 'Book a call with them', 'btn-secondary'), guideButton('finish', "I'm done here", 'btn-ghost'))}</div>`;
+        return `<p>${escapeHtml(name)} replied. If you've agreed a time, save it. If not, answer them.</p>
+          ${guideField('When is the call?', guideInput('meet-at', '', 'Pick the day and time', 'datetime-local'))}
+          ${guideField('Link or place (optional)', guideInput('meet-where', '', 'Zoom link, phone number or address'))}
+          ${row(guideButton('meet-save', 'Save the time'))}<div class="guide-sub">${coach}</div>`;
+      }
+      case 'booked':
+        return `<p><strong>${escapeHtml(new Date(goal.meetingAt).toLocaleString(undefined, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</strong>${goal.meetingWhere ? '<br>' + escapeHtml(goal.meetingWhere) : ''}</p><p>Put it in your calendar so you get a reminder.</p>
+          ${row(`<a class="btn btn-primary btn-sm" href="${escapeHtml(calendarLink(goal))}" target="_blank" rel="noopener">Add to Google Calendar</a>`, guideButton('ics', 'Other calendar', 'btn-ghost'), guideButton('meet-clear', 'Change the time', 'btn-ghost'))}`;
+      case 'after':
+        return `<p>Your call with ${escapeHtml(name)} should have happened. How did it go?</p>${row(guideButton('finish', 'We spoke'), guideButton('meet-clear', "It didn't happen", 'btn-ghost'))}`;
+      case 'idea':
+        return `<p>${aiState.configured ? "A rough idea is enough. I'll write three versions." : 'Write the post here, or upload a text file. It is saved to Drafts.'}</p>
+          ${guideField('Your idea', guideArea('idea', goal.about, 'What happened, what you learned, what you want people to do', 5))}
+          ${row(aiState.configured && guideButton('posts-ai', 'Write three versions'), guideButton('post-save', aiState.configured ? 'Use my words' : 'Save it', aiState.configured ? 'btn-ghost' : 'btn-primary'), guideButton('file', 'Upload a text file', 'btn-ghost'))}`;
+      case 'pick':
+        return `<p>Choose one to post. You can edit it first.</p>${plan.drafts.map((d) => `
+          <div class="field">${guideArea('draft-' + d.id, d.content, '', 5).replace('<textarea', '<textarea aria-label="Draft"')}${row(guideButton('draft-keep', 'Use this one', 'btn-primary', `data-id="${escapeHtml(d.id)}"`), guideButton('draft-skip', 'Not this', 'btn-ghost', `data-id="${escapeHtml(d.id)}"`))}</div>`).join('')}`;
+      case 'publish': {
+        const can = postingState.available && postingState.accounts.length;
+        return `<div class="guide-quote">${escapeHtml(plan.draft.content)}</div><p style="margin-top:12px">${can ? 'Choose where it goes, now or later. You confirm before it posts.' : 'No social account is connected, so copy it, paste it into your app, add any photo or video there and post it.'}</p>
+          ${row(can ? guideButton('publish', 'Choose where to post') : guideButton('post-copy', 'Copy the post'), guideButton('posted', "I've posted it", 'btn-ghost'), !can && guideButton('go-accounts', 'Connect an account', 'btn-ghost'))}`;
+      }
+      case 'upload':
+        return goal.kind === 'stats'
+          ? `<p>On X, open Analytics, then Content, and download the CSV file. Upload it here and I'll match the numbers to your drafts.</p><div class="guide-links"><a href="https://x.com/i/account_analytics/content" target="_blank" rel="noopener">Open X analytics</a></div>${row(guideButton('file', 'Upload the file'))}`
+          : `<p>Upload a CSV file with a column for names and one for handles or emails. Excel and Google Sheets can both save one.</p>${row(guideButton('file', 'Upload the list'))}
+            <div class="guide-sub">${guideField('Or paste rows from your sheet', guideArea('rows', '', 'name, handle, platform, signal', 4))}${row(guideButton('rows-save', 'Add these people', 'btn-secondary'))}</div>`;
+      case 'look':
+        return `<p>${escapeHtml(goal.fileNote)}</p><p>Your drafts now show how each post did.</p>${row(guideButton('go-drafts', 'See my posts'), guideButton('finish', 'Done', 'btn-ghost'))}`;
+      case 'offer':
+        return `<p>${plan.people.length} ${plan.people.length === 1 ? 'person is' : 'people are'} in. I use this in every opening message.</p>
+          ${guideField('Who are they?', guideInput('avatar', plan.list.avatar, 'e.g. beauty studio owners'))}
+          ${guideField('What are you offering?', guideInput('offer', plan.list.offer || goal.about, 'e.g. 5 free clips from your last live'))}
+          ${row(guideButton('offer-save', 'Save and continue'))}`;
+      case 'queue':
+        return `<p>${plan.queue.queue.length} ${plan.queue.queue.length === 1 ? 'message is' : 'messages are'} ready for today. You send each one yourself, then mark it sent.</p>${row(guideButton('go-queue', "Open today's messages"))}`;
+      case 'listchase':
+        return `<p><strong>We haven't heard from ${plan.due} ${plan.due === 1 ? 'person' : 'people'}.</strong> They're due a follow-up.</p>${row(guideButton('go-followups', 'Open the follow-ups'))}`;
+      case 'listwait':
+        return `<p>${plan.queue.waiting ? `Today's messages are done. ${plan.queue.waiting} more people are up tomorrow.` : 'Everyone on the list has been messaged.'}${plan.quiet ? ` ${plan.quiet} haven't replied yet. I'll bring them back when a follow-up is due.` : ''}</p>${row(guideButton('go-followsent', 'See sent messages', 'btn-ghost'), !plan.queue.waiting && guideButton('finish', 'Finish', 'btn-ghost'))}`;
+      case 'custom': {
+        const s = goal.steps[plan.index];
+        return `<p>${escapeHtml(s.detail)}</p>${row(s.screen && guideButton('show', 'Take me there'), guideButton('tick', 'Done, next', s.screen ? 'btn-ghost' : 'btn-primary'))}`;
+      }
+      default: return '';
+    }
+  }
+
+  // --- Talking to the guide ---
+  // What the guide knows when it answers: this screen, this step, what is waiting.
+  function guideHere(goal) {
+    const plan = goal ? planOf(goal) : null;
+    const now = Date.now();
+    const who = (m) => { const l = data.leads.find((x) => x.id === m.leadId); return (l && l.name) || m.recipient || ''; };
+    const quiet = [...new Set(data.outbox.filter((m) => goalDueAt(m)).map(who).filter(Boolean))].slice(0, 8);
+    return {
+      tab: document.documentElement.dataset.tab || 'today',
+      stage: plan && !plan.finished ? plan.stage : '',
+      step: plan && !plan.finished ? (plan.steps[plan.index] || '') : '',
+      line: plan ? guideLine(goal, plan) : '',
+      quiet,
+      late: data.outbox.filter((m) => goalDueAt(m) && goalDueAt(m) <= now).length
+    };
+  }
+
+  function guideFacts(goal, here) {
+    const plan = goal ? planOf(goal) : null;
+    const client = getActiveClient();
+    const lead = plan ? plan.lead : (here.tab === 'outreach' ? data.leads.find((l) => l.id === selectedLeadId) : null);
+    const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    return {
+      screen: here.tab,
+      goal: goal ? `${goal.title}. Step now: ${here.step || 'finished'}. ${here.line}.` : '',
+      person: lead ? [lead.name, lead.role, lead.company, lead.platform].filter(Boolean).join(', ') : '',
+      sent: plan && plan.message ? plan.message.message.slice(0, 600) : '',
+      state: [
+        client ? 'Client chosen: ' + client.name : 'No client yet',
+        count(data.leads.length, 'lead', 'leads'),
+        count(data.drafts.filter((d) => d.status === 'review').length, 'draft to review', 'drafts to review'),
+        count(data.outbox.filter((m) => m.status === 'draft').length, 'message to approve', 'messages to approve'),
+        count(data.outbox.filter((m) => m.status === 'approved').length, 'message approved but not sent', 'messages approved but not sent'),
+        here.quiet.length ? 'No reply yet from: ' + here.quiet.join(', ') : 'Nobody is overdue a reply',
+        count(here.late, 'follow-up due', 'follow-ups due'),
+        'Gmail ' + (gmailState.connected ? 'connected' : 'not connected'),
+        postingState.available && postingState.accounts.length ? 'Social accounts connected' : 'No social account connected'
+      ].join('. '),
+      places: Object.keys(GUIDE_PLACES).map((id) => `${id}: ${GUIDE_PLACES[id].how}`).concat(GUIDE_WAITING.includes(here.stage) ? ['they-replied: marks that this person has replied'] : []).join('\n')
+    };
+  }
+
+  async function askGuide(text) {
+    const goal = guideGoal();
+    const goalId = goal ? goal.id : '';
+    const here = guideHere(goal);
+    const facts = guideFacts(goal, here);
+    const earlier = guide.chat.filter((c) => c.goalId === goalId && c.a).slice(-4).map((c) => `Person: ${c.q}\nYou: ${c.a.reply}`).join('\n').slice(-2500);
+    const turn = { id: uid(), goalId, q: text, a: null, note: '' };
+    guide.chat = guide.chat.concat(turn).slice(-20);
+    delete guide.keep.ask;
+    delete guide.keep.goal;
+    guide.pickKind = '';
+    guide.busy = 'ask';
+    ['ask', 'goal'].forEach((k) => { const el = guideEl('guideBody').querySelector(`[data-keep="${k}"]`); if (el) el.value = ''; });
+    renderGuide();
+    showTurn(turn.id);
+    try {
+      if (aiState.configured) {
+        const r = await gmailPost('/api/ai/run', { task: 'guide_chat', input: { question: text, earlier, ...facts } });
+        if (r.ok) {
+          aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday;
+          turn.a = readGuideAnswer(r.payload.text, text, here, [earlier, facts.goal, facts.person, facts.sent, facts.state].join('\n'));
+        }
+      }
+    } catch (e) { /* the built-in answer below */ }
+    if (!turn.a) {
+      turn.a = guideLocalAnswer(text, here);
+      if (aiState.configured) turn.note = 'The AI is busy, so this is the built-in help.';
+    }
+    guide.busy = '';
+    renderGuide();
+    showTurn(turn.id);
+  }
+
+  function showTurn(id) {
+    const el = guideEl('guideBody').querySelector(`[data-turn="${CSS.escape(id)}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  function guideChatHtml(goal) {
+    const turns = guide.chat.filter((c) => c.goalId === (goal ? goal.id : ''));
+    if (!turns.length) return '';
+    return `<div class="guide-chat" role="log" aria-live="polite" aria-label="Your questions">${turns.map((c) => {
+      const place = c.a && c.a.go ? (c.a.go === 'they-replied' ? null : GUIDE_PLACES[c.a.go]) : null;
+      const canReply = c.a && c.a.go === 'they-replied' && goal && GUIDE_WAITING.includes(planOf(goal).stage);
+      const buttons = [
+        c.a && c.a.goal && guideButton('chat-goal', 'Walk me through it', 'btn-primary', `data-id="${escapeHtml(c.id)}"`),
+        place && guideButton('chat-go', 'Show me: ' + place.label, c.a.goal ? 'btn-ghost' : 'btn-secondary', `data-id="${escapeHtml(c.a.go)}"`),
+        canReply && guideButton('replied', 'They replied', 'btn-secondary')
+      ].filter(Boolean).join('');
+      return `<div class="guide-turn" data-turn="${escapeHtml(c.id)}"><div class="guide-q">${escapeHtml(c.q)}</div>${c.a
+        ? `<div class="guide-a">${c.note ? `<small>${escapeHtml(c.note)}</small>` : ''}${escapeHtml(c.a.reply)}</div>${buttons ? `<div class="guide-actions">${buttons}</div>` : ''}`
+        : '<div class="guide-a is-thinking">Thinking...</div>'}</div>`;
+    }).join('')}</div>`;
+  }
+
+  function guideHomeHtml() {
+    const now = Date.now();
+    const active = data.goals.filter((g) => g.status === 'active').map((g) => ({ g, p: planOf(g) }))
+      .sort((a, b) => (a.p.waiting - b.p.waiting) || String(b.g.updatedAt).localeCompare(String(a.g.updatedAt)));
+    const mine = new Set(active.map((x) => x.g.leadId).filter(Boolean));
+    const needs = needsYouItems().filter((n) => !(n.item && n.item.leadId && mine.has(n.item.leadId)));
+    const quiet = data.outbox.filter((m) => goalDueAt(m) > now && !mine.has(m.leadId))
+      .sort((a, b) => goalDueAt(a) - goalDueAt(b));
+    const who = (m) => { const l = data.leads.find((x) => x.id === m.leadId); return (l && l.name) || m.recipient || 'someone'; };
+    const kinds = guide.pickKind ? `<p>I didn't catch what kind of thing this is. Which is closest?</p><div class="guide-chips">${[['meeting', 'Book a call or meeting'], ['contact', 'Get in touch with someone'], ['post', 'Write a post'], ['list', 'Message a list of people'], ['stats', 'Add my X numbers']].map(([k, t]) => `<button class="guide-chip" type="button" data-g="kind" data-id="${k}">${t}</button>`).join('')}</div>` : '';
+    return `${guideChatHtml(null)}
+      ${guideArea('goal', '', guide.chat.some((c) => !c.goalId) ? 'Ask something else, or say what you need to do' : 'e.g. Book a call with Dana Okafor on Instagram. Or ask: what do I do on this screen?', 3).replace('<textarea', '<textarea aria-label="Say what you need to do, or ask a question"')}
+      <div class="guide-actions">${guideButton('start', 'Guide me')}${guideButton('file', 'Upload a file', 'btn-ghost')}</div>
+      ${kinds || `<div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>`}
+      ${aiState.checked && !aiState.configured ? '<p style="margin-top:14px">AI is off, so you get the built-in steps and ready-made messages.</p>' : ''}
+      ${active.length ? `<h4>What you're working on</h4>${active.map(({ g, p }) => `
+        <button class="guide-row" type="button" data-g="open" data-id="${escapeHtml(g.id)}"><span class="guide-pie ${p.waiting ? 'is-waiting' : ''}" style="--p:${Math.round(100 * Math.min(p.index, p.steps.length) / Math.max(1, p.steps.length))}" aria-hidden="true"></span>
+        <span class="guide-row-t">${escapeHtml(g.title)}<small>${escapeHtml(guideLine(g, p))}</small></span>${GUIDE_ICON.go}</button>`).join('')}` : ''}
+      ${needs.length ? `<h4>Next for you</h4>${needs.slice(0, 3).map((n) => `
+        <button class="guide-row" type="button" data-g="need" data-id="${escapeHtml(n.key)}"><span class="guide-row-t">${escapeHtml(n.kind === 'followup' ? "We haven't heard from " + who(n.item) : n.kindLabel)}<small>${escapeHtml(n.kind === 'followup' ? 'Write a follow-up' : (n.whoLabel ? n.whoLabel + ' ' : '') + (n.who || n.title || n.text || ''))}</small></span>${GUIDE_ICON.go}</button>`).join('')}
+        ${needs.length > 3 ? `<button class="guide-link" type="button" data-g="needs-all">See all ${needs.length}</button>` : ''}` : ''}
+      ${quiet.length ? `<h4>No word yet</h4>${quiet.slice(0, 4).map((m) => `
+        <div class="guide-row"><span class="guide-row-t">${escapeHtml(who(m))}<small>${escapeHtml(m.channel)}, sent ${escapeHtml(agoText(now - Date.parse(m.sentAt || m.updatedAt)))}. Follow up ${escapeHtml(guideDay(goalDueAt(m)))}</small></span>${guideButton('quiet-replied', 'Replied', 'btn-ghost', `data-id="${escapeHtml(m.id)}"`)}</div>`).join('')}
+        ${quiet.length > 4 ? `<button class="guide-link" type="button" data-g="go-followsent">See all ${quiet.length}</button>` : ''}` : ''}`;
+  }
+
+  // One line saying where a goal stands.
+  function guideLine(goal, plan) {
+    const name = firstName(plan.lead ? plan.lead.name : goal.who.name);
+    const lines = {
+      write: plan.heard ? 'Answer ' + name : 'Write to ' + name, approve: 'Check the message to ' + name, send: 'Send the message to ' + name,
+      wait: 'Waiting for ' + name + ' to reply', chase: "We haven't heard from " + name, stalled: 'No answer from ' + name, bounced: 'The email bounced',
+      answer: name + ' replied', booked: 'Booked for ' + (goal.meetingAt ? guideDay(Date.parse(goal.meetingAt)) : ''), after: 'How did the call go?',
+      posted: 'Posted', alldone: 'All steps done', listwait: 'Waiting for replies'
+    };
+    return lines[plan.stage] || 'Next: ' + (plan.steps[plan.index] || 'Finish');
+  }
+
+  function guideGoalHtml(goal) {
+    const plan = planOf(goal);
+    if (plan.finished || plan.stage === 'posted' || plan.stage === 'alldone') {
+      return `<p>That's done. Nice work.</p><div class="guide-actions">${plan.finished ? '' : guideButton('finish', 'Close this goal')}${guideButton('home', "What's next?", plan.finished ? 'btn-primary' : 'btn-ghost')}</div>`;
+    }
+    return `<ol class="guide-steps">${plan.steps.map((s, i) => {
+      const state = i < plan.index ? 'is-done' : i === plan.index ? 'is-now' : '';
+      return `<li class="guide-step ${state}" ${i === plan.index ? 'aria-current="step"' : ''}><span class="guide-dot" aria-hidden="true">${i < plan.index ? GUIDE_ICON.tick : i + 1}</span><span class="guide-step-name">${escapeHtml(s)}</span>${i === plan.index ? `<div class="guide-now">${guideStageHtml(goal, plan)}</div>` : ''}</li>`;
+    }).join('')}</ol><div class="guide-sub">${guideChatHtml(goal)}${guideField('Stuck? Ask me', guideArea('ask', '', "e.g. She said she's busy, what now?", 2))}<div class="guide-actions">${guideButton('ask', 'Ask', 'btn-secondary')}</div></div><div class="guide-foot"><button class="guide-link" type="button" data-g="drop">Stop this goal</button></div>`;
+  }
+
+  function renderGuide(reset) {
+    const body = guideEl('guideBody');
+    if (!body) return;
+    const todo = data.goals.filter((g) => g.status === 'active' && !planOf(g).waiting).length;
+    const badge = guideEl('guideCount');
+    badge.textContent = String(todo);
+    badge.hidden = !todo;
+    guideEl('guideFab').setAttribute('aria-label', 'Guide me' + (todo ? `, ${todo} ${todo === 1 ? 'goal needs' : 'goals need'} you` : ''));
+    if (!guide.open) return;
+    if (reset) guide.keep = {};
+    const goal = guideGoal();
+    guideEl('guideTitle').textContent = goal ? goal.title : 'What do you need to do?';
+    guideEl('guideBack').hidden = !goal;
+    const html = goal ? guideGoalHtml(goal) : guideHomeHtml();
+    if (html === guide.html && !reset) return;
+    guide.html = html;
+    const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.keep : '';
+    body.innerHTML = html;
+    // Whatever was being typed stays, even when a teammate's change redraws the step.
+    body.querySelectorAll('[data-keep]').forEach((el) => {
+      if (guide.keep[el.dataset.keep] !== undefined) el.value = guide.keep[el.dataset.keep];
+      if (focus && el.dataset.keep === focus && !reset) el.focus({ preventScroll: true });
+    });
+  }
+  function scheduleGuide() {
+    clearTimeout(guideTimer);
+    guideTimer = window.setTimeout(() => renderGuide(), 60);
+  }
+
+  function openGuide(goalId) {
+    guide.open = true;
+    guide.goalId = goalId || '';
+    guideEl('guidePanel').classList.add('is-open');
+    renderGuide(true);
+    document.documentElement.classList.add('guide-open');
+    if (PosterixUI.usesSheets()) PosterixUI.sheet(guideEl('guidePanel'));
+    else {
+      const el = guideEl('guideBody').querySelector('[data-keep]');
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+  function closeGuide() {
+    const panel = guideEl('guidePanel');
+    if (panel.classList.contains('px-sheet')) { PosterixUI.closeSheet(); return; } // finishes in px:sheet-closed
+    guide.open = false;
+    guide.html = '';
+    panel.classList.remove('is-open');
+    document.documentElement.classList.remove('guide-open');
+    guideEl('guideFab').focus({ preventScroll: true });
+  }
+
+  // Goes to a screen and points at the right spot on it.
+  function guideGo(tab, selector) {
+    if (initTabs.activate) initTabs.activate(tab);
+    if (!selector) return;
+    window.setTimeout(() => {
+      const el = [...document.querySelectorAll(selector)].find((x) => x.offsetParent !== null) || null;
+      if (!el) return;
+      el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      el.classList.add('guide-spot');
+      window.setTimeout(() => el.classList.remove('guide-spot'), 2600);
+    }, 350);
+  }
+
+  function addGoal(info, text) {
+    const now = new Date().toISOString();
+    const goal = normalizeGoal({
+      id: uid(), kind: info.kind, text, title: info.title, about: info.about, steps: info.steps, createdAt: now, updatedAt: now,
+      who: { name: info.person, role: info.role, company: info.company, place: info.place, platform: info.platform, handle: info.handle, email: info.email }
+    });
+    if (goal.kind === 'meeting' || goal.kind === 'contact') {
+      const same = (a, b) => a && b && String(a).toLowerCase().replace(/^@/, '') === String(b).toLowerCase().replace(/^@/, '');
+      const lead = data.leads.find((l) => same(l.email, info.email) || same(l.handle, info.handle) || same(l.name, info.person));
+      if (lead) linkGoalLead(goal, lead);
+      else {
+        // Only a first name: offer the one person it could be, to be confirmed.
+        const maybe = info.person ? data.leads.filter((l) => same(firstName(l.name), info.person)) : [];
+        if (maybe.length === 1) Object.assign(goal.who, { name: maybe[0].name, handle: maybe[0].handle, email: maybe[0].email, company: goal.who.company || maybe[0].company });
+      }
+    }
+    data.goals.push(goal);
+    saveData();
+    return goal;
+  }
+
+  // Ties a goal to a lead and picks up a conversation that is already under way.
+  function linkGoalLead(goal, lead) {
+    goal.leadId = lead.id;
+    const open = data.outbox.filter((m) => m.leadId === lead.id && !m.repliedAt && !m.bouncedAt && !m.followUpClosedAt)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+    goal.since = open ? open.createdAt : new Date().toISOString();
+  }
+
+  // Saves a message for the goal as a draft that still needs a yes.
+  function addGoalMessage(goal, plan, text, subject) {
+    const now = new Date().toISOString();
+    const lead = plan.lead;
+    const last = plan.message;
+    const follow = last && last.status === 'sent' && !last.repliedAt ? last : null;
+    const channel = last ? last.channel : plan.channel;
+    const step = follow ? (follow.followUpStep || 0) + 1 : 0;
+    const base = { accountId: data.activeAccountId || '', channel, recipient: last ? last.recipient : (channel === 'Email' ? lead.email : (lead.handle || lead.name)) };
+    const re = last && last.subject ? (/^re:/i.test(last.subject) ? last.subject : 'Re: ' + last.subject) : '';
+    const item = {
+      id: uid(), ...base, message: text, status: 'draft', createdAt: now, updatedAt: now, approvedAt: '', sentAt: '', sendRequestedAt: '', sendError: '',
+      subject: isEmailChannel(channel) ? (re || subject || '') : '', leadId: lead.id, followUpDays: step >= 3 ? 0 : 3, followUpOf: follow ? follow.id : '', followUpStep: step,
+      followUpClosedAt: '', repliedAt: '', bouncedAt: '', sentVia: '', sentFrom: '', gmailMessageId: '', gmailThreadId: '', rfcMessageId: ''
+    };
+    data.outbox.unshift(item);
+    if (follow) { follow.followUpClosedAt = now; follow.updatedAt = now; }
+    touchGoal(goal);
+    renderOutbox();
+    renderToday();
+  }
+
+  function starterMessage(goal, plan) {
+    const name = firstName(plan.lead.name);
+    const last = plan.message;
+    if (last && last.status === 'sent' && !last.repliedAt) {
+      return (last.followUpStep || 0) >= 1
+        ? `Hi ${name}, I won't keep filling your inbox. If now isn't the right time, no worries at all. If it ever is, just reply here.`
+        : `Hi ${name}, just bumping this up in case it got buried. ${goal.kind === 'meeting' ? 'Would a quick call still work for you?' : 'Is this something you would be open to?'}`;
+    }
+    const about = goal.about || '[what it is about]';
+    return `Hi ${name}, I'm getting in touch about ${about}. ${goal.kind === 'meeting' ? 'Would you be open to a 15-minute call this week?' : 'Is that something you would be open to talking about?'}`;
+  }
+
+  function markGoalReply(item) {
+    const now = new Date().toISOString();
+    item.repliedAt = now;
+    item.updatedAt = now;
+    setLeadStage(item.leadId, 'replied');
+    saveData();
+    renderOutbox(); renderOutreach(); renderToday();
+  }
+
+  function calendarTimes(goal) { const start = Date.parse(goal.meetingAt); return [calendarStamp(start), calendarStamp(start + 30 * 60000)]; }
+  function calendarLink(goal) {
+    const lead = data.leads.find((l) => l.id === goal.leadId);
+    const [a, b] = calendarTimes(goal);
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Call with ' + (lead ? lead.name : goal.who.name || 'them')) + '&dates=' + a + '/' + b
+      + '&details=' + encodeURIComponent(goal.about) + '&location=' + encodeURIComponent(goal.meetingWhere) + (lead && lead.email ? '&add=' + encodeURIComponent(lead.email) : '');
+  }
+  function downloadCalendarFile(goal) {
+    const lead = data.leads.find((l) => l.id === goal.leadId);
+    const [a, b] = calendarTimes(goal);
+    const esc = (s) => String(s || '').replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Posterix//Guide//EN', 'BEGIN:VEVENT', 'UID:' + goal.id + '@posterix', 'DTSTAMP:' + calendarStamp(Date.now()), 'DTSTART:' + a, 'DTEND:' + b,
+      'SUMMARY:' + esc('Call with ' + (lead ? lead.name : goal.who.name || 'them')), 'LOCATION:' + esc(goal.meetingWhere), 'DESCRIPTION:' + esc(goal.about), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    link.download = 'call.ics';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  // Adds people from rows. Returns how many were new.
+  function addGoalPeople(goal, text) {
+    const rows = parseLeadRows(text).filter((r) => r.handle || r.email);
+    if (!rows.length) { showToast('I need at least a name plus a handle or email on each row.', 'error'); return 0; }
+    const now = new Date().toISOString();
+    const known = new Map();
+    data.leads.forEach((l) => [l.email, l.handle].forEach((k) => { if (k) known.set(String(k).toLowerCase(), l); }));
+    const fresh = [];
+    let dupes = 0;
+    rows.forEach((row, i) => {
+      const keys = [row.email, row.handle].filter(Boolean).map((k) => k.toLowerCase());
+      if (keys.some((k) => known.has(k))) { dupes += 1; return; }
+      const stamp = new Date(Date.parse(now) + i).toISOString();
+      const lead = normalizeLead({ id: uid(), stage: 'new', ...row, name: row.name || row.handle || row.email, createdAt: stamp, updatedAt: stamp });
+      keys.forEach((k) => known.set(k, lead));
+      fresh.push(lead);
+    });
+    if (!fresh.length) { showToast('Everyone in that file is already in your pipeline.', 'error'); return 0; }
+    let list = data.leadLists.find((l) => l.id === goal.listId);
+    if (!list) {
+      list = normalizeLeadList({ id: uid(), name: 'List from ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), createdAt: now, updatedAt: now });
+      data.leadLists.push(list);
+    }
+    fresh.forEach((l) => { l.listId = list.id; });
+    data.leads.push(...fresh);
+    selectedListId = list.id;
+    touchGoal(goal, { listId: list.id });
+    renderOutreach(); renderToday();
+    showToast(`Added ${fresh.length} ${fresh.length === 1 ? 'person' : 'people'}${dupes ? `, skipped ${dupes} already in your pipeline` : ''}.`, 'success');
+    return fresh.length;
+  }
+
+  function addGoalDrafts(goal, posts) {
+    const now = new Date().toISOString();
+    const client = getActiveClient();
+    const made = posts.map((content) => ({ id: uid(), clientId: client ? client.id : '', content, status: 'review', scheduledDate: '', posts: [], publishedAt: '', xStats: null, createdAt: now, updatedAt: now }));
+    data.drafts = [...made, ...data.drafts];
+    touchGoal(goal, { draftIds: goal.draftIds.concat(made.map((d) => d.id)) });
+    renderDraftsList(); renderToday();
+  }
+
+  // An upload is used straight away: X numbers, a list of people, or a post.
+  async function guideFile(file) {
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) { showToast('That file is over 4 MB. Split it and try again.', 'error'); return; }
+    if (!/\.(csv|tsv|txt|md)$/i.test(file.name)) { showToast('I can use CSV files (people or X numbers) and text files (posts). Save it as one of those first.', 'error'); return; }
+    let text = '';
+    try { text = await file.text(); } catch (e) { showToast('That file could not be read.', 'error'); return; }
+    let goal = guideGoal();
+    const table = /\.(csv|tsv)$/i.test(file.name);
+    const isStats = table && Array.isArray(parseXExport(text)) && parseXExport(text).length > 0;
+    const kind = isStats ? 'stats' : table ? 'list' : 'post';
+    if (goal && goal.kind === 'stats' && !isStats) { showToast("That doesn't look like X's analytics file. It needs an Impressions column.", 'error'); return; }
+    if (kind === 'list' && !parseLeadRows(text).some((r) => r.handle || r.email)) { showToast('I need a column for names and one for handles or emails.', 'error'); return; }
+    if (kind === 'post' && !text.trim()) { showToast('That file is empty.', 'error'); return; }
+    if (!goal || goal.kind !== kind) goal = addGoal({ kind, title: { stats: 'Add my X numbers', list: 'Message my list', post: 'Post from my file' }[kind], steps: [] }, file.name);
+    guide.goalId = goal.id;
+    if (kind === 'stats') {
+      const r = importXAnalyticsText(text);
+      touchGoal(goal, { fileNote: `${r.rows} ${r.rows === 1 ? 'post' : 'posts'} read. ${r.matched ? `${r.matched} matched to your drafts.` : 'None of them match a draft in Posterix yet.'}` });
+      renderXImportMeta(); renderDraftsList();
+    } else if (kind === 'list') addGoalPeople(goal, text);
+    else addGoalDrafts(goal, splitDraftsFromText(text).slice(0, 10));
+    renderGuide(true);
+  }
+
+  async function startGuide(text, kind) {
+    guide.busy = 'start';
+    renderGuide();
+    let info = null;
+    try {
+      if (aiState.configured && !kind) {
+        const r = await gmailPost('/api/ai/run', { task: 'guide', input: { goal: text } });
+        if (r.ok) { info = readGuideReply(r.payload.text, text); aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday; }
+        else showToast('The AI is busy, so these are the built-in steps.');
+      }
+    } catch (e) { showToast('The AI could not be reached, so these are the built-in steps.'); }
+    guide.busy = '';
+    info = info || readGoalText(text);
+    if (kind) info.kind = kind;
+    if (!info.kind) { guide.pickKind = text; renderGuide(); return; }
+    guide.pickKind = '';
+    guide.goalId = addGoal(info, text).id;
+    renderGuide(true);
+    guideEl('guidePanel').scrollTop = 0;
+  }
+
+  // Runs a slow action with its button showing progress.
+  async function guideWork(act, fn) {
+    guide.busy = act;
+    renderGuide();
+    try { return await fn(); } finally { guide.busy = ''; renderGuide(); }
+  }
+
+  async function guideAct(act, id) {
+    const goal = guideGoal();
+    const plan = goal ? planOf(goal) : null;
+    const msg = plan && plan.message;
+    const now = new Date().toISOString();
+    const redraw = () => { renderGuide(true); };
+
+    if (act === 'close') { closeGuide(); return; }
+    if (act === 'home') { guide.goalId = ''; redraw(); return; }
+    if (act === 'open') { guide.goalId = id; redraw(); guideEl('guidePanel').scrollTop = 0; return; }
+    if (act === 'chip') {
+      const el = guideEl('guideBody').querySelector('[data-keep="goal"]');
+      const text = GUIDE_STARTS[Number(id)][1];
+      if (!/ $/.test(text)) { startGuide(text, readGoalText(text).kind); return; }
+      el.value = text; guide.keep.goal = text; el.focus(); el.setSelectionRange(text.length, text.length);
+      return;
+    }
+    if (act === 'start') {
+      const text = kept('goal');
+      if (text.length < 4) { showToast('Tell me what you need to do first.', 'error'); return; }
+      const talking = guide.chat.some((c) => !c.goalId) && !readGoalText(text).kind;
+      if (isGuideQuestion(text) || talking) { await askGuide(text); return; }
+      await startGuide(text);
+      return;
+    }
+    if (act === 'ask') {
+      const text = kept('ask');
+      if (text.length < 2) { showToast('Type your question first.', 'error'); return; }
+      await askGuide(text);
+      return;
+    }
+    if (act === 'chat-go') { const p = GUIDE_PLACES[id]; if (p) guideGo(p.tab, p.sel); return; }
+    if (act === 'chat-goal') { const c = guide.chat.find((x) => x.id === id); if (c && c.a) await startGuide(c.a.goal); return; }
+    if (act === 'kind') { await startGuide(guide.pickKind, id); return; }
+    if (act === 'file') { guideEl('guideFile').click(); return; }
+    if (act === 'quiet-replied') {
+      const m = data.outbox.find((x) => x.id === id);
+      if (m) { markGoalReply(m); showToast('Good. The follow-up is off.', 'success'); redraw(); }
+      return;
+    }
+    if (act === 'needs-all') { guideGo('today', '#needsYou'); return; }
+    if (act === 'need') {
+      const n = needsYouItems().find((x) => x.key === id);
+      if (!n) { redraw(); return; }
+      if (n.kind === 'followup') writeFollowUp(n.item);
+      else if (n.kind === 'message') { if (initTabs.activate) initTabs.activate('outbox', { scroll: false }); openOutboxComposer(n.item); }
+      else guideGo('today', '#needsYou');
+      return;
+    }
+    if (act === 'go-followsent') { const s = guideEl('outboxStatusFilter'); if (s) s.value = 'sent'; guideGo('outbox'); renderOutbox(); return; }
+    if (!goal) return;
+
+    switch (act) {
+      case 'who-save': {
+        const name = kept('who-name');
+        const platform = kept('who-platform');
+        const contact = kept('who-contact');
+        const company = kept('who-company');
+        if (!name) { showToast('Add their name.', 'error'); return; }
+        if (platform === 'Email' && !extractEmail(contact)) { showToast('That needs an email address, like jane@company.com.', 'error'); return; }
+        if (platform !== 'Email' && !contact) { showToast('Add their handle or profile link so I can open the right place.', 'error'); return; }
+        const email = platform === 'Email' ? extractEmail(contact) : '';
+        const handle = platform === 'Email' ? '' : contact;
+        const key = (email || handle).toLowerCase().replace(/^@/, '');
+        let lead = data.leads.find((l) => l.id === goal.leadId)
+          || data.leads.find((l) => [l.email, l.handle].some((v) => v && v.toLowerCase().replace(/^@/, '') === key))
+          || data.leads.find((l) => l.name.toLowerCase() === name.toLowerCase() && !(email ? l.email : l.handle));
+        if (!lead) {
+          lead = normalizeLead({ id: uid(), name, platform, stage: 'new', role: goal.who.role, createdAt: now, updatedAt: now });
+          data.leads.push(lead);
+        }
+        lead.name = name;
+        if (email) lead.email = email;
+        if (handle) {
+          if (lead.handle && lead.handle !== handle) lead.notes = (lead.notes ? lead.notes + '\n' : '') + `Also on ${lead.platform || 'another app'}: ${lead.handle}`;
+          lead.handle = handle; lead.platform = platform;
+        }
+        if (company) lead.company = company;
+        lead.updatedAt = now;
+        goal.who = { ...goal.who, name, platform, handle, email, company };
+        goal.pickWay = false;
+        if (goal.leadId !== lead.id) linkGoalLead(goal, lead);
+        touchGoal(goal);
+        renderOutreach(); renderToday(); redraw();
+        return;
+      }
+      case 'write-starter':
+        if (plan.stage === 'write') goal.about = kept('about');
+        addGoalMessage(goal, plan, starterMessage(goal, plan), goal.kind === 'meeting' ? 'Quick call?' : 'Quick question');
+        redraw();
+        return;
+      case 'write-ai':
+      case 'rewrite': {
+        if (act === 'write-ai' && plan.stage === 'write') { goal.about = kept('about'); touchGoal(goal); }
+        const lead = plan.lead;
+        const before = act === 'rewrite' ? data.outbox.find((m) => m.id === msg.followUpOf) : (msg && msg.status === 'sent' ? msg : null);
+        const text = await guideWork(act, () => runAi('guide_message', {
+          goal: goal.kind === 'meeting' ? 'Book a short call' : 'Start a conversation', name: lead.name, role: lead.role, company: lead.company, place: goal.who.place,
+          platform: appName(msg ? msg.channel : plan.channel) === 'email' ? 'Email' : appName(msg ? msg.channel : plan.channel), about: goal.about, detail: lead.detail,
+          previous: before ? before.message : '', step: before ? String((before.followUpStep || 0) + 1) : ''
+        }, 'guide-' + goal.id));
+        if (!text) return;
+        const parts = splitSubject(text);
+        if (act === 'rewrite') { msg.message = parts.message; if (parts.subject && !msg.followUpOf) msg.subject = parts.subject; msg.updatedAt = new Date().toISOString(); saveData(); renderOutbox(); renderToday(); }
+        else addGoalMessage(goal, planOf(goal), parts.message, parts.subject);
+        if (guide.goalId === goal.id) redraw();
+        return;
+      }
+      case 'approve': {
+        const message = kept('message-' + msg.id);
+        const subject = isEmailChannel(msg.channel) ? kept('subject-' + msg.id) : '';
+        if (!message) { showToast('Write the message first.', 'error'); return; }
+        if (isEmailChannel(msg.channel) && !subject) { showToast('Add a subject line.', 'error'); return; }
+        const left = unfilledPlaceholders(subject + ' ' + message);
+        if (left.length) { showToast('Fill these in first: ' + left.join(', '), 'error'); return; }
+        Object.assign(msg, { message, subject, status: 'approved', approvedAt: now, updatedAt: now });
+        lastKnownApprovedIds.add(msg.id);
+        const parent = msg.followUpOf ? data.outbox.find((m) => m.id === msg.followUpOf) : null;
+        if (parent && !parent.followUpClosedAt) { parent.followUpClosedAt = now; parent.updatedAt = now; }
+        saveData(); renderOutbox(); renderToday(); redraw();
+        return;
+      }
+      case 'send':
+        if (isEmailChannel(msg.channel)) startOutboxSend(msg);
+        else {
+          copyText(msg.message, 'Copied. Paste it there, send it, then come back.');
+          const url = leadProfileUrl({ ...plan.lead, platform: appName(msg.channel) });
+          if (url) window.open(url, '_blank', 'noopener');
+          Object.assign(msg, { status: 'sending', sendRequestedAt: now, sendError: '', updatedAt: now });
+          saveData(); renderOutbox(); renderToday();
+        }
+        redraw();
+        return;
+      case 'gmail': await guideWork('gmail', () => sendWithGmail(msg)); return;
+      case 'sent':
+        Object.assign(msg, { status: 'sent', sentAt: now, sendError: '', updatedAt: now });
+        if (!msg.followUpStep && plan.lead.stage === 'new') setLeadStage(plan.lead.id, 'warm');
+        PosterixUI.buzz('success');
+        saveData(); renderOutbox(); renderOutreach(); renderToday(); redraw();
+        return;
+      case 'replied': markGoalReply(msg); touchGoal(goal); redraw(); return;
+      case 'stop': msg.followUpClosedAt = now; msg.updatedAt = now; saveData(); renderOutbox(); renderToday(); redraw(); return;
+      case 'elsewhere':
+        touchGoal(goal, { since: now, pickWay: true, who: { ...goal.who, name: plan.lead.name, platform: isEmailChannel(msg.channel) ? 'LinkedIn' : 'Email', handle: '', email: '' } });
+        redraw();
+        return;
+      case 'answer-starter':
+        addGoalMessage(goal, plan, goal.kind === 'meeting' ? `Great to hear from you, ${firstName(plan.lead.name)}. Would [day and time] or [day and time] suit you for a quick call?` : `Thanks for getting back to me, ${firstName(plan.lead.name)}. [your answer]`, '');
+        redraw();
+        return;
+      case 'answer-ai': {
+        const reply = kept('reply');
+        if (!reply) { showToast('Paste what they said first.', 'error'); return; }
+        const text = await guideWork(act, () => runAi('reply', { offer: (goal.kind === 'meeting' ? 'A short call' : '') + (goal.about ? (goal.kind === 'meeting' ? ' about ' : '') + goal.about : ''), name: plan.lead.name, sent: msg.message, reply }, 'guide-' + goal.id));
+        if (!text) return;
+        const m = text.match(/^([^\n]{3,20})\n\s*\n([\s\S]+)$/);
+        addGoalMessage(goal, planOf(goal), (m ? m[2] : text).trim(), '');
+        if (m && /^not interested$/i.test(m[1].trim())) showToast('They sound like a no, so this is a polite close.');
+        if (guide.goalId === goal.id) redraw();
+        return;
+      }
+      case 'to-meeting': touchGoal(goal, { kind: 'meeting', title: 'Book a call with ' + plan.lead.name }); redraw(); return;
+      case 'meet-save': {
+        const at = new Date(kept('meet-at'));
+        if (Number.isNaN(at.getTime())) { showToast('Pick the day and time.', 'error'); return; }
+        if (at.getTime() < Date.now()) { showToast('That time has already passed.', 'error'); return; }
+        touchGoal(goal, { meetingAt: at.toISOString(), meetingWhere: kept('meet-where') });
+        PosterixUI.buzz('success');
+        redraw();
+        return;
+      }
+      case 'meet-clear': touchGoal(goal, { meetingAt: '' }); redraw(); return;
+      case 'ics': downloadCalendarFile(goal); return;
+      case 'finish': touchGoal(goal, { status: 'done' }); PosterixUI.buzz('success'); redraw(); return;
+      case 'drop': touchGoal(goal, { status: 'closed' }); guide.goalId = ''; redraw(); showToast('Stopped. The people, messages and drafts are still in Posterix.'); return;
+      case 'post-save': {
+        const idea = kept('idea');
+        if (!idea) { showToast('Write something first.', 'error'); return; }
+        addGoalDrafts(goal, [idea]); redraw();
+        return;
+      }
+      case 'posts-ai': {
+        const idea = kept('idea');
+        if (!idea) { showToast('Give me a rough idea first.', 'error'); return; }
+        const client = getActiveClient();
+        const text = await guideWork(act, () => runAi('guide_posts', { idea, platform: goal.who.platform || (client && client.platform) || '', tone: (client && client.tone) || '' }, 'guide-' + goal.id));
+        if (!text) return;
+        goal.about = idea.slice(0, 300);
+        addGoalDrafts(goal, text.split(/\n\s*---+\s*\n/).map((s) => s.trim()).filter(Boolean).slice(0, 3));
+        if (guide.goalId === goal.id) redraw();
+        return;
+      }
+      case 'draft-keep':
+      case 'draft-skip': {
+        const d = data.drafts.find((x) => x.id === id);
+        if (!d) return;
+        const edited = kept('draft-' + id);
+        if (act === 'draft-keep' && edited) d.content = edited;
+        d.status = act === 'draft-keep' ? 'keep' : 'skip';
+        d.updatedAt = now;
+        saveData(); renderDraftsList(); renderToday(); redraw();
+        return;
+      }
+      case 'publish': openPublishPanel = plan.draft.id; { const f = guideEl('draftStatusFilter'); if (f) f.value = 'keep'; } renderDraftsList(); guideGo('drafts', `[data-publish-panel="${CSS.escape(plan.draft.id)}"]`); return;
+      case 'post-copy': copyText(plan.draft.content, 'Post copied. Paste it into your app.'); return;
+      case 'posted': plan.draft.publishedAt = now; plan.draft.updatedAt = now; touchGoal(goal, { status: 'done' }); renderDraftsList(); redraw(); return;
+      case 'rows-save': if (addGoalPeople(goal, kept('rows'))) redraw(); return;
+      case 'offer-save': {
+        const offer = kept('offer');
+        if (!offer) { showToast('Say what you are offering.', 'error'); return; }
+        Object.assign(plan.list, { offer, avatar: kept('avatar'), updatedAt: now });
+        touchGoal(goal); renderLeadLists(true); redraw();
+        return;
+      }
+      case 'go-queue': selectedListId = plan.list.id; listEditorDirtyId = ''; renderLeadLists(true); guideGo('outreach', '#dmQueue'); return;
+      case 'go-followups': { const s = guideEl('outboxStatusFilter'); if (s) s.value = 'followup'; guideGo('outbox', '#outboxList'); renderOutbox(); return; }
+      case 'go-drafts': guideGo('drafts', '#draftsList'); return;
+      case 'go-accounts': guideGo('accounts', '#postingCard'); return;
+      case 'show': guideGo(goal.steps[plan.index].screen); return;
+      case 'tick': goal.steps[plan.index].doneAt = now; touchGoal(goal); redraw(); return;
+      default:
+    }
+  }
+
+  function initGuide() {
+    const fab = document.createElement('button');
+    fab.id = 'guideFab';
+    fab.className = 'guide-fab';
+    fab.type = 'button';
+    fab.innerHTML = `${GUIDE_ICON.guide}<span>Guide me</span><span class="guide-fab-n" id="guideCount" hidden></span>`;
+    const panel = document.createElement('section');
+    panel.id = 'guidePanel';
+    panel.className = 'guide';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-labelledby', 'guideTitle');
+    panel.innerHTML = `<div class="card-header"><div><button class="guide-back" id="guideBack" type="button" data-g="home" hidden>${GUIDE_ICON.back}All goals</button><h3 id="guideTitle"></h3></div><button class="guide-x" type="button" data-g="close" aria-label="Close guide">${SB_ICON.close}</button></div>
+      <div class="card-body" id="guideBody"></div><input type="file" id="guideFile" accept=".csv,.tsv,.txt,.md,text/csv,text/plain" hidden>`;
+    document.body.append(fab, panel);
+    let lastY = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) < 8) return;
+      fab.classList.toggle('is-away', y > lastY && y > 60);
+      lastY = y;
+    }, { passive: true });
+    fab.addEventListener('focus', () => fab.classList.remove('is-away'));
+    fab.addEventListener('click', () => openGuide(guideGoal() ? guide.goalId : ''));
+    panel.addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b && !b.disabled) guideAct(b.dataset.g, b.dataset.id || ''); });
+    const remember = (e) => { if (e.target.dataset && e.target.dataset.keep) guide.keep[e.target.dataset.keep] = e.target.value; };
+    panel.addEventListener('input', remember);
+    panel.addEventListener('change', remember);
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.dataset && /^(goal|ask)$/.test(e.target.dataset.keep)) { e.preventDefault(); if (!guide.busy) guideAct(e.target.dataset.keep === 'ask' ? 'ask' : 'start'); }
+      if (e.key === 'Escape' && !PosterixUI.usesSheets()) closeGuide();
+    });
+    panel.addEventListener('px:sheet-closed', closeGuide);
+    guideEl('guideFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; guideFile(f); });
+    window.setInterval(() => { if (!document.hidden) renderGuide(); }, 60000);
   }
 
   // --------------------------------------------------
@@ -13199,6 +14398,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       initSidebar();
       initNeedsYou();
       initTouchMenus();
+      initGuide();
       renderAll();
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
