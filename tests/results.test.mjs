@@ -107,6 +107,10 @@ try {
     let s = summarise(st, p, 30, NOW);
     assert.equal(s.perPostPct, null);
     assert.equal(s.partialFrom, day(20));
+    st.profiles = [p];
+    const facts = buildFacts(st, 30, NOW).map((f) => f.text).join(' ');
+    assert.match(facts, /4 posts in the time since/);
+    assert.doesNotMatch(facts, /in the last 30 days/);
     st.cover.a = { from: day(200), to: day(15) };
     s = summarise(st, p, 7, NOW);
     assert.equal(s.interactionsPrev, null);
@@ -151,6 +155,10 @@ try {
     r = await call('topics', { topics: 'something else' });
     assert.equal(r.status, 200);
     assert.equal(r.news.length, 0);
+    assert.equal(r.newsFailed, true);
+    const tries = other.state.calls.length;
+    await call('refresh', { force: true });
+    assert.equal(other.state.calls.filter((c) => c.startsWith('/api/v2')).length, other.state.calls.slice(0, tries).filter((c) => c.startsWith('/api/v2')).length);
     other.state.newsDown = false;
     await call('topics', { topics: 'stablecoin' });
   });

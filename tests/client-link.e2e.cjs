@@ -40,7 +40,10 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   fs.writeFileSync(path.join(__dirname, '..', 'posterix-data-~results_' + KEY + '_c1.json'), JSON.stringify({
     profiles: [{ id: 'x1', kind: 'own', platform: 'linkedin', handle: 'marlow' }, { id: 'x3', kind: 'own', platform: 'facebook', handle: 'marlow' }, { id: 'x2', kind: 'competitor', platform: 'linkedin', handle: 'SECRET-RIVAL' }],
-    followers: { x1: { [daysAgo(28)]: 2200, [daysAgo(12)]: 2280, [daysAgo(1)]: 2415 }, x3: { [daysAgo(28)]: 5200, [daysAgo(1)]: 5120 }, x2: { [daysAgo(1)]: 9 } }
+    followers: { x1: { [daysAgo(28)]: 2200, [daysAgo(12)]: 2280, [daysAgo(1)]: 2415 }, x3: { [daysAgo(28)]: 5200, [daysAgo(1)]: 5120 }, x2: { [daysAgo(1)]: 9 } },
+    // A busy account: its posts are only known for the last nine days.
+    cover: { x1: { from: daysAgo(9), to: daysAgo(0) } },
+    posts: { x1: [2, 4, 6].map((n) => ({ id: 'p' + n, at: new Date(Date.now() - n * 864e5).toISOString(), text: 'Post ' + n, likes: 10 * n, views: 900 })) }
   }));
 
   await app.goto(BASE + '/posterix.html');
@@ -160,6 +163,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await phone.waitForSelector('.chart svg');
   const seenText = await phone.textContent('#view');
   log(/LinkedIn/.test(seenText) && !/SECRET/.test(seenText), 'Results compare the client\'s own accounts and leave competitors out');
+  log(/Posts are only known since [\w ]+ for LinkedIn/.test(seenText) && /Part of 30 days/.test(seenText), 'A busy account says from when its posts are known');
   log(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Results fit a phone');
   await shot(phone, 'client-phone-results', { fullPage: true });
   await phone.evaluate(() => { window.print = () => { window.printed = document.title; }; });

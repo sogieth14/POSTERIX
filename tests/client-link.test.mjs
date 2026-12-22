@@ -272,6 +272,20 @@ await test('the client sees their own accounts, never competitors', async () => 
   assert.equal(r.json.accounts[0].ranges[30].lines.followers.length, 2);
 });
 
+await test('a busy account says from when its posts are known', async () => {
+  const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const key = 'results:' + KEY + ':c1', before = mem.get(key);
+  mem.set(key, JSON.stringify({
+    profiles: [{ id: 'x1', kind: 'own', platform: 'linkedin', handle: 'acme' }],
+    followers: { x1: { [day(1)]: 1100 } }, cover: { x1: { from: day(9), to: day(0) } },
+    posts: { x1: [{ id: 'p', at: new Date(Date.now() - 2 * 864e5).toISOString(), text: 'Hi', likes: 4 }] }
+  }));
+  const [a] = (await view(token)).json.accounts;
+  mem.set(key, before);
+  assert.equal(a.ranges[30].partialFrom, day(9));
+  assert.equal(a.ranges[7].partialFrom, '');
+});
+
 await test('replacing a link closes the old one', async () => {
   const next = tokenOf(await team('create', { clientId: 'c1', reset: true }));
   assert.notEqual(next, token);
