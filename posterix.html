@@ -4662,6 +4662,7 @@ button.guide-row { cursor: pointer; }
 @media (hover: none) and (pointer: coarse) { .guide-chip, .guide-link { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide.is-open, .guide-spot { animation: none; } .guide-spot { outline: 3px solid var(--accent); } }
 </style>
+<link rel="stylesheet" href="./results.css">
 </head>
 <body>
   <div class="sb-scrim" id="sbScrim" aria-hidden="true"></div>
@@ -4747,6 +4748,10 @@ button.guide-row { cursor: pointer; }
       <button class="tab" data-tab="campaigns" type="button" role="tab" aria-controls="tab-campaigns" aria-selected="false" tabindex="-1">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
         <span class="tab-label">Campaigns</span>
+      </button>
+      <button class="tab" data-tab="results" type="button" role="tab" aria-controls="tab-results" aria-selected="false" tabindex="-1">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+        <span class="tab-label">Results</span>
       </button>
       <button class="tab" data-tab="clients" type="button" role="tab" aria-controls="tab-clients" aria-selected="false" tabindex="-1">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -5409,6 +5414,20 @@ button.guide-row { cursor: pointer; }
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- RESULTS (filled in by results.js) -->
+      <section class="panel" id="tab-results" data-panel="results">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Performance</p>
+            <h2>Results</h2>
+            <p class="panel-sub" id="resultsSub">Every account for one client, side by side.</p>
+          </div>
+          <div class="panel-header-meta" id="resultsActions"></div>
+        </div>
+        <input type="hidden" id="resultsView" value="own">
+        <div id="resultsBody"></div>
       </section>
 
       <!-- CLIENTS -->
@@ -12520,11 +12539,12 @@ button.guide-row { cursor: pointer; }
 
   const SIDEBAR_SUBS = {
     drafts: { filter: 'draftStatusFilter', items: [['review', 'Needs review'], ['keep', 'Keep'], ['skip', 'Skip']] },
-    outbox: { filter: 'outboxStatusFilter', items: [['draft', 'Waiting for you'], ['approved', 'Approved'], ['followup', 'Follow-ups due'], ['sent', 'Sent']] }
+    outbox: { filter: 'outboxStatusFilter', items: [['draft', 'Waiting for you'], ['approved', 'Approved'], ['followup', 'Follow-ups due'], ['sent', 'Sent']] },
+    results: { filter: 'resultsView', open: true, items: [['own', 'Our accounts'], ['rivals', 'Competitors']] }
   };
   const SIDEBAR_GROUPS = [
     { id: 'create', label: 'Plan & create', items: ['today', 'drafts', 'campaigns'] },
-    { id: 'pipeline', label: 'Pipeline', items: ['outreach', 'clients'] },
+    { id: 'pipeline', label: 'Pipeline', items: ['outreach', 'clients', 'results'] },
     { id: 'send', label: 'Sending', items: ['outbox', 'sender', 'accounts'] }
   ];
   const SB_ICON = {
@@ -12572,7 +12592,7 @@ button.guide-row { cursor: pointer; }
             </button>`;
             if (!sub) return item;
             return item + `
-            <div class="sb-subs" data-sb-subs="${name}" data-open="${open['sub-' + name] ? 'true' : 'false'}"><div class="sb-subs-inner">
+            <div class="sb-subs" data-sb-subs="${name}" data-open="${(open['sub-' + name] == null ? sub.open : open['sub-' + name]) ? 'true' : 'false'}"><div class="sb-subs-inner">
               ${sub.items.map(([value, label]) => `<button class="sb-sub" type="button" data-sb-sub="${name}" data-sb-value="${value}" data-sb-search="${escapeHtml((labelFor(name) + ' ' + label).toLowerCase())}"><span>${escapeHtml(label)}</span><span class="sb-sub-n" data-sb-subcount="${name}:${value}"></span></button>`).join('')}
             </div></div>`;
           }).join('')}
@@ -12658,7 +12678,7 @@ button.guide-row { cursor: pointer; }
         const name = subBtn.getAttribute('data-sb-sub');
         const sel = document.getElementById(SIDEBAR_SUBS[name].filter);
         if (initTabs.activate) initTabs.activate(name);
-        if (sel) { sel.value = subBtn.getAttribute('data-sb-value'); if (name === 'drafts') renderDraftsList(); else renderOutbox(); }
+        if (sel) { sel.value = subBtn.getAttribute('data-sb-value'); if (name === 'drafts') renderDraftsList(); else if (name === 'outbox') renderOutbox(); else sel.dispatchEvent(new Event('change')); }
         markActiveSub();
         if (isDrawer()) setDrawer(false);
         return;
@@ -12823,7 +12843,7 @@ button.guide-row { cursor: pointer; }
         b.classList.toggle('is-active', !!(tab && tab.tab === name && sel && sel.value === b.getAttribute('data-sb-value')));
       });
     }
-    ['draftStatusFilter', 'outboxStatusFilter'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('change', markActiveSub); });
+    ['draftStatusFilter', 'outboxStatusFilter', 'resultsView'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('change', markActiveSub); });
     document.addEventListener('posterix:tab', (e) => {
       const stripIcon = document.getElementById('sbStripIcon');
       const stripName = document.getElementById('sbStripName');
@@ -14565,10 +14585,40 @@ button.guide-row { cursor: pointer; }
 
   window.Posterix = {
     getData: () => JSON.parse(JSON.stringify(data)),
-    version: DATA_VERSION
+    version: DATA_VERSION,
+    // What results.js needs from the app.
+    app: {
+      canSync: () => syncEnabled() && backendAvailable === true,
+      client: getActiveClient,
+      clients: () => data.clients.slice().sort((a, b) => a.name.localeCompare(b.name)),
+      pickClient: (id) => {
+        const select = document.getElementById('globalClientSelect');
+        if (!select) return;
+        select.value = id;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      connected: () => postingState.accounts.slice(),
+      goTab: (name) => { if (initTabs.activate) initTabs.activate(name); },
+      get: async (route) => {
+        const res = await fetch(gmailUrl(route), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const payload = await res.json().catch(() => ({}));
+        return { ok: res.ok && payload.ok !== false, status: res.status, payload };
+      },
+      post: gmailPost,
+      parseXExport,
+      escapeHtml,
+      toast: showToast,
+      addDraft: (content, clientId) => {
+        const now = new Date().toISOString();
+        data.drafts = [{ id: uid(), clientId, content, status: 'edit', scheduledDate: '', createdAt: now, updatedAt: now }, ...data.drafts];
+        saveData();
+        renderDraftsList();
+      }
+    }
   };
 })();
 </script>
+  <script src="./results.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

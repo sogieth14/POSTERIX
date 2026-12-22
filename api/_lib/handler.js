@@ -11,7 +11,9 @@ async function handle(request) {
   const writes = request.method === 'PUT' || request.method === 'POST';
   const workspace = url.searchParams.get('key');
   if (writes && store && workspace) {
-    return withLock('workspace:' + workspace, () => handleApi(request, store));
+    // Results live under their own keys, so reading the networks never holds up a sync.
+    const scope = url.pathname.startsWith('/api/results/') ? 'results:' : 'workspace:';
+    return withLock(scope + workspace, () => handleApi(request, store));
   }
   return handleApi(request, store);
 }
