@@ -4,6 +4,7 @@
 // 2) Restart the same server with logins on (email links in test mode):
 //      POSTERIX_EMAIL_LINK_DEV=1 PORT=8090 node server.js &   node tests/auth.e2e.cjs http://localhost:8090 after
 const { chromium } = require('playwright');
+const { autoAnswer, setAnswers } = require('./questions.cjs');
 const fs = require('fs');
 const BASE = process.argv[2] || 'http://localhost:8090';
 const PHASE = process.argv[3] || 'after';
@@ -29,7 +30,7 @@ async function signIn(page, email) {
   const ctxA = fs.existsSync(STATE) && PHASE === 'after' ? await browser.newContext({ storageState: STATE }) : await browser.newContext();
   const a = await ctxA.newPage();
   a.on('pageerror', (e) => errors.push(String(e)));
-  a.on('dialog', (d) => (d.type() === 'confirm' && a._confirm === false) ? d.dismiss() : d.accept(d.type() === 'prompt' ? (a._answer || 'Studio') : undefined));
+  await autoAnswer(a, { text: 'Studio' });
   await a.goto(BASE + '/posterix.html');
   await a.waitForTimeout(1500);
   const D = (p) => p.evaluate(() => window.Posterix.getData());
@@ -68,8 +69,7 @@ async function signIn(page, email) {
   if (SHOTS) { await a.locator('#accountBar').scrollIntoViewIfNeeded(); await a.screenshot({ path: SHOTS + '/account-solo.png' }); }
 
   // Team workspace with an invite link.
-  a._answer = 'Studio';
-  a._confirm = false; // start the team workspace empty
+  await setAnswers(a, { yes: false }); // start the team workspace empty
   await a.click('#newTeamWorkspaceBtn');
   await a.waitForTimeout(2500);
   const teamKey = await a.evaluate(() => JSON.parse(localStorage.getItem('posterix_settings')).workspaceKey);
@@ -86,7 +86,7 @@ async function signIn(page, email) {
   const ctxB = await browser.newContext();
   const b = await ctxB.newPage();
   b.on('pageerror', (e) => errors.push(String(e)));
-  b.on('dialog', (dlg) => dlg.accept());
+  await autoAnswer(b);
   await b.goto(invite.link);
   await b.waitForTimeout(1200);
   log((await b.textContent('#authSub')).includes('join'), 'Invite link asks the teammate to sign in to join');
@@ -105,7 +105,7 @@ async function signIn(page, email) {
   const members = await a.locator('#memberList li').count();
   log(members === 2, 'Owner sees 2 people in the workspace', String(members));
   if (SHOTS) { await a.locator('#membersBlock').scrollIntoViewIfNeeded(); await a.screenshot({ path: SHOTS + '/account-team.png' }); }
-  a._confirm = true;
+  await setAnswers(a, { yes: true });
   await a.click('[data-remove-member]');
   await a.waitForTimeout(1200);
   const after = await b.evaluate(async (k) => (await fetch('/api/data?key=' + k)).status, teamKey);

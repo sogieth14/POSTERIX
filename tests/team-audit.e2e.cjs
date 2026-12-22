@@ -1,5 +1,6 @@
 // Posterix end-to-end team audit (needs Playwright). Start `node server.js`, then: node tests/team-audit.e2e.cjs http://localhost:8080
 const { chromium } = require('playwright');
+const { autoAnswer, setAnswers } = require('./questions.cjs');
 const BASE = process.argv[2] || 'http://localhost:8080';
 const KEY = 'team-audit-' + Date.now();
 const results = [];
@@ -11,7 +12,7 @@ async function newMember(browser, label) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
-  page.on('dialog', (d) => d.type() === 'prompt' ? d.accept(page.nextPrompt || '') : d.accept());
+  await autoAnswer(page);
   await page.addInitScript(() => { window.open = () => null; });
   await page.goto(BASE + '/posterix.html');
   await page.waitForTimeout(800);
@@ -64,7 +65,7 @@ async function join(page, key) {
   await A.dispatchEvent('.input-date >> nth=0', 'change');
   d = await D(A);
   log(d.drafts.some((x) => x.status === 'keep') && d.drafts.some((x) => x.scheduledDate === '2026-12-20'), 'Draft status + schedule date saved');
-  A.nextPrompt = 'Edited post one';
+  await setAnswers(A, { text: 'Edited post one' });
   await A.click('#draftsList [data-action="edit"] >> nth=0');
   d = await D(A);
   log(d.drafts.some((x) => x.content === 'Edited post one'), 'Edit draft text');
@@ -167,7 +168,7 @@ async function join(page, key) {
   const soloKey = await S.inputValue('#syncWorkspaceInput');
   const wsOpts = () => S.$$eval('#globalWorkspaceSelect option', (o) => o.map((x) => x.textContent));
   log((await wsOpts())[0] === 'My workspace (just you)', 'New person starts in a private workspace', (await wsOpts()).join(' | '));
-  S.nextPrompt = 'Agency';
+  await setAnswers(S, { text: 'Agency' });
   await S.selectOption('#globalWorkspaceSelect', '__new'); // prompt -> Agency, confirm -> copy items
   await S.waitForTimeout(2000);
   const teamKey = await S.inputValue('#syncWorkspaceInput');
@@ -179,9 +180,7 @@ async function join(page, key) {
   const T = await newMember(browser, 'T');
   await tab(T, 'accounts');
   // First prompt asks for the invite code, the second for a local name.
-  let prompts = 0;
-  T.removeAllListeners('dialog');
-  T.on('dialog', (dlg) => { prompts += 1; dlg.accept(prompts === 1 ? teamKey : 'Agency'); });
+  await setAnswers(T, { text: [teamKey, 'Agency'] });
   await T.click('#joinTeamWorkspaceBtn');
   await T.waitForTimeout(2500);
   d = await D(T);
