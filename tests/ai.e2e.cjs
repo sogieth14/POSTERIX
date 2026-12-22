@@ -3,6 +3,7 @@
 //   ANTHROPIC_API_KEY=test ANTHROPIC_BASE_URL=http://localhost:9191 PORT=8082 node server.js &
 //   node tests/ai.e2e.cjs http://localhost:8082
 const { chromium } = require('playwright');
+const { autoAnswer } = require('./questions.cjs');
 const BASE = process.argv[2] || 'http://localhost:8082';
 const KEY = 'ai-e2e-' + Date.now();
 let failed = 0;
@@ -14,7 +15,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('dialog', (d) => d.accept());
+  await autoAnswer(page);
   ctx.on('page', (p) => p.close());
   await page.addInitScript((key) => {
     if (!localStorage.getItem('posterix_settings')) {
