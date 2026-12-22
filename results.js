@@ -193,7 +193,7 @@
       <dl class="rs-stats">
         ${stat('Followers', num(s.followers), s.followersPct != null ? pctText(s.followersPct) + ' since ' + day(s.followersSince) : 'first count, ' + (s.followersAsOf ? day(s.followersAsOf) : ''))}
         ${stat('Interactions per post', num(s.perPost), change(s.perPost, s.perPostPrev, s.perPostPct))}
-        ${stat('Posts', num(s.posts), change(s.posts, s.postsPrev, null))}
+        ${stat('Posts', num(s.posts), s.partialFrom ? 'since ' + day(s.partialFrom) : change(s.posts, s.postsPrev, null))}
         ${stat('Views', num(s.views), change(s.views, s.viewsPrev, null))}
       </dl>
       <div class="seg seg-sm" role="group" aria-label="What to chart"><button type="button" class="seg-btn" data-rs-chart="followers" aria-pressed="${ui.chart === 'followers'}">Followers</button><button type="button" class="seg-btn" data-rs-chart="interactions" aria-pressed="${ui.chart === 'interactions'}">Interactions</button></div>
@@ -233,10 +233,11 @@
     return `<section class="card rs-ai" aria-labelledby="rsAiTitle">
       <div class="rs-head"><div><h3 id="rsAiTitle">What it means</h3>${read ? `<p class="rs-sub">Written by AI ${esc(ago(read.at))}. Reasons are its best guess.</p>` : ''}</div>${off || !has ? '' : `<button class="btn ${read ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button" data-rs="read" ${ui.reading ? 'disabled' : ''}>${ui.reading ? 'Reading...' : read ? 'Read again' : 'Explain this'}</button>`}</div>
       ${inner}${ask}
-      <p class="rs-note">${view.topics ? `Also checks news about ${esc(view.topics)}${view.news.length ? ` (${plural(view.news.length, 'headline')} from <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">the GDELT Project</a>)` : ' (nothing found right now)'}.` : 'It can also check whether news explains a jump.'} <button class="rs-link" type="button" data-rs="topics">${view.topics ? 'Change' : 'Add news topics'}</button></p>
+      <p class="rs-note">${view.topics ? `Also checks news about ${esc(view.topics)}${view.news.length ? ` (${plural(view.news.length, 'headline')} from <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">the GDELT Project</a>)` : (view.newsFailed ? ' (the news service did not answer; it will be tried again)' : ' (no headlines in the last 14 days)')}.` : 'It can also check whether news explains a jump.'} <button class="rs-link" type="button" data-rs="topics">${view.topics ? 'Change' : 'Add news topics'}</button></p>
     </section>`;
   }
 
+  const since = (p) => (p.summary.partialFrom && p.summary.posts != null ? `<small>since ${esc(day(p.summary.partialFrom))}</small>` : '');
   function rivalsCard(own) {
     const list = rows('competitor');
     const items = list.map((p) => {
@@ -244,7 +245,7 @@
       const line = (label, key, show) => {
         const a = us && us.summary[key] != null ? show(us.summary[key]) : 'Not known';
         const b = p.summary[key] != null ? show(p.summary[key]) : 'Not known';
-        return `<tr><td>${label}</td>${us ? `<td>${esc(a)}</td>` : ''}<td>${esc(b)}</td></tr>`;
+        return `<tr><td>${label}</td>${us ? `<td>${esc(a)}${key === 'posts' ? since(us) : ''}</td>` : ''}<td>${esc(b)}${key === 'posts' ? since(p) : ''}</td></tr>`;
       };
       return `<div class="rs-rival">
         <div class="rs-rival-head"><b>${esc(p.name || at(p))}</b>${dirPill(p.summary.direction)}</div>
@@ -269,7 +270,7 @@
     return `<section class="card rs-table-card" aria-labelledby="rsTableTitle">
       <div class="rs-head"><div><h3 id="rsTableTitle">All the numbers</h3><p class="rs-sub">The last ${ui.days} days. Small print shows the change on the period before.</p></div></div>
       <div class="rs-scroll" tabindex="0" role="region" aria-labelledby="rsTableTitle"><table><thead><tr><th>Account</th><th>Followers</th><th>Posts</th><th>Interactions</th><th>Per post</th><th>Views</th><th>Trend</th></tr></thead><tbody>
-      ${own.map((p) => { const s = p.summary; return `<tr><td>${esc(nameOf(p))}<small>${esc(at(p))}</small></td>${cell(num(s.followers), pctText(s.followersPct))}${cell(num(s.posts), s.postsPrev != null ? 'was ' + num(s.postsPrev) : '')}${cell(num(s.interactions), pctText(s.interactionsPct))}${cell(num(s.perPost), pctText(s.perPostPct))}${cell(num(s.views), s.viewsPrev != null ? 'was ' + num(s.viewsPrev) : '')}<td>${dirPill(s.direction)}</td></tr>`; }).join('')}
+      ${own.map((p) => { const s = p.summary; return `<tr><td>${esc(nameOf(p))}<small>${esc(at(p))}</small></td>${cell(num(s.followers), pctText(s.followersPct))}${cell(num(s.posts), s.postsPrev != null ? 'was ' + num(s.postsPrev) : s.partialFrom ? 'since ' + day(s.partialFrom) : '')}${cell(num(s.interactions), pctText(s.interactionsPct))}${cell(num(s.perPost), pctText(s.perPostPct))}${cell(num(s.views), s.viewsPrev != null ? 'was ' + num(s.viewsPrev) : '')}<td>${dirPill(s.direction)}</td></tr>`; }).join('')}
       </tbody></table></div>
     </section>`;
   }
@@ -484,7 +485,7 @@
     }
     if (d.rsRemove) {
       const p = view.profiles.find((x) => x.id === d.rsRemove);
-      if (!window.confirm(`Remove ${nameOf(p)} ${at(p)} from Results? Its saved numbers are deleted too.`)) return;
+      if (!(await window.PosterixUI.ask({ title: `Remove ${nameOf(p)} ${at(p)}?`, text: 'It leaves this page, and its saved numbers are deleted for everyone in the workspace.', yes: 'Remove', danger: true }))) return;
       const { error } = await send('remove', { profileId: p.id });
       app.toast(error || 'Removed.', error ? 'error' : 'success');
       render();

@@ -1,5 +1,6 @@
 // Posterix email outreach checks (needs Playwright). Start `node server.js`, then: node tests/email.e2e.cjs http://localhost:8080
 const { chromium } = require('playwright');
+const { autoAnswer, setAnswers } = require('./questions.cjs');
 const BASE = process.argv[2] || 'http://localhost:8080';
 let failed = 0;
 const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' :: ' + detail : '')); };
@@ -11,7 +12,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   const errors = [];
   const opened = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('dialog', (d) => d.type() === 'prompt' ? d.accept(page.nextPrompt || '') : d.accept());
+  await autoAnswer(page);
   await page.addInitScript(() => {
     window.__opened = [];
     window.open = (u) => { window.__opened.push(String(u)); return null; };
@@ -78,6 +79,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await page.locator(`#outboxList [data-outbox-id="${m.id}"] [data-outbox-action="sent"]`).click();
   d = await D();
   log(d.outbox[0].status === 'sent' && d.leads[0].stage === 'warm', 'Mark sent moves a new lead to warm', d.leads[0].stage);
+  await page.locator(`#outboxList [data-outbox-id="${m.id}"]`, { hasText: 'if no reply' }).waitFor({ timeout: 3000 }).catch(() => {}); // the button celebrates first, then the card redraws
   log(await page.locator(`#outboxList [data-outbox-id="${m.id}"]`).textContent().then((t) => t.includes('if no reply')), 'Sent card shows when to follow up');
 
   // Pretend 4 days passed: follow-up becomes due.
@@ -130,7 +132,7 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await page.selectOption('#outboxChannelSelect', 'Email');
   await page.fill('#outboxSubjectInput', 'Hello {first_name}');
   await page.fill('#outboxMessageInput', 'Hey {first_name}, saw {handle}.');
-  page.nextPrompt = 'My intro';
+  await setAnswers(page, { text: 'My intro' });
   await page.click('#saveOutboxTemplateBtn');
   d = await D();
   log(d.templates.length === 1 && d.templates[0].name === 'My intro' && d.templates[0].subject === 'Hello {first_name}', 'Save as template');
