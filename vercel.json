@@ -3,6 +3,9 @@
   "rewrites": [
     { "source": "/", "destination": "/posterix.html" }
   ],
+  "crons": [
+    { "path": "/api/prepare/cron", "schedule": "0 4 * * *" }
+  ],
   "headers": [
     {
       "source": "/sw.js",
