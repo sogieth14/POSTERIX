@@ -4451,6 +4451,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 /* iPhone tap overlay: invisible, sits over the control so the finger lands on a native switch */
 .has-tap { position: relative; }
 .dock .has-tap { position: relative; }
+.dock .dock-plus.has-tap { position: absolute; }
 .px-tap { position: absolute; inset: 0; z-index: 3; margin: 0; opacity: 0; border-radius: inherit; overflow: hidden; cursor: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* The finger must land on the label. An iPhone switch is as big as a small button and would swallow the tap. */
 .px-tap input { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; }
@@ -4503,13 +4504,26 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   .head-more { display: grid; place-items: center; flex: none; padding: 0; border-radius: 14px; color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line); }
   .head-more svg { width: 20px; height: 20px; }
   .dock-plus {
-    display: grid; place-items: center; align-self: center; flex: none; order: 99; width: 50px; height: 50px; margin: 0 4px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; z-index: 2;
+    display: grid; place-items: center; position: absolute; left: calc(100% + 10px); top: 50%; width: 58px; height: 58px; margin: -29px 0 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer; z-index: 2;
     color: #fff; background: var(--brand-gradient); box-shadow: 0 10px 22px -10px rgba(163, 21, 79, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.28); transition: transform var(--t-press) var(--ease);
   }
   .dock-plus svg { width: 22px; height: 22px; transition: transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
   .dock-plus.is-open svg { transform: rotate(135deg); }
   .dock-plus:active { transform: scale(0.88); }
-  .tabs.dock { bottom: max(14px, var(--safe-b)); }
+
+  /* The bar holds the three everyday places, with one round plus beside it.
+     Every other section, including any added later, lives in the sidebar. */
+  .tabs.dock { bottom: max(14px, var(--safe-b)); left: calc(50% - 34px); width: min(288px, calc(100vw - 108px)); max-width: none; padding: 5px; border-radius: 999px; gap: 0; overflow: visible; }
+  .dock .tab { flex: 1 1 0; width: auto; min-width: 0; min-height: 52px; gap: 3px; padding: 6px 2px 5px; font-size: 11px; font-weight: 700; border-radius: 999px; }
+  .dock .tab .tab-icon { width: 21px; height: 21px; }
+  .dock .tab:not([data-tab="today"], [data-tab="drafts"], [data-tab="outbox"]) { display: none; }
+  .dock-indicator { top: 5px; bottom: 5px; border-radius: 999px; }
+  .dock.no-active .dock-indicator { opacity: 0; }
+
+  /* The sidebar: fully gone when closed, one smooth slide in and out. No live blur while it moves. */
+  :root[data-theme] .sidebar { background: var(--panel-bg); -webkit-backdrop-filter: none; backdrop-filter: none; will-change: transform; transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 300ms; }
+  html.sb-menu-open .sidebar { transition: transform var(--t-sheet) var(--ease), visibility 0s; }
+  .sb-scrim { background: rgba(10, 8, 10, 0.55); -webkit-backdrop-filter: none; backdrop-filter: none; transition: opacity 300ms ease; }
 
   /* list first; tapping a row brings its editor up over the page */
   .lead-detail-card:not(.px-sheet), .client-detail-card:not(.px-sheet) { display: none; }
@@ -4529,7 +4543,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   .px-sheet .form-grid { grid-auto-flow: dense; }
   .px-sheet .card-header h3 { font-size: var(--fs-22); }
   html.px-sheet-open { overflow: hidden; }
-  html.px-sheet-open .tabs.dock { transform: translate(-50%, 140%); }
+  html.px-sheet-open .tabs.dock, html.sb-menu-open .tabs.dock { transform: translate(-50%, calc(100% + 40px)); }
   .tabs.dock { transition: transform var(--t-sheet) var(--ease); }
 }
 
@@ -4569,18 +4583,16 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   .panel-sub { display: none; }
   .panel-header-meta .meta-label { display: none; }
 
-  /* the bar: four places and one big plus, labels you can read */
-  .tabs.dock { bottom: max(10px, var(--safe-b)); width: calc(100vw - 20px); max-width: 440px; padding: 6px; border-radius: 34px; gap: 0; overflow: visible; }
   :root[data-theme="light"] .tabs.dock { background: rgba(252, 252, 250, 0.96); }
   :root[data-theme="ash"] .tabs.dock { background: rgba(46, 43, 41, 0.96); }
-  .tab { min-width: 0; min-height: 56px; gap: 4px; padding: 7px 2px 6px; font-size: 11px; font-weight: 700; border-radius: 28px; }
-  .tab .tab-icon { width: 21px; height: 21px; }
-  .tab[data-tab="campaigns"], .tab[data-tab="clients"], .tab[data-tab="sender"], .tab[data-tab="accounts"] { display: none; }
-  .tab[data-tab="today"] { order: 1; } .tab[data-tab="drafts"] { order: 2; } .dock-plus { order: 3; } .tab[data-tab="outreach"] { order: 4; } .tab[data-tab="outbox"] { order: 5; }
-  .dock-indicator { top: 6px; bottom: 6px; border-radius: 28px; }
-  .dock.no-active .dock-indicator { opacity: 0; }
-  .dock-plus { width: 54px; height: 54px; }
   .toast { bottom: calc(92px + var(--safe-b)); }
+
+  /* the sidebar shows every section without scrolling on a normal phone */
+  .sb-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; }
+  .sb-plan-tag, .sb-plan p, .sb-seat-dots, .sb-seats-label { display: none; }
+  .sb-plan-name { white-space: nowrap; }
+  .sb-group-head { padding-top: 5px; padding-bottom: 3px; }
+  .sb-nav { gap: 2px; padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
 
   /* editors come up from the bottom */
   :root[data-theme] .px-sheet { top: calc(20px + var(--safe-t)); left: 0; right: 0; bottom: 0; width: auto; border: 0; border-radius: 28px 28px 0 0; padding-bottom: calc(24px + var(--safe-b)); }

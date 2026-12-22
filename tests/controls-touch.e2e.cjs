@@ -74,7 +74,12 @@ async function phone(browser) {
   // small buttons are fully covered by the switch
   await p.tap('#sbOpenBtn'); await wait(p, 700);
   log(await p.evaluate(() => document.documentElement.classList.contains('sb-menu-open')), 'iPhone: the menu button opens the sidebar');
-  await p.keyboard.press('Escape'); await wait(p);
+  await p.touchscreen.tap(385, 420); await wait(p, 700);
+  const side = await p.evaluate(() => { const el = document.getElementById('sidebar'); return [Math.round(el.getBoundingClientRect().right), getComputedStyle(el).visibility]; });
+  log(side[0] <= 0 && side[1] === 'hidden', 'iPhone: the closed sidebar is completely off the screen', side);
+  const bar3 = await p.evaluate(() => Array.from(document.querySelectorAll('.dock .tab')).filter((t) => t.offsetWidth).map((t) => t.dataset.tab).join());
+  const inMenu = await p.evaluate(() => Array.from(document.querySelectorAll('.tab[data-tab]')).every((t) => document.querySelector(`.sb-item[data-sb-tab="${t.dataset.tab}"]`)));
+  log(bar3 === 'today,drafts,outbox' && inMenu, 'iPhone: three places in the bar, every section in the sidebar', bar3);
   await p.tap('#headMoreBtn'); await wait(p);
   log(await p.locator('.mn-item').count() > 0, 'iPhone: the header ... button opens its menu');
   await p.keyboard.press('Escape'); await wait(p);
@@ -92,6 +97,8 @@ async function phone(browser) {
   log((await D(p)).drafts.some((x) => x.scheduledDate === want), 'iPhone: Tomorrow saves the right day', want);
 
   // create sheet, composer sheet, drag down to close
+  const edge = await p.evaluate(() => [document.getElementById('mainDock').getBoundingClientRect().right, document.getElementById('dockPlusBtn').getBoundingClientRect().left, document.getElementById('dockPlusBtn').getBoundingClientRect().right]);
+  log(edge[1] >= edge[0] && edge[2] <= 393, 'iPhone: the plus sits beside the bar, on screen', edge);
   await p.tap('#dockPlusBtn'); await wait(p);
   await p.locator('.mn-item', { hasText: 'New message' }).tap(); await wait(p, 700);
   log(await p.locator('.px-sheet').count() === 1, 'iPhone: new message opens as a sheet');
