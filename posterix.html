@@ -2,7 +2,7 @@
 <html lang="en" data-theme="ash">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Posterix</title>
   <meta name="theme-color" content="#1b1a19">
   <script>
@@ -3877,6 +3877,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .sb-results-none { margin: 2px 10px; font-size: 12.5px; color: var(--ink-dim); }
 .sb-hit { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line-light, var(--line)); text-align: left; }
 .sb-hit:hover { background: var(--surface-hover); }
+.sb-hit-av svg { width: 14px; height: 14px; }
 .sb-hit-av { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 800; color: #fff; background: var(--brand-gradient); }
 .sb-hit-t { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-hit small { font-size: 11px; color: var(--ink-dim); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3925,8 +3926,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 @keyframes needIn { from { opacity: 0; transform: translateY(40px) scale(0.92); } }
 .need.leave-yes { animation: needYes 520ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards; }
 .need.leave-no  { animation: needNo 480ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards; }
-@keyframes needYes { 0% { transform: none; } 18% { transform: translateY(-6px) scale(1.02); box-shadow: 0 0 0 2px var(--success), 0 18px 40px -26px rgba(0,0,0,.5); } 100% { transform: translate(115%, -30px) rotate(9deg); opacity: 0; } }
-@keyframes needNo { 0% { transform: none; } 100% { transform: translate(-115%, 10px) rotate(-7deg); opacity: 0; } }
+@keyframes needYes { 0% { transform: translateX(var(--dx, 0px)) rotate(var(--dr, 0deg)); } 18% { transform: translate(var(--dx, 0px), -6px) rotate(var(--dr, 0deg)) scale(1.02); box-shadow: 0 0 0 2px var(--success), 0 18px 40px -26px rgba(0,0,0,.5); } 100% { transform: translate(115%, -30px) rotate(9deg); opacity: 0; } }
+@keyframes needNo { 0% { transform: translateX(var(--dx, 0px)) rotate(var(--dr, 0deg)); } 100% { transform: translate(-115%, 10px) rotate(-7deg); opacity: 0; } }
 .need-top { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink-dim); }
 .need-chip { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; font-weight: 700; letter-spacing: 0.02em; padding: 3px 8px; border-radius: 8px; color: var(--ink-muted); background: var(--surface-alt); border: 1px solid var(--line-light, var(--line)); }
 .need-kind { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink-muted); }
@@ -4106,6 +4107,427 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   .auth-gate.sweep-right .auth-liquid, .auth-gate.sweep-left .auth-liquid { animation-duration: 1ms; }
 }
 
+
+/* ==========================================================
+   CONTROLS AND HANDHELD FEEL (Dec 2026)
+   Shared numbers (also used by the design system plan):
+   type 34/28/22/17/15/13/11, spacing 4/8/12/16/24/32/48,
+   corners 8/14/20/pill, one curve, three speeds.
+   ========================================================== */
+:root {
+  --fs-34: 34px; --fs-28: 28px; --fs-22: 22px; --fs-17: 17px; --fs-15: 15px; --fs-13: 13px; --fs-11: 11px;
+  --sp-4: 4px; --sp-8: 8px; --sp-12: 12px; --sp-16: 16px; --sp-24: 24px; --sp-32: 32px; --sp-48: 48px;
+  --r-8: 8px; --r-14: 14px; --r-20: 20px; --r-pill: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-press: 120ms; --t-move: 240ms; --t-sheet: 420ms;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --panel-bg: #fbfbf8; --panel-line: rgba(18, 19, 17, 0.1); --panel-hover: rgba(18, 19, 17, 0.055);
+  --panel-shadow: 0 1px 2px rgba(30, 20, 25, 0.08), 0 24px 60px -18px rgba(60, 25, 40, 0.34);
+}
+:root[data-theme="ash"] {
+  --panel-bg: #2b2927; --panel-line: rgba(255, 255, 255, 0.1); --panel-hover: rgba(255, 255, 255, 0.065);
+  --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 28px 70px -18px rgba(0, 0, 0, 0.85);
+}
+
+/* ---------- The control you tap ---------- */
+.pk { position: relative; display: flex; width: 100%; min-width: 0; }
+.pk-native { position: absolute !important; inset: 0; width: 100% !important; height: 100%; min-height: 0 !important; opacity: 0 !important; pointer-events: none !important; margin: 0 !important; }
+.pk-trigger, .pk-trigger.select, .pk-trigger.input {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
+  background-image: none; padding-right: 10px; -webkit-appearance: none; appearance: none;
+  transition: border-color var(--t-move) var(--ease), background-color var(--t-move) var(--ease), box-shadow var(--t-move) var(--ease), transform var(--t-press) var(--ease);
+}
+.pk-trigger:active { transform: scale(0.985); }
+.pk-trigger:focus-visible, .pk-trigger.is-open { outline: none; border-color: var(--input-focus-border); box-shadow: 0 0 0 4px var(--input-focus-ring); }
+.pk-trigger:disabled { opacity: 0.55; cursor: default; }
+.pk-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pk-value.is-empty { color: var(--ink-dim); font-weight: 500; }
+.pk-chev { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--ink-muted); background: var(--panel-hover); transition: transform var(--t-move) var(--ease), background-color var(--t-move) var(--ease); }
+.pk-chev svg { width: 13px; height: 13px; }
+.pk-trigger.is-open .pk-chev { transform: rotate(180deg); color: #fff; background: var(--accent); }
+.pk-ic, .pk-av { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--r-8); }
+.pk-ic { color: var(--ink-muted); }
+.pk-ic svg { width: 17px; height: 17px; }
+.pk-ic.is-act { color: var(--accent-ink, var(--accent)); background: var(--accent-soft); }
+.pk-glyph { font-size: 14px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.pk-av { font-size: 10px; font-weight: 800; color: #fff; background: var(--brand-gradient); }
+.pk-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tone, var(--ink-dim)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--ink-dim)) 20%, transparent); }
+.pk-dot[data-tone="good"] { --tone: var(--success); }
+.pk-dot[data-tone="warn"] { --tone: var(--warn); }
+.pk-dot[data-tone="info"] { --tone: var(--info); }
+.pk-dot[data-tone="bad"] { --tone: var(--danger); }
+.pk-dot[data-tone="brand"] { --tone: var(--accent-ink, var(--accent)); }
+
+/* where the controls sit */
+.client-switcher .pk { flex: 1; width: auto; }
+.client-switcher .pk-trigger { border-radius: 999px; min-height: 38px; }
+.client-switcher .pk-trigger.is-open { box-shadow: none; }
+.drafts-filter .pk { width: auto; min-width: 200px; }
+.drafts-filter .pk-seg-wrap { min-width: 0; }
+.drafts-filter:has(.pk-seg-wrap) .filter-label { display: none; }
+.lead-detail-actions .pk { width: auto; min-width: 200px; }
+.template-row .pk { flex: 1 1 220px; width: auto; }
+.pk-date .input-date { min-width: 176px; padding-left: 8px; }
+.draft-schedule .pk { width: auto; }
+.draft-card-top .pk-seg-wrap { width: auto; }
+
+/* ---------- The panel ---------- */
+.pk-panel { position: fixed; z-index: 8000; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); background: var(--panel-bg); font-family: var(--font); }
+.pk-panel.is-pop { border-radius: var(--r-20); border: 1px solid var(--panel-line); box-shadow: var(--panel-shadow); padding: 6px; max-width: min(420px, calc(100vw - 20px)); }
+.pk-panel :focus { outline: none; }
+.pk-list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; }
+.pk-opt, .mn-item {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--r-14); cursor: pointer; text-align: left;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: transparent; user-select: none; -webkit-user-select: none;
+}
+.pk-t { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.pk-t small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: var(--ink-muted); }
+.pk-t mark { background: none; color: var(--accent-ink, var(--accent)); font-weight: 800; }
+.pk-opt.is-none { color: var(--ink-muted); }
+.pk-opt.is-active, .mn-item:hover, .mn-item:focus-visible { background: var(--panel-hover); }
+.pk-opt[aria-selected="true"] { font-weight: 750; }
+.pk-opt[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.pk-tick { flex: none; width: 18px; height: 18px; color: var(--accent-ink, var(--accent)); }
+.pk-tick svg { width: 18px; height: 18px; }
+.pk-group { padding: 12px 10px 5px; font-size: 11px; font-weight: 750; color: var(--ink-dim); }
+.pk-group:first-child { padding-top: 6px; }
+.pk-sep { height: 1px; margin: 6px 10px; background: var(--panel-line); }
+.pk-none { margin: 0; padding: 18px 12px; text-align: center; font-size: 13px; color: var(--ink-muted); }
+.pk-search { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0 12px; height: 40px; border-radius: var(--r-14); color: var(--ink-dim); background: var(--panel-hover); }
+.pk-search svg { flex: none; width: 16px; height: 16px; }
+.pk-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); }
+.pk-search input::placeholder { color: var(--ink-dim); }
+.mn { min-width: 210px; }
+.mn-list { overflow-y: auto; overscroll-behavior: contain; }
+.mn-item { transition: transform var(--t-press) var(--ease); }
+.mn-item:active { transform: scale(0.98); }
+.mn-item.is-main { color: var(--accent-ink, var(--accent)); }
+.mn-item.is-main .pk-ic { color: inherit; }
+.mn-item.is-danger, .mn-item.is-danger .pk-ic { color: var(--danger-text); }
+
+/* the same panel as a bottom sheet on phones */
+.pk-scrim, .px-sheet-scrim { position: fixed; inset: 0; background: rgba(12, 9, 11, 0.5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.pk-scrim { z-index: 7990; }
+.pk-panel.is-sheet {
+  left: 0; right: 0; bottom: 0; max-height: min(78dvh, 640px); padding: 0 10px calc(14px + var(--safe-b));
+  border-radius: 28px 28px 0 0; box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.5);
+}
+.pk-panel.is-sheet::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 60px; background: var(--panel-bg); }
+.pk-head { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 24px 4px 12px 10px; touch-action: none; cursor: grab; }
+.pk-head strong { font-size: var(--fs-17); font-weight: 800; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-x { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; border: 0; border-radius: 50%; color: var(--ink-muted); background: none; }
+.pk-x::before { content: ""; position: absolute; width: 32px; height: 32px; border-radius: 50%; background: var(--panel-hover); }
+.pk-x svg { position: relative; width: 16px; height: 16px; }
+.px-grabber { position: absolute; top: 9px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 99px; background: var(--ink-dim); opacity: 0.45; }
+.is-sheet .pk-opt, .is-sheet .mn-item { min-height: 52px; padding: 8px 12px; gap: 14px; font-size: 16px; }
+.is-sheet .pk-opt[aria-selected="true"] { background: var(--accent-soft); }
+.is-sheet .pk-opt.is-active:not([aria-selected="true"]) { background: transparent; }
+.is-sheet .pk-opt:active, .is-sheet .mn-item:active { background: var(--panel-hover); transform: scale(0.985); }
+.is-sheet .pk-ic, .is-sheet .pk-av { width: 30px; height: 30px; border-radius: 10px; }
+.is-sheet .pk-t small { font-size: 13px; }
+.is-sheet .pk-ic svg { width: 20px; height: 20px; }
+.is-sheet .pk-av { font-size: 12px; }
+.is-sheet .pk-search { height: 46px; }
+.is-sheet .pk-search input { font-size: 16px; }
+@media (min-width: 621px) and (pointer: coarse) {
+  .is-pop .pk-opt, .is-pop .mn-item { min-height: 46px; font-size: 15px; }
+}
+
+/* ---------- Segmented control ---------- */
+.pk-seg {
+  position: relative; display: flex; width: 100%; padding: 3px; border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--line);
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.pk-seg::-webkit-scrollbar { display: none; }
+.pk-thumb { position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; border-radius: 999px; background: var(--panel-bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--panel-line); transition: transform 360ms var(--ease), width 360ms var(--ease); }
+:root[data-theme="ash"] .pk-thumb { background: #413d39; }
+.pk-seg-btn {
+  position: relative; z-index: 1; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 650; white-space: nowrap; color: var(--ink-muted); background: none; transition: color var(--t-move) var(--ease), transform var(--t-press) var(--ease);
+}
+.pk-seg-btn .pk-dot { width: 7px; height: 7px; box-shadow: none; opacity: 0.55; }
+.pk-seg-btn[aria-checked="true"] { color: var(--ink); font-weight: 750; }
+.pk-seg-btn[aria-checked="true"] .pk-dot { opacity: 1; }
+.pk-seg-btn:active { transform: scale(0.95); }
+.pk-seg-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.field .pk-seg { min-height: 46px; border-radius: var(--r-14); }
+.field .pk-seg .pk-thumb, .field .pk-seg-btn { border-radius: 11px; }
+.field .pk-seg-btn { padding: 0 8px; }
+
+/* ---------- Calendar ---------- */
+.cal.is-pop { width: 316px; padding: 14px; overflow-y: auto; }
+.cal-body { overflow-y: auto; }
+.cal-quicks, .cal-times { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.cal-quicks::-webkit-scrollbar, .cal-times::-webkit-scrollbar { display: none; }
+.cal-times { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--panel-line); position: relative; }
+.cal-quick { position: relative; flex: 1 0 auto; min-height: 34px; padding: 0 11px; border: 1px solid var(--panel-line); border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); background: none; cursor: pointer; white-space: nowrap; }
+.cal-quick:hover { background: var(--panel-hover); }
+.cal-quick[aria-pressed="true"], .cal-day[aria-pressed="true"] { color: #fff !important; background: var(--accent) !important; border-color: transparent; }
+.cal-top { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
+.cal-top strong { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+.cal-nav { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; color: var(--ink); background: none; cursor: pointer; }
+.cal-nav:hover { background: var(--panel-hover); }
+.cal-nav svg { width: 18px; height: 18px; transform: rotate(90deg); }
+.cal-nav.is-next svg { transform: rotate(-90deg); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; row-gap: 2px; }
+.cal-week span { padding: 4px 0; font-size: 11px; font-weight: 700; color: var(--ink-dim); }
+.cal-day { position: relative; width: 38px; height: 38px; border: 0; border-radius: 50%; font: inherit; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); background: none; cursor: pointer; transition: transform var(--t-press) var(--ease); }
+.cal-day:hover { background: var(--panel-hover); }
+.cal-day:active { transform: scale(0.88); }
+.cal-day:focus-visible { box-shadow: 0 0 0 2px var(--focus-ring); }
+.cal-day.is-out { color: var(--ink-dim); opacity: 0.6; }
+.cal-day.is-today::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent-ink, var(--accent)); }
+.cal-day.is-today[aria-pressed="true"]::after { background: #fff; }
+.cal-foot { display: flex; justify-content: space-between; margin-top: 8px; }
+.cal-clear, .cal-done { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink-muted); background: none; cursor: pointer; }
+.cal-clear:disabled { opacity: 0.4; cursor: default; }
+.cal-done { color: #fff; background: var(--accent); }
+.is-sheet .cal-body { padding: 0 8px; }
+.is-sheet .cal-day { width: 44px; height: 44px; font-size: 16px; }
+.is-sheet .cal-quick { min-height: 44px; font-size: 14px; }
+.is-sheet .cal-nav, .is-sheet .cal-clear, .is-sheet .cal-done { min-height: 44px; min-width: 44px; }
+
+/* ---------- Actions behind ... ---------- */
+.in-more { display: none !important; }
+.more-btn { position: relative; display: grid; place-items: center; width: 38px; height: 38px; flex: none; padding: 0; border: 1px solid transparent; border-radius: 50%; color: var(--ink-muted); background: none; cursor: pointer; transition: background-color var(--t-move) var(--ease), transform var(--t-press) var(--ease); }
+.more-btn:hover, .more-btn.is-open { color: var(--ink); background: var(--panel-hover); }
+.more-btn:active { transform: scale(0.9); }
+.more-btn svg { width: 20px; height: 20px; }
+
+/* iPhone tap overlay: invisible, sits over the control so the finger lands on a native switch */
+.has-tap { position: relative; }
+.dock .has-tap { position: relative; }
+.dock .dock-plus.has-tap { position: absolute; }
+.px-tap { position: absolute; inset: 0; z-index: 3; margin: 0; opacity: 0; border-radius: inherit; overflow: hidden; cursor: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* The finger must land on the label. An iPhone switch is as big as a small button and would swallow the tap. */
+.px-tap input { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; }
+
+/* rolling numbers */
+.odo { position: relative; display: inline-block; overflow: hidden; overflow: clip; }
+.odo-size { visibility: hidden; }
+.odo-col { position: absolute; left: 0; top: 0; right: 0; animation: odoRoll 720ms var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
+.odo-col i { display: block; height: 1lh; font-style: normal; text-align: center; }
+@keyframes odoRoll { from { transform: translateY(calc(var(--from) * -1lh)); } to { transform: translateY(calc(var(--to) * -1lh)); } }
+
+/* a yes */
+.px-burst { position: fixed; z-index: 8500; width: 0; height: 0; pointer-events: none; }
+.px-burst i { position: absolute; width: 10px; height: 10px; }
+.btn.is-folding, .need-btn.is-folding { min-width: 0 !important; flex: none !important; padding: 0 !important; justify-content: center; border-radius: 999px; color: #1b1a19 !important; background: #c8de72 !important; border-color: transparent !important; transition: width 320ms var(--ease), background-color 200ms ease; margin-inline: auto; overflow: hidden; }
+.is-folding svg { width: 20px; height: 20px; animation: tickIn 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both; }
+@keyframes tickIn { from { transform: scale(0.2) rotate(-30deg); opacity: 0; } }
+
+/* chart scrubbing */
+.line-chart, .bar-chart { touch-action: pan-y; }
+.scrub { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity var(--t-press) ease; }
+.scrub.is-on { opacity: 1; }
+.scrub-line { position: absolute; top: 6px; bottom: 24px; width: 2px; margin-left: -1px; border-radius: 2px; background: linear-gradient(transparent, var(--chart-line)); opacity: 0.45; }
+.scrub-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--chart-line); border: 3px solid var(--panel-bg); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+.scrub-tip { position: absolute; top: -8px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 750; white-space: nowrap; color: var(--ink-inverse); background: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* needs-you card under the finger */
+.need.is-top { touch-action: pan-y; }
+.need.is-dragging { transition: none; cursor: grabbing; }
+.need-stamp { position: absolute; top: 14px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 800; opacity: 0; pointer-events: none; z-index: 2; }
+.need-stamp.is-yes { left: 14px; color: #1b1a19; background: #c8de72; }
+.need-stamp.is-no { right: 14px; color: #fff; background: #57534d; }
+
+/* parts that only show on touch layouts */
+.dock-plus, .head-more, .greet-hero, .greet-mark { display: none; }
+
+/* ---------- iPad and phone: one-row header, editors as sheets ---------- */
+@media (max-width: 1099.98px) {
+  .app { padding-top: calc(12px + var(--safe-t)); }
+  .app-header { top: calc(8px + var(--safe-t)); flex-wrap: nowrap; gap: 10px; min-height: 60px; }
+  .app-header .sb-open { margin-right: 0; }
+  .brand-context, .top-actions { display: none; }
+  .app-header .brand { order: 0; }
+  .header-actions { order: 1; display: flex; flex-wrap: nowrap; flex: 1; justify-content: flex-end; min-width: 0; }
+  .client-switcher { flex: 0 1 230px; order: 0; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .client-switcher:focus-within { background: none; box-shadow: none; }
+  .client-switcher-label { display: none; }
+  .client-switcher .pk-trigger { min-height: 44px; min-width: 0; border-color: var(--line); background: var(--surface-alt); font-size: 13px; }
+  .sb-open, .head-more { width: 44px; height: 44px; }
+  .head-more { display: grid; place-items: center; flex: none; padding: 0; border-radius: 14px; color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line); }
+  .head-more svg { width: 20px; height: 20px; }
+  .dock-plus {
+    display: grid; place-items: center; position: absolute; left: calc(100% + 10px); top: 50%; width: 58px; height: 58px; margin: -29px 0 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer; z-index: 2;
+    color: #fff; background: var(--brand-gradient); box-shadow: 0 10px 22px -10px rgba(163, 21, 79, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.28); transition: transform var(--t-press) var(--ease);
+  }
+  .dock-plus svg { width: 22px; height: 22px; transition: transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .dock-plus.is-open svg { transform: rotate(135deg); }
+  .dock-plus:active { transform: scale(0.88); }
+
+  /* The bar holds the three everyday places, with one round plus beside it.
+     Every other section, including any added later, lives in the sidebar. */
+  .tabs.dock { bottom: max(14px, var(--safe-b)); left: calc(50% - 34px); width: min(288px, calc(100vw - 108px)); max-width: none; padding: 5px; border-radius: 999px; gap: 0; overflow: visible; }
+  .dock .tab { flex: 1 1 0; width: auto; min-width: 0; min-height: 52px; gap: 3px; padding: 6px 2px 5px; font-size: 11px; font-weight: 700; border-radius: 999px; }
+  .dock .tab .tab-icon { width: 21px; height: 21px; }
+  .dock .tab:not([data-tab="today"], [data-tab="drafts"], [data-tab="outbox"]) { display: none; }
+  .dock-indicator { top: 5px; bottom: 5px; border-radius: 999px; }
+  .dock.no-active .dock-indicator { opacity: 0; }
+
+  /* The sidebar: fully gone when closed, one smooth slide in and out. No live blur while it moves. */
+  :root[data-theme] .sidebar { background: var(--panel-bg); -webkit-backdrop-filter: none; backdrop-filter: none; will-change: transform; transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 300ms; }
+  html.sb-menu-open .sidebar { transition: transform var(--t-sheet) var(--ease), visibility 0s; }
+  .sb-scrim { background: rgba(10, 8, 10, 0.55); -webkit-backdrop-filter: none; backdrop-filter: none; transition: opacity 300ms ease; }
+
+  /* list first; tapping a row brings its editor up over the page */
+  .lead-detail-card:not(.px-sheet), .client-detail-card:not(.px-sheet) { display: none; }
+  :root[data-theme] .px-sheet {
+    position: fixed; z-index: 130; top: 12px; right: 12px; bottom: 12px; left: auto; width: min(560px, calc(100vw - 80px)); margin: 0; overflow-y: auto; overscroll-behavior: contain; animation: none;
+    border-radius: 28px; border: 1px solid var(--panel-line); background: var(--panel-bg); box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .px-sheet-scrim { z-index: 125; }
+  .px-sheet-bar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: flex-end; align-items: center; height: 64px; margin-bottom: -64px; padding: 6px 16px 0; pointer-events: none; }
+  .px-sheet-bar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--panel-bg) 72%, transparent); opacity: 0; transition: opacity var(--t-move) var(--ease); }
+  .px-sheet-bar.is-scrolled::before { opacity: 1; }
+  .px-sheet-bar .px-grabber { display: none; }
+  .px-sheet-done { position: relative; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 750; color: var(--accent-ink, var(--accent)); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--panel-bg); cursor: pointer; pointer-events: auto; }
+  .px-sheet .card-header { padding-top: 18px; padding-right: 104px; border-bottom: 0; }
+  .px-sheet #closeOutboxComposerBtn { display: none; }
+  .px-sheet .field:has(.pk-seg) { grid-column: 1 / -1; }
+  .px-sheet .form-grid { grid-auto-flow: dense; }
+  .px-sheet .card-header h3 { font-size: var(--fs-22); }
+  html.px-sheet-open { overflow: hidden; }
+  html.px-sheet-open .tabs.dock, html.sb-menu-open .tabs.dock { transform: translate(-50%, calc(100% + 40px)); }
+  .tabs.dock { transition: transform var(--t-sheet) var(--ease); }
+}
+
+/* ---------- Touch: things press down under the finger and spring back ---------- */
+@media (hover: none) and (pointer: coarse) {
+  .btn, .kpi, .lead-card, .client-card, .lead-filter, .need-btn, .greet-btn, .sb-item, .sb-open, .head-more, .bar { transition: transform 360ms cubic-bezier(0.34, 1.5, 0.64, 1), background-color var(--t-move) ease, border-color var(--t-move) ease; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .btn:active, .need-btn:active, .greet-btn:active, .lead-filter:active { transform: scale(0.94); transition-duration: var(--t-press); }
+  .kpi:active, .lead-card:active, .client-card:active { transform: scale(0.97); transition-duration: var(--t-press); }
+  .sb-open:active, .head-more:active { transform: scale(0.9); transition-duration: var(--t-press); }
+  .draft-card, .outbox-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: transform 360ms var(--ease); }
+  .draft-card.is-held, .outbox-card.is-held { transform: scale(0.98); }
+  .btn, .btn-sm, .seg-btn, .lead-filter, .need-btn, .greet-btn { min-height: 44px; }
+  .more-btn { width: 44px; height: 44px; }
+  .pk-seg-btn { min-height: 40px; }
+  /* anything under 16px makes iPhone zoom the whole page when you tap a field */
+  .input, .textarea, .sb-search input, .auth-field input { font-size: 16px !important; }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 620px) {
+  :root { --hdr: 58px; }
+  .app { padding: calc(8px + var(--safe-t)) 14px calc(120px + var(--safe-b)); }
+  .app-header { top: calc(6px + var(--safe-t)); height: var(--hdr); min-height: 0; margin: 0 -4px 20px; padding: 6px 7px; border-radius: 22px; }
+  .app-header.is-scrolled { padding: 6px 7px; }
+  .app-header .brand { margin-right: auto; }
+  :root[data-theme] .brand-ash > span { display: none; }
+  .header-actions .client-switcher:first-child { display: none; }
+  .client-switcher { flex: 0 1 210px; }
+  .notice-banner { display: none; }
+  .panel-header-meta #openSenderQueueBtn { display: none; }
+
+  /* section titles */
+  .panel-header { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 4px 16px; }
+  .panel-header > div:first-child { flex: 1 1 0; min-width: 0; }
+  .panel-header .eyebrow { display: none; }
+  .panel-header h2 { font-size: var(--fs-34) !important; line-height: 1.05; }
+  .panel-sub { display: none; }
+  .panel-header-meta .meta-label { display: none; }
+
+  :root[data-theme="light"] .tabs.dock { background: rgba(252, 252, 250, 0.96); }
+  :root[data-theme="ash"] .tabs.dock { background: rgba(46, 43, 41, 0.96); }
+  .toast { bottom: calc(92px + var(--safe-b)); }
+
+  /* the sidebar shows every section without scrolling on a normal phone */
+  .sb-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; }
+  .sb-plan-tag, .sb-plan p, .sb-seat-dots, .sb-seats-label { display: none; }
+  .sb-plan-name { white-space: nowrap; }
+  .sb-group-head { padding-top: 5px; padding-bottom: 3px; }
+  .sb-nav { gap: 2px; padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+
+  /* editors come up from the bottom */
+  :root[data-theme] .px-sheet { top: calc(20px + var(--safe-t)); left: 0; right: 0; bottom: 0; width: auto; border: 0; border-radius: 28px 28px 0 0; padding-bottom: calc(24px + var(--safe-b)); }
+  .px-sheet-bar { touch-action: none; pointer-events: auto; padding: 14px 12px 0 18px; }
+  .px-sheet .card-header { padding: 24px 18px 14px; }
+  .px-sheet .card-header h3 { padding-right: 88px; }
+  .px-sheet-bar .px-grabber { display: block; }
+
+  /* cards */
+  .outbox-card-top, .draft-card-top { margin-bottom: 10px; }
+  .draft-card-top > div:last-child, .draft-card-top .pk-seg-wrap { width: 100%; }
+  .draft-card-top .pk-seg-btn { padding: 0 6px; font-size: 13px; }
+  .draft-card-top .pk-seg-btn .pk-dot, .draft-card-meta .status-badge { display: none; }
+  .outbox-footer { flex-direction: column; align-items: stretch; }
+  .outbox-actions, .draft-actions { flex-wrap: nowrap; gap: 8px; }
+  .outbox-actions .btn, .draft-actions .btn { flex: 1 1 0; }
+  .outbox-actions .more-btn, .draft-actions .more-btn { margin-left: auto; }
+  .draft-footer { align-items: stretch; }
+  .draft-schedule { justify-content: space-between; }
+  .drafts-filter, .drafts-filter .pk, .lead-detail-actions .pk { width: 100%; }
+  .card-header { flex-wrap: wrap; }
+  .card-header > .drafts-filter, .card-header > .lead-detail-actions { width: 100%; }
+  .outreach-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; }
+  .outreach-filters::-webkit-scrollbar { display: none; }
+  .outreach-filters .lead-filter { flex: none; }
+  .kpi-label, .kpi-foot { font-size: 13px; }
+  .kpi-value { font-size: 34px; }
+
+  /* Today opens on the one number that matters */
+  #tab-today .panel-header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+  .console, .console-grid, .kpi-row { gap: 12px; }
+  #tab-today .console { display: flex; flex-direction: column; }
+  #tab-today .console-grid { display: contents; }
+  #tab-today .needs-card { order: 1; }
+  #tab-today .kpi-row { order: 2; }
+  #tab-today .console-grid > .card:not(.needs-card) { order: 3; }
+  .greet {
+    order: 0; display: block; margin: calc(-28px - var(--hdr) - var(--safe-t)) -14px 0; padding: calc(var(--hdr) + var(--safe-t) + 26px) 20px 22px; border: 0; border-radius: 0 0 34px 34px;
+    background: radial-gradient(90% 60% at 82% 38%, #d23a76 0%, transparent 70%), linear-gradient(170deg, #b3195a 0%, #a3154f 40%, #6e0c35 100%);
+    box-shadow: 0 30px 50px -36px rgba(110, 12, 53, 0.9);
+  }
+  .greet::after { display: none; }
+  .greet-title, .greet-ring, .greet-actions > .greet-btn { display: none; }
+  .greet-hero { display: flex; }
+  .greet-kicker { font-size: 13px; }
+  .greet-big { display: flex; align-items: flex-end; gap: 10px; margin: 14px 0 6px; color: #fff; }
+  .greet-count { font-size: 118px; font-weight: 800; line-height: 0.86; letter-spacing: -0.07em; font-variant-numeric: tabular-nums; }
+  .greet-count .odo { padding-right: 0.06em; }
+  .greet-words { font-size: 28px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; padding-bottom: 4px; }
+  .greet-big.is-clear .greet-count { display: none; }
+  .greet-big.is-clear .greet-words { font-size: 46px; padding: 34px 0 18px; }
+  .greet-sub { font-size: 15px; max-width: 21ch; min-height: 2.8em; line-height: 1.4; }
+  .greet-hero-actions { display: flex; gap: 8px; width: 100%; margin-top: 16px; }
+  .greet-hero-actions .greet-btn { display: inline-flex; align-items: center; justify-content: center; flex: 1; min-height: 50px; font-size: 15px; }
+  .greet-actions { margin-top: 0; }
+  .greet-mark { display: block; position: absolute; z-index: 0; right: -48px; top: calc(var(--hdr) + var(--safe-t) - 14px); width: 216px; height: 216px; pointer-events: none; transform: rotate(8deg); filter: drop-shadow(0 26px 26px rgba(70, 5, 33, 0.5)); }
+  .greet-mark svg { width: 100%; height: 100%; animation: markFloat 7s ease-in-out infinite alternate; }
+  .panel.reveal .greet-mark { animation: markIn 820ms cubic-bezier(0.22, 1.3, 0.36, 1) both; }
+  .panel.reveal .greet { animation: none; }
+  .greet-copy, .greet-stats { position: relative; z-index: 1; }
+  .greet-stats { gap: 8px; margin-top: 16px; }
+  .greet-stat { flex: 1; gap: 0; padding: 11px 13px 10px; border-radius: 18px; background: rgba(255, 255, 255, 0.13); }
+  .greet-stat-value { font-size: 24px; line-height: 1.15; }
+  .greet-stat-label { font-size: 11px; color: rgba(255, 255, 255, 0.86); white-space: nowrap; }
+
+  /* over the hero the header is part of it; it turns to glass as soon as you scroll */
+  html[data-tab="today"] .app-header:not(.is-scrolled) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-tab="today"] .app-header:not(.is-scrolled) .sb-open, html[data-tab="today"] .app-header:not(.is-scrolled) .head-more, html[data-tab="today"] .app-header:not(.is-scrolled) .pk-trigger { color: #fff; background: rgba(255, 255, 255, 0.15); border-color: transparent; }
+  html[data-tab="today"] .app-header:not(.is-scrolled) .pk-chev { color: #fff; background: rgba(255, 255, 255, 0.16); }
+  html[data-tab="today"] .app-header:not(.is-scrolled) .pk-av { background: rgba(255, 255, 255, 0.92); color: #8a1143; }
+  html[data-tab="today"] .app-header:not(.is-scrolled) .brand { opacity: 0; }
+  html[data-tab="today"] .app-header:not(.is-scrolled) .sb-open-dot { background: #c8de72; border-color: #a3154f; }
+}
+@media (max-width: 390px) {
+  .tab { font-size: 11px; }
+  .greet-count { font-size: 104px; }
+  .greet-mark { width: 200px; height: 200px; }
+}
+@keyframes markIn { from { transform: translate(90px, -50px) rotate(38deg) scale(0.7); opacity: 0; } }
+@keyframes markFloat { from { transform: translateY(-4px) rotate(-1.5deg); } to { transform: translateY(8px) rotate(2deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-thumb, .pk-chev, .pk-trigger, .tabs.dock { transition: none !important; }
+  .greet-mark, .greet-mark svg, .odo-col { animation: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pk-scrim, .px-sheet-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 </style>
 </head>
 <body>
@@ -4169,6 +4591,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
             <span class="action-label">Export</span>
           </button>
         </div>
+        <button class="head-more" id="headMoreBtn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false"></button>
         <input type="file" id="importInput" accept="application/json,.json" hidden>
       </div>
     </header>
@@ -4183,6 +4606,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
         <span class="tab-label">Drafts</span>
       </button>
+      <button class="dock-plus" id="dockPlusBtn" type="button" aria-label="Create something new" aria-haspopup="menu" aria-expanded="false"></button>
       <button class="tab" data-tab="outreach" type="button" role="tab" aria-controls="tab-outreach" aria-selected="false" tabindex="-1">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
         <span class="tab-label">Outreach</span>
@@ -4232,10 +4656,16 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         <!-- Console: headline numbers, then charts, then the to-do panels -->
         <div class="console">
           <section class="greet" aria-labelledby="greetTitle">
+            <div class="greet-mark" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="pxHeroClip"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath><linearGradient id="pxHeroBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f6cfde"/></linearGradient></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="url(#pxHeroBody)"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#eaa3bf" clip-path="url(#pxHeroClip)"/><circle cx="62" cy="30" r="4" fill="#6b8420"/></svg></div>
             <div class="greet-copy">
               <p class="greet-kicker"><span class="greet-dot" aria-hidden="true"></span><span id="greetHello">Good morning</span></p>
+              <p class="greet-hero greet-big is-clear" id="greetBig"><span class="greet-count" id="greetCount">0</span><span class="greet-words" id="greetWords">All clear</span></p>
               <h3 class="greet-title" id="greetTitle">Here's your day</h3>
               <p class="greet-sub" id="greetSub">Nothing is waiting on you right now.</p>
+              <div class="greet-hero greet-hero-actions">
+                <button class="greet-btn greet-btn-solid" id="greetReviewBtn" type="button">Review now</button>
+                <button class="greet-btn" type="button" data-go-tab="drafts">New draft</button>
+              </div>
               <div class="greet-actions">
                 <button class="greet-btn greet-btn-solid" type="button" data-go-tab="outbox">Open approvals <span aria-hidden="true">&rarr;</span></button>
                 <button class="greet-btn" type="button" data-go-tab="outreach">Open pipeline</button>
@@ -5418,6 +5848,855 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   </div>
 
   <script>
+/* ==========================================================
+   Posterix controls: custom dropdowns, date pickers, suggestions,
+   menus, sheets and touch feedback, shared by phone, iPad and desktop.
+
+   The native <select> / <input type="date"> stays in the page as the
+   source of truth: app code keeps reading and setting .value and
+   listening for "change". This layer only replaces what people see.
+   ========================================================== */
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const phoneMq = window.matchMedia('(max-width: 620px)');
+  const touchLayoutMq = window.matchMedia('(max-width: 1099.98px)');
+  const reduceMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isPhone = () => phoneMq.matches;
+  const calm = () => reduceMq.matches;
+  let seq = 0;
+  const nextId = (p) => p + (++seq);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const svg = (inner, weight) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${weight || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+
+  const ICON = {
+    chevron: svg('<path d="m6 9 6 6 6-6"/>'),
+    check: svg('<path d="M20 6 9 17l-5-5"/>', 2.6),
+    close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+    search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    link: svg('<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>'),
+    calendar: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/>'),
+    clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+    more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>',
+    copy: svg('<rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 1"/>'),
+    edit: svg('<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+    trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'),
+    back: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
+    send: svg('<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'),
+    open: svg('<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/>'),
+    mail: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>'),
+    alert: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 16h.01"/>'),
+    stop: svg('<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+    reply: svg('<path d="M9 17 4 12l5-5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>')
+  };
+  const LETTER = (t) => `<span class="pk-glyph">${t}</span>`;
+  const PLATFORM = [
+    [/linkedin/i, LETTER('in')],
+    [/instagram/i, svg('<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.6 7.4h.01"/>')],
+    [/facebook/i, LETTER('f')],
+    [/tiktok/i, svg('<path d="M13.5 4v11a3.5 3.5 0 1 1-3.5-3.5"/><path d="M13.5 4c.3 2.8 2.2 4.6 5 4.8"/>')],
+    [/youtube/i, svg('<rect x="3" y="6" width="18" height="12" rx="4"/><path d="m10.5 9.5 4 2.5-4 2.5z"/>')],
+    [/threads/i, LETTER('@')],
+    [/bluesky/i, svg('<path d="M12 11C10.500 8 7 5 4.500 5c-1.500 3 0 8 3.500 8-3 .5-3 4 0 5 2 .5 3.400-1.600 4-4 .6 2.400 2 4.500 4 4 3-1 3-4.500 0-5 3.500 0 5-5 3.500-8C17 5 13.500 8 12 11Z"/>')],
+    [/pinterest/i, LETTER('P')],
+    [/email|gmail|outlook/i, ICON.mail],
+    [/^x\b|twitter/i, svg('<path d="M5 5l14 14M19 5 5 19"/>', 2.4)],
+    [/multiple/i, svg('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>')]
+  ];
+  const platformIcon = (text) => { const m = PLATFORM.find(([re]) => re.test(text)); return m ? m[1] : ICON.more; };
+  const TONE = {
+    all: 'none', review: 'warn', keep: 'good', edit: 'info', skip: 'off',
+    draft: 'off', approved: 'good', sending: 'info', failed: 'bad', sent: 'good', followup: 'warn',
+    new: 'info', warm: 'warn', replied: 'brand', won: 'good', lost: 'off',
+    planning: 'off', live: 'good', paused: 'warn', done: 'info',
+    briefed: 'info', in_review: 'warn', changes: 'bad', submitted: 'warn', posted: 'info', paid: 'good', rejected: 'bad', planned: 'off', ended: 'off'
+  };
+  const dot = (v) => `<span class="pk-dot" data-tone="${TONE[v] || 'off'}"></span>`;
+  const initials = (t) => String(t || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
+  const avatar = (t) => `<span class="pk-av">${esc(initials(t))}</span>`;
+
+  /* ---------- Touch feedback ----------
+     Android: the Vibration API.
+     iPhone: Safari has no vibration API. The one thing that taps the Taptic
+     Engine is a real finger tap on a native switch (iOS 17.4 and later), so on
+     iPhone a transparent switch label sits on top of each main control. iOS 26.5
+     stopped the older trick of clicking the switch from code, which is why the
+     label has to be under the finger. iPads have no Taptic Engine. */
+  const HOSTS = '.dock .tab, .dock-plus, .sb-open, .head-more, .pk-trigger, .pk-opt, .pk-seg-btn, .cal-day, .cal-quick, .seg-btn, .need-btn, .mn-item, .more-btn, .btn-primary, .btn-secondary, .greet-btn, .lead-card, .client-card, .lead-filter, .kpi, .sb-item, .bar, .px-sheet-done';
+  const ua = navigator.userAgent || '';
+  const isIPhone = /iPhone|iPod/.test(ua) && 'switch' in HTMLInputElement.prototype;
+  const canVibrate = typeof navigator.vibrate === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  let hapticsOn = true;
+  try { hapticsOn = localStorage.getItem('posterix-haptics') !== 'off'; } catch (e) { /* ignore */ }
+  const BUZZ = { tick: 8, press: 14, success: [14, 50, 24], warn: [28, 40, 28] };
+  function buzz(kind) {
+    if (!hapticsOn || !canVibrate) return;
+    try { navigator.vibrate(BUZZ[kind] || BUZZ.tick); } catch (e) { /* ignore */ }
+  }
+  function addTap(host) {
+    // Links and submit buttons keep their own default action, so they get no overlay.
+    if (host.tagName === 'A' || (host.tagName === 'BUTTON' && host.type === 'submit')) return;
+    if (host.querySelector(':scope > .px-tap')) return;
+    const label = document.createElement('label');
+    label.className = 'px-tap';
+    label.setAttribute('aria-hidden', 'true');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    input.tabIndex = -1;
+    input.addEventListener('click', (e) => e.stopPropagation()); // the label's own click already reaches the button
+    input.addEventListener('change', (e) => e.stopPropagation());
+    label.appendChild(input);
+    host.classList.add('has-tap');
+    host.appendChild(label);
+  }
+  function tapAll(scope) {
+    if (!isIPhone || !hapticsOn) return;
+    if (scope.matches && scope.matches(HOSTS)) addTap(scope);
+    if (scope.querySelectorAll) scope.querySelectorAll(HOSTS).forEach(addTap);
+  }
+  function setHaptics(on) {
+    hapticsOn = !!on;
+    try { localStorage.setItem('posterix-haptics', on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+    if (on) { tapAll(document.body); buzz('success'); } else document.querySelectorAll('.px-tap').forEach((el) => el.remove());
+  }
+  document.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest && e.target.closest(HOSTS)) buzz('tick'); }, true);
+  // Safari only shows :active (the press-down) once the page listens for touches.
+  document.addEventListener('touchstart', () => {}, { passive: true });
+
+  /* ---------- Drag a sheet down to close it ---------- */
+  function dragToClose(handle, sheet, scrim, close) {
+    let id = null, y0 = 0, dy = 0, t0 = 0;
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button:not(.px-grab), input, a')) return;
+      id = e.pointerId; y0 = e.clientY; dy = 0; t0 = performance.now();
+      try { handle.setPointerCapture(id); } catch (err) { /* ignore */ }
+      sheet.style.transition = 'none';
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      const raw = e.clientY - y0;
+      dy = raw > 0 ? raw : raw * 0.18; // a little give upwards
+      sheet.style.transform = `translateY(${dy}px)`;
+      if (scrim) scrim.style.opacity = String(Math.max(0, 1 - dy / (sheet.offsetHeight || 400)));
+    });
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      const speed = dy / Math.max(1, performance.now() - t0);
+      if (dy > Math.min(140, sheet.offsetHeight * 0.3) || (speed > 0.55 && dy > 24)) { close(dy); return; }
+      sheet.style.transition = `transform 320ms ${EASE}`;
+      sheet.style.transform = '';
+      if (scrim) scrim.style.opacity = '';
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  /* ---------- The floating panel every control opens ----------
+     Phone: a bottom sheet. iPad and desktop: a panel that grows out of the control. */
+  let live = null;
+  function closePanel(opts) {
+    if (!live) return;
+    const me = live; live = null;
+    const o = opts || {};
+    document.removeEventListener('pointerdown', me.outside, true);
+    window.removeEventListener('scroll', me.place, true);
+    window.removeEventListener('resize', me.place);
+    if (me.anchor) { me.anchor.setAttribute('aria-expanded', 'false'); me.anchor.classList.remove('is-open'); }
+    if (me.onClose) me.onClose();
+    if (o.focus !== false && me.anchor && me.anchor.isConnected && me.returnFocus !== false) me.anchor.focus({ preventScroll: true });
+    let done = false;
+    const gone = () => { if (done) return; done = true; me.el.remove(); if (me.scrim) me.scrim.remove(); };
+    if (calm()) { gone(); return; }
+    me.el.style.pointerEvents = 'none';
+    if (me.scrim) { me.scrim.style.pointerEvents = 'none'; me.scrim.animate([{ opacity: getComputedStyle(me.scrim).opacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); }
+    const from = o.from || 0;
+    const anim = me.sheet
+      ? me.el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(105%)' }], { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.8, 0.4)', fill: 'forwards' })
+      : me.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' });
+    anim.finished.then(gone, gone);
+    setTimeout(gone, 400); // animations pause in a hidden tab
+  }
+  function openPanel(o) {
+    closePanel({ focus: false });
+    const sheet = isPhone() && !o.forcePopover;
+    const el = document.createElement('div');
+    el.className = 'pk-panel ' + (sheet ? 'is-sheet' : 'is-pop') + (o.className ? ' ' + o.className : '');
+    let scrim = null;
+    if (sheet) {
+      scrim = document.createElement('div');
+      scrim.className = 'pk-scrim';
+      document.body.appendChild(scrim);
+      const head = document.createElement('div');
+      head.className = 'pk-head';
+      head.innerHTML = `<span class="px-grabber" aria-hidden="true"></span><strong>${esc(o.title || 'Choose')}</strong><button type="button" class="pk-x" aria-label="Close">${ICON.close}</button>`;
+      head.querySelector('.pk-x').addEventListener('click', () => closePanel());
+      el.appendChild(head);
+    }
+    o.build(el);
+    document.body.appendChild(el);
+
+    const place = () => {
+      if (sheet || !live) return;
+      // A teammate's change can redraw the list underneath: hold on to the same card's new button, or just stay put.
+      if (o.anchor && !o.anchor.isConnected) {
+        const again = o.refind && o.refind();
+        if (!again) return;
+        o.anchor = again;
+        if (live.el === el) { live.anchor = again; again.setAttribute('aria-expanded', 'true'); again.classList.add('is-open'); }
+      }
+      const r = o.point ? { left: o.point.x, right: o.point.x, top: o.point.y, bottom: o.point.y, width: 0 } : o.anchor.getBoundingClientRect();
+      if (!o.point && (r.bottom < 0 || r.top > innerHeight || (!r.width && !r.height))) { closePanel({ focus: false }); return; }
+      const gap = 6, edge = 10;
+      el.style.minWidth = o.fit === false ? '' : Math.min(Math.max(r.width, 208), innerWidth - edge * 2) + 'px';
+      el.style.maxHeight = '';
+      const h = el.scrollHeight + 2, below = innerHeight - r.bottom - gap - edge, above = r.top - gap - edge;
+      const up = below < Math.min(h, 280) && above > below;
+      el.style.maxHeight = Math.max(140, Math.min(o.maxHeight || 420, up ? above : below)) + 'px';
+      const w = el.offsetWidth, hh = el.offsetHeight;
+      let left = o.align === 'end' ? r.right - w : r.left;
+      left = Math.max(edge, Math.min(left, innerWidth - w - edge));
+      el.style.left = left + 'px';
+      el.style.top = (up ? r.top - gap - hh : r.bottom + gap) + 'px';
+      el.style.transformOrigin = `${Math.max(0, Math.min(w, (o.align === 'end' ? r.right : r.left) - left + 18))}px ${up ? '100%' : '0'}`;
+    };
+    const onScroll = (e) => { if (!e || !(e.target instanceof Node) || !el.contains(e.target)) place(); };
+    // After a long press the finger is still down: wait for it to lift before a tap can close the panel.
+    let armed = !o.fromHold;
+    if (!armed) window.addEventListener('pointerup', () => setTimeout(() => { armed = true; }, 80), { once: true, capture: true });
+    const outside = (e) => {
+      if (!armed || el.contains(e.target) || (o.anchor && o.anchor.contains(e.target)) || (o.keepOpenFor && o.keepOpenFor.contains(e.target))) return;
+      if (!sheet) closePanel({ focus: false });
+    };
+    live = { el, scrim, sheet, anchor: o.anchor, onClose: o.onClose, returnFocus: o.returnFocus, place: onScroll, outside };
+    if (o.anchor) { o.anchor.setAttribute('aria-expanded', 'true'); o.anchor.classList.add('is-open'); }
+    if (scrim) {
+      scrim.addEventListener('click', () => { if (armed) closePanel(); });
+      dragToClose(el.querySelector('.pk-head'), el, scrim, (from) => closePanel({ from }));
+    } else {
+      window.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', onScroll);
+    }
+    document.addEventListener('pointerdown', outside, true);
+    place();
+    if (!calm()) {
+      if (sheet) {
+        scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+        el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 420, easing: EASE });
+      } else el.animate([{ opacity: 0, transform: 'scale(0.94) translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+    }
+    return { el, sheet, place };
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && live) { e.preventDefault(); e.stopPropagation(); closePanel(); return; }
+    if (e.key === 'Escape' && openSheets.length) { e.preventDefault(); e.stopPropagation(); closeSheet(); }
+  }, true);
+
+  /* ---------- Shared: keep a native control and its stand-in in step ---------- */
+  function labelText(ctl) {
+    if (ctl.dataset.pkLabel) return ctl.dataset.pkLabel;
+    const l = ctl.labels && ctl.labels[0];
+    if (l) { const s = l.querySelector('span'); const t = (s || l).textContent.replace(/\*/g, '').trim(); if (t) return t; }
+    return ctl.getAttribute('aria-label') || '';
+  }
+  function mirror(ctl, props, sync) {
+    const proto = Object.getPrototypeOf(ctl);
+    props.forEach((p) => {
+      const d = Object.getOwnPropertyDescriptor(proto, p);
+      Object.defineProperty(ctl, p, { configurable: true, enumerable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); sync(); } });
+    });
+    ctl.addEventListener('change', sync);
+  }
+  function commit(ctl, value) {
+    const before = ctl.value;
+    ctl.value = value;
+    if (before === ctl.value) return;
+    ctl.dispatchEvent(new Event('input', { bubbles: true }));
+    ctl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function wrapNative(ctl) {
+    const wrap = document.createElement('span');
+    wrap.className = 'pk';
+    ctl.parentNode.insertBefore(wrap, ctl);
+    wrap.appendChild(ctl);
+    ctl.classList.add('pk-native');
+    ctl.tabIndex = -1;
+    ctl.setAttribute('aria-hidden', 'true');
+    return wrap;
+  }
+  // A tap on a field's label lands on the stand-in, never on the hidden native control.
+  document.addEventListener('click', (e) => {
+    const l = e.target.closest && e.target.closest('label');
+    if (!l || l.classList.contains('px-tap') || e.target.closest('.pk')) return;
+    const stand = l.control && l.control._pk;
+    if (stand) { e.preventDefault(); stand.focus(); }
+  });
+
+  /* ---------- 1. Select and combobox ---------- */
+  const STATUS_SELECT = '#draftStatusFilter, #outboxStatusFilter, #campaignStatusInput, #leadStageInput, .draft-status-select, [data-item-field="status"]';
+  const PLATFORM_SELECT = '#outboxChannelSelect, #accountPlatformSelect, #clientPlatformInput, #postingPlatformSelect';
+  const PEOPLE_SELECT = '#globalClientSelect, #campaignClientInput, #globalWorkspaceSelect';
+  const SEGMENTED = '#draftStatusFilter, #leadStageInput, #campaignTypeInput, #campaignStatusInput, .draft-status-select';
+  function optionIcon(select, opt) {
+    const v = opt.value, t = opt.textContent.trim();
+    if (v === '__new') return `<span class="pk-ic is-act">${ICON.plus}</span>`;
+    if (v === '__join') return `<span class="pk-ic is-act">${ICON.link}</span>`;
+    if (select.matches(STATUS_SELECT)) return TONE[v] === 'none' ? '' : dot(v);
+    if (!v || v === '0') return '';
+    if (select.matches(PLATFORM_SELECT)) return `<span class="pk-ic">${platformIcon(t)}</span>`;
+    if (select.matches(PEOPLE_SELECT)) return avatar(t);
+    if (select.id === 'outboxFollowUpSelect') return `<span class="pk-ic">${ICON.clock}</span>`;
+    return '';
+  }
+  const cleanText = (t) => t.trim().replace(/^\+\s*/, '');
+  // "Threads (needs Zernio key)" reads better as a name with a quiet note beside it.
+  function splitNote(select, text) {
+    const m = select.id === 'postingPlatformSelect' && /^(.*?)\s*\(((?:free|via|needs|paid|off)[^)]*)\)$/.exec(text);
+    return m ? [m[1], m[2]] : [text, ''];
+  }
+  function bold(text, q) {
+    const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+    return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+  }
+
+  function openSelect(select, trigger) {
+    const all = [];
+    Array.from(select.children).forEach((node) => {
+      if (node.tagName === 'OPTGROUP') { all.push({ group: node.label }); Array.from(node.children).forEach((o) => all.push({ o })); } else all.push({ o: node });
+    });
+    const count = all.filter((x) => x.o).length;
+    const searchable = count > 8;
+    const listId = nextId('pklist');
+    let rows = [], active = -1, list, input;
+    const panel = openPanel({
+      anchor: trigger,
+      title: labelText(select) || 'Choose',
+      onClose: () => trigger.removeAttribute('aria-activedescendant'),
+      build(el) {
+        if (searchable) {
+          const box = document.createElement('label');
+          box.className = 'pk-search';
+          box.innerHTML = `${ICON.search}<input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type to find" aria-label="Search ${esc(labelText(select))}">`;
+          input = box.querySelector('input');
+          el.appendChild(box);
+          input.addEventListener('input', () => draw(input.value.trim()));
+        }
+        list = document.createElement('div');
+        list.className = 'pk-list'; list.id = listId; list.tabIndex = -1;
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', labelText(select) || 'Options');
+        el.appendChild(list);
+        draw('');
+      }
+    });
+    trigger.setAttribute('aria-controls', listId);
+    function draw(q) {
+      rows = [];
+      let html = '', pending = '';
+      all.forEach((x) => {
+        if (x.group) { pending = `<div class="pk-group" role="presentation">${esc(x.group)}</div>`; return; }
+        const raw = cleanText(x.o.textContent);
+        if (q && !raw.toLowerCase().includes(q.toLowerCase())) return;
+        const [text, note] = splitNote(select, raw);
+        const on = x.o.selected;
+        const firstAction = x.o.value === '__new' ? '<div class="pk-sep" role="presentation"></div>' : '';
+        html += pending + firstAction + `<div class="pk-opt${x.o.value ? '' : ' is-none'}" role="option" id="${listId}-${rows.length}" data-i="${rows.length}" aria-selected="${on}"${x.o.disabled ? ' aria-disabled="true"' : ''}>${optionIcon(select, x.o)}<span class="pk-t">${bold(text, q)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="pk-tick">${on ? ICON.check : ''}</span></div>`;
+        pending = '';
+        rows.push(x.o);
+      });
+      list.innerHTML = html || '<p class="pk-none">Nothing matches that.</p>';
+      const sel = rows.findIndex((o) => o.selected);
+      setActive(q ? rows.findIndex((o) => !o.disabled) : (sel >= 0 ? sel : 0), true);
+      if (live && !q) live.place();
+    }
+    function setActive(i, quiet) {
+      active = i;
+      list.querySelectorAll('.pk-opt').forEach((el, k) => el.classList.toggle('is-active', k === i));
+      const el = list.querySelector(`[data-i="${i}"]`);
+      const owner = input || list;
+      if (el) { owner.setAttribute('aria-activedescendant', el.id); if (!quiet || i > 4) el.scrollIntoView({ block: 'nearest' }); } else owner.removeAttribute('aria-activedescendant');
+    }
+    function pick(i) {
+      const o = rows[i];
+      if (!o || o.disabled) return;
+      closePanel();
+      commit(select, o.value);
+    }
+    function step(d) {
+      let i = active;
+      for (let n = 0; n < rows.length; n++) { i = (i + d + rows.length) % rows.length; if (!rows[i].disabled) break; }
+      setActive(i);
+    }
+    let typed = '', typedAt = 0;
+    panel.el.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+      else if (e.key === 'Home' && !input) { e.preventDefault(); setActive(0); }
+      else if (e.key === 'End' && !input) { e.preventDefault(); setActive(rows.length - 1); }
+      else if (e.key === 'Enter' || (e.key === ' ' && !input)) { e.preventDefault(); pick(active); }
+      else if (e.key === 'Tab') { e.preventDefault(); closePanel(); }
+      else if (!input && e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+        const now = Date.now(); typed = now - typedAt > 700 ? e.key : typed + e.key; typedAt = now;
+        const hit = rows.findIndex((o) => cleanText(o.textContent).toLowerCase().startsWith(typed.toLowerCase()));
+        if (hit >= 0) setActive(hit);
+      }
+      e.stopPropagation(); // page shortcuts (A, D, [) stay quiet while a list is open
+    });
+    list.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const el = e.target.closest('.pk-opt'); if (el && Number(el.dataset.i) !== active) setActive(Number(el.dataset.i), true); });
+    list.addEventListener('click', (e) => { const el = e.target.closest('.pk-opt'); if (el) pick(Number(el.dataset.i)); });
+    // On a phone the list comes first; the keyboard only opens when they tap the search field.
+    (input && !panel.sheet ? input : list).focus({ preventScroll: true });
+  }
+
+  function upgradeSelect(select) {
+    if (select._pk || select.multiple || select.closest('.pk-panel')) return;
+    if (select.matches(SEGMENTED)) { upgradeSegmented(select); return; }
+    const cls = Array.from(select.classList).join(' ');
+    const wrap = wrapNative(select);
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'pk-trigger ' + cls;
+    trigger.setAttribute('role', 'combobox');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    wrap.appendChild(trigger);
+    select._pk = trigger;
+    select.focus = (o) => trigger.focus(o);
+    select.showPicker = () => openSelect(select, trigger);
+    function sync() {
+      const o = select.options[select.selectedIndex];
+      const [text] = o ? splitNote(select, cleanText(o.textContent)) : [select.options.length ? (select.getAttribute('data-empty') || 'Choose one') : 'Nothing to choose yet'];
+      trigger.innerHTML = `${o ? optionIcon(select, o) : ''}<span class="pk-value${o && o.value ? '' : ' is-empty'}">${esc(text)}</span><span class="pk-chev">${ICON.chevron}</span>`;
+      trigger.disabled = select.disabled;
+      const l = labelText(select);
+      trigger.setAttribute('aria-label', (l ? l + ': ' : '') + text);
+      tapAll(trigger);
+    }
+    mirror(select, ['value', 'selectedIndex'], sync);
+    new MutationObserver(sync).observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'label'] });
+    trigger.addEventListener('click', () => { if (live && live.anchor === trigger) closePanel(); else openSelect(select, trigger); });
+    trigger.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openSelect(select, trigger); } });
+    sync();
+  }
+
+  /* ---------- 2. Segmented control: 2 to 5 choices, all visible ---------- */
+  const segResize = window.ResizeObserver ? new ResizeObserver((list) => list.forEach((x) => x.target._place && x.target._place(false))) : null;
+  const segLast = new Map(); // lists redraw after a change; this lets the thumb slide from where it was
+  function upgradeSegmented(select) {
+    const wrap = wrapNative(select);
+    wrap.classList.add('pk-seg-wrap');
+    const key = select.id || (select.dataset.id ? 'row-' + select.dataset.id : '');
+    const seg = document.createElement('div');
+    seg.className = 'pk-seg';
+    seg.setAttribute('role', 'radiogroup');
+    seg.setAttribute('aria-label', labelText(select) || (select.matches('.draft-status-select') ? 'Draft status' : 'Choose'));
+    wrap.appendChild(seg);
+    function draw() {
+      seg.innerHTML = '<span class="pk-thumb" aria-hidden="true"></span>' + Array.from(select.options).map((o) =>
+        `<button type="button" class="pk-seg-btn" role="radio" data-v="${esc(o.value)}">${select.matches(STATUS_SELECT) && TONE[o.value] !== 'none' ? dot(o.value) : ''}<span>${esc(cleanText(o.textContent))}</span></button>`).join('');
+      sync();
+      tapAll(seg);
+    }
+    seg._place = (animate) => {
+      const on = seg.querySelector('[aria-checked="true"]'), thumb = seg.querySelector('.pk-thumb');
+      if (!on || !thumb || !on.offsetWidth) return;
+      if (!animate) thumb.style.transition = 'none';
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+      if (!animate) { void thumb.offsetWidth; thumb.style.transition = ''; }
+      if (seg.scrollWidth > seg.clientWidth + 2) seg.scrollTo({ left: on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2, behavior: animate && !calm() ? 'smooth' : 'auto' });
+    };
+    function sync() {
+      let on = null;
+      seg.querySelectorAll('.pk-seg-btn').forEach((b) => {
+        const yes = b.dataset.v === select.value;
+        b.setAttribute('aria-checked', String(yes));
+        b.tabIndex = yes ? 0 : -1;
+        if (yes) on = b;
+      });
+      select._pk = on || seg;
+      const last = key && segLast.get(key);
+      if (key) segLast.set(key, select.value);
+      const prev = last && last !== select.value && Array.from(seg.querySelectorAll('.pk-seg-btn')).find((b) => b.dataset.v === last);
+      const thumb = seg.querySelector('.pk-thumb');
+      if (prev && prev.offsetWidth && thumb && !calm()) {
+        thumb.style.transition = 'none'; thumb.style.width = prev.offsetWidth + 'px'; thumb.style.transform = `translateX(${prev.offsetLeft}px)`;
+        void thumb.offsetWidth; thumb.style.transition = '';
+      }
+      seg._place(true);
+    }
+    mirror(select, ['value', 'selectedIndex'], sync);
+    new MutationObserver(draw).observe(select, { childList: true, subtree: true, characterData: true });
+    select.focus = (o) => { if (select._pk) select._pk.focus(o); };
+    const choose = (b, refocus) => {
+      const v = b.dataset.v;
+      commit(select, v);
+      if (!refocus) return;
+      const again = key && !seg.isConnected ? document.querySelector(select.id ? '#' + select.id : `.draft-status-select[data-id="${CSS.escape(select.dataset.id)}"]`) : select;
+      if (again && again._pk) again._pk.focus({ preventScroll: true });
+    };
+    seg.addEventListener('click', (e) => { const b = e.target.closest('.pk-seg-btn'); if (b) choose(b, seg.contains(document.activeElement)); });
+    seg.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const bs = Array.from(seg.querySelectorAll('.pk-seg-btn'));
+      choose(bs[(bs.findIndex((b) => b.dataset.v === select.value) + d + bs.length) % bs.length], true);
+    });
+    draw();
+    if (segResize) segResize.observe(seg);
+  }
+
+  /* ---------- 3. Dates ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseIso = (v) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const timeLabel = (hm) => { const [h, m] = hm.split(':'); return new Date(2000, 0, 1, +h, +m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  function openDate(input, trigger) {
+    const withTime = input.type === 'datetime-local' || input.dataset.pkTime === '1';
+    const today = parseIso(isoOf(new Date()));
+    let chosen = parseIso(input.value), time = withTime ? ((/T(\d\d:\d\d)/.exec(input.value) || [])[1] || '09:00') : '';
+    let cursor = chosen || today;
+    let box;
+    const save = (d, close) => { chosen = d; commit(input, d ? isoOf(d) + (withTime ? 'T' + time : '') : ''); if (close) closePanel(); else draw(); };
+    const panel = openPanel({ anchor: trigger, title: labelText(input) || 'Pick a date', fit: false, className: 'cal', maxHeight: 560, build(el) { box = document.createElement('div'); box.className = 'cal-body'; el.appendChild(box); draw(); } });
+    function draw(focusDay) {
+      const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+      const start = addDays(first, -((first.getDay() + 6) % 7));
+      const monday = addDays(today, ((8 - today.getDay()) % 7) || 7);
+      const quick = [['Today', today], ['Tomorrow', addDays(today, 1)], [monday.toLocaleDateString(undefined, { weekday: 'long' }).replace(/^./, (c) => 'Next ' + c), monday]];
+      let days = '';
+      for (let i = 0; i < 42; i++) {
+        const d = addDays(start, i), k = isoOf(d);
+        days += `<button type="button" class="cal-day${d.getMonth() !== first.getMonth() ? ' is-out' : ''}${k === isoOf(today) ? ' is-today' : ''}" data-d="${k}" aria-pressed="${!!chosen && k === isoOf(chosen)}" tabindex="${k === isoOf(cursor) ? 0 : -1}" aria-label="${esc(d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}">${d.getDate()}</button>`;
+      }
+      let times = '';
+      if (withTime) for (let m = 0; m < 1440; m += 30) { const v = pad(Math.floor(m / 60)) + ':' + pad(m % 60); times += `<button type="button" class="cal-quick" data-t="${v}" aria-pressed="${v === time}">${esc(timeLabel(v))}</button>`; }
+      box.innerHTML = `
+        <div class="cal-quicks">${quick.map(([l, d]) => `<button type="button" class="cal-quick" data-q="${isoOf(d)}" aria-pressed="${!!chosen && isoOf(chosen) === isoOf(d)}">${esc(l)}</button>`).join('')}</div>
+        <div class="cal-top"><button type="button" class="cal-nav" data-m="-1" aria-label="Previous month">${ICON.chevron}</button><strong aria-live="polite">${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</strong><button type="button" class="cal-nav is-next" data-m="1" aria-label="Next month">${ICON.chevron}</button></div>
+        <div class="cal-grid cal-week" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<span>${esc(addDays(start, i).toLocaleDateString(undefined, { weekday: 'narrow' }))}</span>`).join('')}</div>
+        <div class="cal-grid" role="group">${days}</div>
+        ${withTime ? `<div class="cal-times" role="group" aria-label="Time">${times}</div>` : ''}
+        <div class="cal-foot"><button type="button" class="cal-clear" ${chosen ? '' : 'disabled'}>${withTime ? 'Clear (post now)' : 'Clear date'}</button>${withTime ? '<button type="button" class="cal-done">Done</button>' : ''}</div>`;
+      const t = box.querySelector('.cal-times [aria-pressed="true"]');
+      if (t) t.parentNode.scrollLeft = t.offsetLeft - 90;
+      if (focusDay) { const f = box.querySelector('.cal-day[tabindex="0"]'); if (f) f.focus({ preventScroll: true }); }
+    }
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.m) { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + Number(b.dataset.m), 1); draw(); const again = box.querySelector(`[data-m="${b.dataset.m}"]`); if (again) again.focus({ preventScroll: true }); }
+      else if (b.dataset.d || b.dataset.q) { cursor = parseIso(b.dataset.d || b.dataset.q); save(cursor, !withTime); }
+      else if (b.dataset.t) { time = b.dataset.t; save(chosen || today); }
+      else if (b.classList.contains('cal-clear')) save(null, true);
+      else if (b.classList.contains('cal-done')) closePanel();
+    });
+    panel.el.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (!e.target.classList.contains('cal-day')) return;
+      const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (d) { e.preventDefault(); cursor = addDays(cursor, d); draw(true); }
+      else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); cursor = new Date(cursor.getFullYear(), cursor.getMonth() + (e.key === 'PageUp' ? -1 : 1), 1); draw(true); }
+    });
+    const f = box.querySelector('.cal-day[tabindex="0"]');
+    if (f) f.focus({ preventScroll: true });
+  }
+  function upgradeDate(input) {
+    if (input._pk) return;
+    const withTime = input.type === 'datetime-local';
+    const cls = Array.from(input.classList).join(' ');
+    const wrap = wrapNative(input);
+    wrap.classList.add('pk-date');
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'pk-trigger ' + cls;
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-expanded', 'false');
+    wrap.appendChild(trigger);
+    input._pk = trigger;
+    function sync() {
+      const d = parseIso(input.value);
+      let text = withTime ? 'Post now' : 'Pick a date';
+      if (d) text = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + (withTime ? ', ' + timeLabel((/T(\d\d:\d\d)/.exec(input.value) || [])[1] || '09:00') : '');
+      trigger.innerHTML = `<span class="pk-ic">${ICON.calendar}</span><span class="pk-value${d ? '' : ' is-empty'}">${esc(text)}</span><span class="pk-chev">${ICON.chevron}</span>`;
+      trigger.setAttribute('aria-label', (labelText(input) || 'Date') + ': ' + text);
+      tapAll(trigger);
+    }
+    mirror(input, ['value'], sync);
+    input.addEventListener('input', sync);
+    input.focus = (o) => trigger.focus(o);
+    trigger.addEventListener('click', () => { if (live && live.anchor === trigger) closePanel(); else openDate(input, trigger); });
+    sync();
+  }
+
+  /* ---------- 4. Autocomplete: type anything, suggestions help ---------- */
+  function upgradeSuggest(input) {
+    const source = document.getElementById(input.getAttribute('list'));
+    if (!source) return;
+    input.removeAttribute('list');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    const platform = /platform/i.test(source.id);
+    const listId = nextId('pksug');
+    let active = -1, items = [], list = null;
+    const mine = () => live && live.anchor === input;
+    function show(q) {
+      const all = Array.from(source.options).map((o) => o.value);
+      items = q ? all.filter((v) => v.toLowerCase().includes(q.toLowerCase())) : all;
+      if (!items.length || (items.length === 1 && items[0].toLowerCase() === q.toLowerCase())) { if (mine()) closePanel({ focus: false }); return; }
+      if (!mine()) {
+        openPanel({ anchor: input, forcePopover: true, returnFocus: false, maxHeight: 260, onClose: () => { active = -1; input.removeAttribute('aria-activedescendant'); }, build(el) {
+          list = document.createElement('div'); list.className = 'pk-list'; list.id = listId; list.setAttribute('role', 'listbox'); el.appendChild(list);
+          list.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the keyboard up
+          list.addEventListener('click', (e) => { const o = e.target.closest('.pk-opt'); if (o) take(Number(o.dataset.i)); });
+          paint(q);
+        } });
+        input.setAttribute('aria-controls', listId);
+      } else paint(q);
+    }
+    function paint(q) {
+      active = q ? 0 : -1;
+      list.innerHTML = items.map((v, i) => `<div class="pk-opt${i === active ? ' is-active' : ''}" role="option" id="${listId}-${i}" data-i="${i}" aria-selected="${i === active}">${platform ? `<span class="pk-ic">${platformIcon(v)}</span>` : ''}<span class="pk-t">${bold(v, q)}</span></div>`).join('');
+    }
+    function mark(i) {
+      active = (i + items.length) % items.length;
+      list.querySelectorAll('.pk-opt').forEach((el, k) => { el.classList.toggle('is-active', k === active); el.setAttribute('aria-selected', String(k === active)); });
+      input.setAttribute('aria-activedescendant', `${listId}-${active}`);
+    }
+    function take(i) {
+      const v = items[i];
+      closePanel({ focus: false });
+      input.value = v;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      if (mine()) closePanel({ focus: false });
+    }
+    input.addEventListener('click', () => show(''));
+    input.addEventListener('input', (e) => { if (e.isTrusted) show(input.value.trim()); });
+    input.addEventListener('blur', () => { if (mine()) closePanel({ focus: false }); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!mine()) show(''); else mark(active + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'Enter' && mine() && active >= 0) { e.preventDefault(); take(active); }
+    });
+  }
+
+  /* ---------- 5. Menus: actions behind ... , right-click, or a long press ---------- */
+  function openMenu(o) {
+    const items = o.items.filter(Boolean).sort((a, b) => (a.danger ? 1 : 0) - (b.danger ? 1 : 0));
+    let list;
+    const panel = openPanel({
+      anchor: o.anchor, refind: o.refind, point: o.point, title: o.title || 'Actions', align: o.align || 'end', fromHold: o.fromHold, maxHeight: 520, className: 'mn',
+      build(el) {
+        list = document.createElement('div');
+        list.className = 'mn-list'; list.setAttribute('role', 'menu'); list.setAttribute('aria-label', o.title || 'Actions');
+        list.innerHTML = items.map((it, i) => `${it.danger && i ? '<div class="pk-sep" role="presentation"></div>' : ''}<button type="button" class="mn-item${it.danger ? ' is-danger' : ''}${it.main ? ' is-main' : ''}" role="menuitem" data-i="${i}" ${it.key ? `data-menu-item="${esc(it.key)}"` : ''}><span class="pk-ic">${it.icon || ''}</span><span class="pk-t">${esc(it.label)}${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</span></button>`).join('');
+        el.appendChild(list);
+      }
+    });
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('.mn-item'); if (!b) return;
+      closePanel({ focus: false });
+      items[Number(b.dataset.i)].run();
+    });
+    panel.el.addEventListener('keydown', (e) => {
+      const bs = Array.from(list.querySelectorAll('.mn-item')), i = bs.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); closePanel(); }
+      e.stopPropagation();
+    });
+    const first = list.querySelector('.mn-item');
+    if (first) first.focus({ preventScroll: true });
+  }
+  const ACTION_ICON = {
+    copy: ICON.copy, 'copy-subject': ICON.copy, edit: ICON.edit, delete: ICON.trash, unapprove: ICON.back, approve: ICON.check, 'start-send': ICON.send, 'gmail-send': ICON.mail,
+    sent: ICON.check, failed: ICON.alert, replied: ICON.reply, 'follow-up': ICON.edit, 'stop-follow-up': ICON.stop
+  };
+  const actionOf = (el) => el.getAttribute('data-outbox-action') || el.getAttribute('data-action') || '';
+  // The same card after its list was drawn again.
+  function sameCard(card) {
+    if (card.isConnected) return card;
+    const k = card.hasAttribute('data-draft-id') ? 'data-draft-id' : 'data-outbox-id';
+    return Array.from(document.querySelectorAll(`[${k}="${CSS.escape(card.getAttribute(k))}"]`)).find((c) => c.offsetParent) || null;
+  }
+  function sameButton(card, b) {
+    const c = sameCard(card);
+    return c ? Array.from(c.querySelectorAll('button, a')).find((x) => actionOf(x) === actionOf(b) && x.textContent.trim() === b.textContent.trim()) : null;
+  }
+  // The card's own buttons do the work; the menu just presses them.
+  function cardItems(card, everything) {
+    const box = card.querySelector('[data-more]');
+    if (!box) return [];
+    return Array.from(box.querySelectorAll(everything ? 'button:not(.more-btn), a' : '.in-more')).filter((b) => !b.disabled).map((b) => ({
+      key: actionOf(b), label: b.textContent.trim(), danger: actionOf(b) === 'delete', main: everything && b.classList.contains('btn-primary'),
+      icon: ACTION_ICON[actionOf(b)] || (/gmail|outlook|mail/i.test(b.textContent) ? ICON.mail : ICON.open), run: () => { const now = b.isConnected ? b : sameButton(card, b); if (now) now.click(); }
+    }));
+  }
+  const CARD = '[data-draft-id], [data-outbox-id]';
+  const cardTitle = (card) => { const r = card.querySelector('.outbox-recipient, .draft-index'); return r ? r.textContent.trim() : 'Actions'; };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.more-btn');
+    if (!b) return;
+    if (live && live.anchor === b) { closePanel(); return; }
+    const card = b.closest(CARD);
+    openMenu({ anchor: b, refind: () => { const c = sameCard(card); return c && c.querySelector('.more-btn'); }, title: cardTitle(card), items: cardItems(card, false) });
+  });
+  function cardMenuAt(card, x, y, fromHold) {
+    const items = cardItems(card, true);
+    if (items.length) openMenu({ point: { x, y }, align: 'start', title: cardTitle(card), items, fromHold });
+  }
+  const ownTouch = (t) => t.closest('button, a, input, textarea, select, label, .pk');
+  document.addEventListener('contextmenu', (e) => {
+    const card = e.target.closest && e.target.closest(CARD);
+    if (!card || ownTouch(e.target) || String(window.getSelection() || '')) return;
+    e.preventDefault();
+    if (!live) cardMenuAt(card, e.clientX, e.clientY, false);
+  });
+  let hold = null;
+  const dropHold = () => { if (hold) { clearTimeout(hold.t); hold.card.classList.remove('is-held'); hold = null; } };
+  document.addEventListener('pointerdown', (e) => {
+    dropHold();
+    if (e.pointerType !== 'touch' || !e.target.closest) return;
+    const card = e.target.closest(CARD);
+    if (!card || ownTouch(e.target)) return;
+    const x = e.clientX, y = e.clientY;
+    card.classList.add('is-held');
+    hold = { card, x, y, t: setTimeout(() => { const c = card; dropHold(); buzz('press'); cardMenuAt(c, x, y, true); }, 430) };
+  }, { passive: true });
+  document.addEventListener('pointermove', (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 9) dropHold(); }, { passive: true });
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, dropHold, { passive: true }));
+
+  /* ---------- 6. Editors as sheets on phone and iPad ---------- */
+  const openSheets = [];
+  function openSheet(card) {
+    if (!card || !touchLayoutMq.matches || openSheets.some((s) => s.card === card)) return false;
+    closePanel({ focus: false });
+    const scrim = document.createElement('div');
+    scrim.className = 'px-sheet-scrim';
+    card.parentNode.insertBefore(scrim, card);
+    const bar = document.createElement('div');
+    bar.className = 'px-sheet-bar';
+    bar.innerHTML = '<span class="px-grabber" aria-hidden="true"></span><button type="button" class="px-sheet-done">Done</button>';
+    card.insertBefore(bar, card.firstChild);
+    card.classList.add('px-sheet');
+    root.classList.add('px-sheet-open');
+    const s = { card, scrim, bar, back: document.activeElement };
+    openSheets.push(s);
+    card.scrollTop = 0;
+    s.onScroll = () => bar.classList.toggle('is-scrolled', card.scrollTop > 6);
+    card.addEventListener('scroll', s.onScroll, { passive: true });
+    scrim.addEventListener('click', () => closeSheet());
+    bar.querySelector('.px-sheet-done').addEventListener('click', () => closeSheet());
+    if (isPhone()) dragToClose(bar, card, scrim, (from) => closeSheet({ from }));
+    if (!calm()) {
+      scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+      card.animate([{ transform: isPhone() ? 'translateY(100%)' : 'translateX(calc(100% + 24px))' }, { transform: 'none' }], { duration: 420, easing: EASE });
+    }
+    return true;
+  }
+  function closeSheet(opts) {
+    const s = openSheets.pop();
+    if (!s) return;
+    if (live) closePanel({ focus: false });
+    if (s.card.contains(document.activeElement)) document.activeElement.blur(); // puts the keyboard away
+    const gone = () => {
+      s.bar.remove(); s.scrim.remove();
+      s.card.removeEventListener('scroll', s.onScroll);
+      s.card.classList.remove('px-sheet');
+      s.card.style.transform = ''; s.card.style.transition = '';
+      if (!openSheets.length) root.classList.remove('px-sheet-open');
+      s.card.dispatchEvent(new CustomEvent('px:sheet-closed'));
+    };
+    if (calm() || (opts && opts.now)) { gone(); return; }
+    s.scrim.style.pointerEvents = 'none';
+    s.scrim.animate([{ opacity: getComputedStyle(s.scrim).opacity }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
+    const a = s.card.animate([{ transform: `translateY(${(opts && opts.from) || 0}px)` }, { transform: isPhone() ? 'translateY(105%)' : 'translateX(calc(100% + 24px))' }], { duration: 260, easing: 'cubic-bezier(0.4, 0, 0.8, 0.4)', fill: 'forwards' });
+    let ended = false;
+    const done = () => { if (ended) return; ended = true; gone(); a.cancel(); };
+    a.finished.then(done, () => {});
+    setTimeout(done, 450);
+  }
+  document.addEventListener('posterix:tab', () => { closePanel({ focus: false }); while (openSheets.length) closeSheet({ now: true }); });
+  const onWide = () => { if (!touchLayoutMq.matches) while (openSheets.length) closeSheet({ now: true }); if (live && live.sheet !== isPhone()) closePanel({ focus: false }); };
+  if (touchLayoutMq.addEventListener) { touchLayoutMq.addEventListener('change', onWide); phoneMq.addEventListener('change', onWide); }
+
+  /* ---------- 7. Rolling numbers ---------- */
+  function rollNumber(el, from, to, suffix) {
+    clearTimeout(el._rollT);
+    const end = String(to) + (suffix || '');
+    if (calm() || !el.offsetParent) { el.textContent = end; return; }
+    const digits = String(to), old = String(from).padStart(digits.length, '0').slice(-digits.length);
+    el.innerHTML = Array.from(digits).map((c, i) => `<span class="odo"><span class="odo-size">${c}</span><span class="odo-col" style="--from:${old[i]};--to:${c};--i:${digits.length - i}" aria-hidden="true">${'0123456789'.split('').map((n) => `<i>${n}</i>`).join('')}</span></span>`).join('') + esc(suffix || '');
+    el._rollT = setTimeout(() => { el.textContent = end; }, 760 + digits.length * 60);
+  }
+
+  /* ---------- 8. A small celebration for a yes ---------- */
+  function burst(x, y) {
+    if (calm() || !document.body.animate) return;
+    const tones = ['#c8de72', '#e0628f', '#7fb0d0', '#a3154f', '#ffffff'];
+    const box = document.createElement('div');
+    box.className = 'px-burst';
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+    document.body.appendChild(box);
+    for (let i = 0; i < 16; i++) {
+      const p = document.createElement('i');
+      p.style.background = tones[i % tones.length];
+      p.style.borderRadius = i % 3 === 0 ? '50%' : i % 3 === 1 ? '3px' : '2px 8px 8px 2px';
+      box.appendChild(p);
+      const a = (i / 16) * Math.PI * 2 + (i % 2) * 0.2, r = 54 + (i * 37 % 46), dx = Math.cos(a) * r, dy = Math.sin(a) * r - 26;
+      p.animate([
+        { transform: 'translate(-50%,-50%) scale(0.2)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${i * 40}deg) scale(1)`, opacity: 1, offset: 0.45, easing: 'cubic-bezier(0.4, 0, 0.9, 0.6)' },
+        { transform: `translate(calc(-50% + ${dx * 1.15}px), calc(-50% + ${dy + 70}px)) rotate(${i * 90}deg) scale(0.7)`, opacity: 0 }
+      ], { duration: 900, easing: EASE, fill: 'forwards' });
+    }
+    setTimeout(() => box.remove(), 950);
+  }
+  // The pressed button folds into a tick while the list behind it catches up.
+  function celebrate(btn) {
+    buzz('success');
+    if (!btn || !btn.isConnected || !btn.offsetWidth) return Promise.resolve();
+    const r = btn.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2);
+    if (calm()) return Promise.resolve();
+    btn.style.width = r.width + 'px';
+    void btn.offsetWidth;
+    btn.classList.add('is-folding');
+    btn.innerHTML = ICON.check;
+    btn.style.width = r.height + 'px';
+    return new Promise((done) => setTimeout(done, 460));
+  }
+
+  /* ---------- Turn everything on, now and as lists redraw ---------- */
+  function upgrade(scope) {
+    const each = (q, fn) => { if (scope.matches && scope.matches(q)) fn(scope); if (scope.querySelectorAll) scope.querySelectorAll(q).forEach(fn); };
+    each('select', upgradeSelect);
+    each('input[type="date"], input[type="datetime-local"]', upgradeDate);
+    each('input[list]', upgradeSuggest);
+    tapAll(scope);
+  }
+  new MutationObserver((records) => {
+    records.forEach((rec) => rec.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.isConnected && !n.classList.contains('px-tap')) upgrade(n); }));
+    // A button whose text was replaced loses its tap overlay; put it back.
+    if (isIPhone && hapticsOn) records.forEach((rec) => { if (rec.removedNodes.length && rec.target.matches && rec.target.matches(HOSTS)) addTap(rec.target); });
+  }).observe(document.body, { childList: true, subtree: true });
+  upgrade(document.body);
+
+  window.PosterixUI = {
+    ICON, buzz, menu: openMenu, closePanel, sheet: openSheet, closeSheet, rollNumber, burst, celebrate, isPhone,
+    usesSheets: () => touchLayoutMq.matches,
+    haptics: { supported: isIPhone || canVibrate, on: () => hapticsOn, set: setHaptics }
+  };
+})();
+  </script>
+
+  <script>
 /**
  * Posterix - local-first workspace for posts and outreach.
  * Plain JavaScript, no dependencies. Data is stored in localStorage.
@@ -6089,25 +7368,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       void el.offsetWidth;
       el.classList.add('count-bump');
     }
+    if (previous === target && el._rollT) return;
     if (prefersReducedMotion() || previous === target) {
       el.textContent = String(target) + (el.dataset.suffix || '');
       return;
     }
-    window.cancelAnimationFrame(el._countRaf);
-    const start = window.performance && performance.now ? performance.now() : Date.now();
-    const duration = Math.min(900, 420 + Math.abs(target - previous) * 55);
-    function frame(now) {
-      const elapsed = (now || Date.now()) - start;
-      const progress = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      el.textContent = String(Math.round(previous + (target - previous) * eased)) + (el.dataset.suffix || '');
-      if (progress < 1) {
-        el._countRaf = window.requestAnimationFrame(frame);
-      } else {
-        el.textContent = String(target) + (el.dataset.suffix || '');
-      }
-    }
-    el._countRaf = window.requestAnimationFrame(frame);
+    PosterixUI.rollNumber(el, previous, target, el.dataset.suffix);
   }
 
   function staggerChildren(container, step) {
@@ -6131,6 +7397,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (!dock || !indicator) return;
     const active = dock.querySelector('.tab.active');
     if (!active) return;
+    dock.classList.toggle('no-active', !active.offsetWidth); // phone: this section lives in the menu, not the bar
+    if (!active.offsetWidth) return;
     if (!animate) dock.classList.add('is-resizing');
     indicator.style.setProperty('--indicator-x', active.offsetLeft + 'px');
     indicator.style.setProperty('--indicator-w', active.offsetWidth + 'px');
@@ -6229,6 +7497,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       });
 
       currentTab = name;
+      document.documentElement.dataset.tab = name;
+      if (name === 'today' && !opts.initial) renderToday();
       document.dispatchEvent(new CustomEvent('posterix:tab', { detail: name }));
       if (dock) {
         dock.dataset.activeTab = name;
@@ -6287,7 +7557,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     clients.forEach((client) => {
       const opt = document.createElement('option');
       opt.value = client.id;
-      opt.textContent = client.name + (client.id === data.activeClientId ? ' (active)' : '');
+      opt.textContent = client.name;
       select.appendChild(opt);
     });
 
@@ -6335,6 +7605,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         selectedClientId = btn.getAttribute('data-client-id') || '';
         clientEditorDirtyId = '';
         renderClients();
+        PosterixUI.sheet(document.querySelector('.client-detail-card'));
       });
     });
 
@@ -6419,6 +7690,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderClients();
     renderToday();
     showToast("Client created. Pick a few options and save.", "success");
+    PosterixUI.sheet(document.querySelector('.client-detail-card'));
     const nameInput = document.getElementById("clientNameInput");
     if (nameInput) { nameInput.focus(); nameInput.select(); }
   }
@@ -6461,6 +7733,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderClients();
     renderToday();
     showToast('Client saved.', 'success');
+    PosterixUI.closeSheet();
   }
 
   function deleteSelectedClient() {
@@ -6483,6 +7756,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderClients();
     renderToday();
     showToast('Client deleted.', 'success');
+    PosterixUI.closeSheet();
   }
 
   function setSelectedClientAsActive() {
@@ -6656,6 +7930,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   function revealLeadEditor() {
+    if (PosterixUI.usesSheets()) { PosterixUI.sheet(document.getElementById('leadEditor').closest('.card')); return; }
     if (!window.matchMedia || !window.matchMedia('(max-width: 1100px)').matches) return;
     const card = document.querySelector('.lead-detail-card');
     if (!card) return;
@@ -6748,6 +8023,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderOutreach();
     renderToday();
     showToast('Lead created. Add a name and the next step.', 'success');
+    PosterixUI.sheet(document.getElementById('leadEditor').closest('.card'));
     const nameInput = document.getElementById('leadNameInput');
     if (nameInput) { nameInput.focus(); nameInput.select(); }
   }
@@ -6786,6 +8062,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderOutreach();
     renderToday();
     showToast('Lead saved.', 'success');
+    PosterixUI.closeSheet();
   }
 
   function deleteSelectedLead() {
@@ -6802,6 +8079,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderOutreach();
     renderToday();
     showToast('Lead deleted.', 'success');
+    PosterixUI.closeSheet();
   }
 
   function messageSelectedLead() {
@@ -7128,7 +8406,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         campaignEditorDirtyId = '';
         renderCampaigns();
         const card = document.querySelector('.campaign-detail-card');
-        if (card && window.matchMedia && window.matchMedia('(max-width: 1100px)').matches) {
+        if (PosterixUI.usesSheets()) PosterixUI.sheet(card);
+        else if (card && window.matchMedia && window.matchMedia('(max-width: 1100px)').matches) {
           card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
         }
       });
@@ -7309,6 +8588,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     saveData();
     renderCampaigns();
     showToast('Campaign created. Add the brief and the money terms.', 'success');
+    PosterixUI.sheet(document.querySelector('.campaign-detail-card'));
     const nameInput = document.getElementById('campaignNameInput');
     if (nameInput) { nameInput.focus(); nameInput.select(); }
   }
@@ -7347,6 +8627,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     saveData();
     renderCampaigns();
     showToast('Campaign saved.', 'success');
+    PosterixUI.closeSheet();
   }
 
   function deleteSelectedCampaign() {
@@ -7363,6 +8644,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     saveData();
     renderCampaigns();
     showToast('Campaign deleted.', 'success');
+    PosterixUI.closeSheet();
   }
 
   function addCampaignItem() {
@@ -8302,10 +9584,11 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
               <label for="sched-${escapeHtml(draft.id)}">Schedule date</label>
               <input class="input input-date" type="date" id="sched-${escapeHtml(draft.id)}" data-action="schedule" data-id="${escapeHtml(draft.id)}" value="${escapeHtml(draft.scheduledDate || '')}">
             </div>
-            <div class="draft-actions">
+            <div class="draft-actions" data-more>
               <button class="btn btn-ghost btn-sm" type="button" data-action="copy" data-id="${escapeHtml(draft.id)}">Copy</button>
               <button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="${escapeHtml(draft.id)}">Edit text</button>
-              <button class="btn btn-ghost btn-sm" type="button" data-action="delete" data-id="${escapeHtml(draft.id)}">Delete</button>
+              <button class="btn btn-ghost btn-sm in-more" type="button" data-action="delete" data-id="${escapeHtml(draft.id)}">Delete</button>
+              ${moreButtonHtml()}
             </div>
           </div>
         </article>`;
@@ -9453,12 +10736,16 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (title && !item && composerFollowUpOf) title.textContent = 'Follow-up ' + composerFollowUpStep;
     updateComposerChannelFields();
     card.style.display = 'block';
-    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (PosterixUI.usesSheets()) window.setTimeout(() => PosterixUI.sheet(card), 0); // after the tab switch that may follow
+    else card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function closeOutboxComposer() {
     const card = document.getElementById('outboxComposerCard');
-    if (card) card.style.display = 'none';
+    if (card) {
+      if (card.classList.contains('px-sheet')) PosterixUI.closeSheet({ now: true });
+      card.style.display = 'none';
+    }
     editingOutboxId = '';
     composerLeadId = '';
     composerFollowUpOf = '';
@@ -9792,6 +11079,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     staggerChildren(list, 55);
   }
 
+  function moreButtonHtml() {
+    return `<button class="more-btn" type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">${PosterixUI.ICON.more}</button>`;
+  }
+
   function outboxCardHtml(item, compact) {
     const meta = getOutboxStatusMeta(item.status);
     const accountLabel = item.accountId ? getAccountLabel(item.accountId) : 'No account assigned';
@@ -9804,12 +11095,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (email && item.status !== 'sent') {
       const links = getEmailLinks(item);
       openLink = links.mailto
-        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
-          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
-          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+        ? `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
+          + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+          + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
         : '';
     } else if (destination && item.status !== 'sent') {
-      openLink = `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
+      openLink = `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
     }
     const subjectLine = email && item.subject ? `<p class="outbox-subject"><strong>Subject:</strong> ${escapeHtml(item.subject)}</p>` : '';
     let followNote = '';
@@ -9824,41 +11115,41 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       + (item.sentVia === 'gmail' && item.sentFrom ? `<span class="outbox-channel">Sent from ${escapeHtml(item.sentFrom)}</span>` : '');
 
     let actions = `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy" data-id="${escapeHtml(item.id)}">${email ? 'Copy body' : 'Copy'}</button>`;
-    if (email && item.subject) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="copy-subject" data-id="${escapeHtml(item.id)}">Copy subject</button>`;
+    if (email && item.subject) actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="copy-subject" data-id="${escapeHtml(item.id)}">Copy subject</button>`;
     const gmailButton = email && gmailState.connected && ['approved', 'sending', 'failed'].includes(item.status)
       ? `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="gmail-send" data-id="${escapeHtml(item.id)}"${gmailSending[item.id] ? ' disabled' : ''}>${gmailSending[item.id] ? 'Sending...' : 'Send with Gmail'}</button>`
       : '';
     actions += openLink;
     if (item.status === 'draft') {
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="approve" data-id="${escapeHtml(item.id)}">Approve</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'approved') {
       actions += gmailButton;
       actions += `<button class="btn ${gmailButton ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">${gmailButton ? 'Send manually' : 'Start sending'}</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sending') {
       actions += gmailButton;
       actions += `<button class="btn btn-primary btn-sm" type="button" data-outbox-action="sent" data-id="${escapeHtml(item.id)}">Mark sent</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="failed" data-id="${escapeHtml(item.id)}">Mark failed</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="failed" data-id="${escapeHtml(item.id)}">Mark failed</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
     } else if (item.status === 'failed') {
       actions += gmailButton;
       actions += `<button class="btn ${gmailButton ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-outbox-action="start-send" data-id="${escapeHtml(item.id)}">${gmailButton ? 'Send manually' : 'Retry sending'}</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="unapprove" data-id="${escapeHtml(item.id)}">Move to draft</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     } else if (item.status === 'sent') {
       if (!item.repliedAt && !item.bouncedAt) {
         actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="replied" data-id="${escapeHtml(item.id)}">Got a reply</button>`;
         if (!item.followUpClosedAt) {
           actions += `<button class="btn ${isFollowUpDue(item) ? 'btn-primary' : 'btn-ghost'} btn-sm" type="button" data-outbox-action="follow-up" data-id="${escapeHtml(item.id)}">Write follow-up</button>`;
-          if (item.followUpDays) actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="stop-follow-up" data-id="${escapeHtml(item.id)}">Stop follow-ups</button>`;
+          if (item.followUpDays) actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="stop-follow-up" data-id="${escapeHtml(item.id)}">Stop follow-ups</button>`;
         }
       }
-      actions += `<button class="btn btn-ghost btn-sm" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+      actions += `<button class="btn btn-ghost btn-sm in-more" type="button" data-outbox-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
     }
 
     return `
@@ -9880,8 +11171,9 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
         ${errorBlock}
         <div class="outbox-footer">
           <span class="meta">${escapeHtml(meta.hint)}</span>
-          <div class="outbox-actions">
+          <div class="outbox-actions" data-more>
             ${actions}
+            ${moreButtonHtml()}
           </div>
         </div>
       </div>`;
@@ -9926,11 +11218,13 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
           item.approvedAt = now;
           item.updatedAt = now;
           saveData();
-          renderOutbox();
-          renderToday();
-          pulseOutboxCard(item.id);
-          checkApprovedNotifications();
           showToast('Message approved. It will only send when you confirm it.', 'success');
+          PosterixUI.celebrate(btn).then(() => {
+            renderOutbox();
+            renderToday();
+            pulseOutboxCard(item.id);
+            checkApprovedNotifications();
+          });
         } else if (action === 'unapprove') {
           item.status = 'draft';
           item.approvedAt = '';
@@ -9949,10 +11243,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
           item.sendError = '';
           if (!item.followUpStep) setLeadStage(item.leadId, data.leads.some((l) => l.id === item.leadId && l.stage === 'new') ? 'warm' : '');
           saveData();
-          renderOutbox();
-          renderToday();
-          pulseOutboxCard(item.id);
           showToast('Marked as sent.', 'success');
+          PosterixUI.celebrate(btn).then(() => {
+            renderOutbox();
+            renderToday();
+            pulseOutboxCard(item.id);
+          });
         } else if (action === 'failed') {
           const reason = window.prompt('What went wrong? (optional)', item.sendError || '');
           if (reason === null) return;
@@ -10757,6 +12053,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       dot.setAttribute('cx', pts[pts.length - 1][0]);
       dot.setAttribute('cy', pts[pts.length - 1][1]);
     }
+    consoleState.scrub = { counts, target, H, W };
     const from = (consoleState.points && consoleState.points.length === target.length) ? consoleState.points : target.map(([px]) => [px, base]);
     consoleState.points = target;
     if (!animate || prefersReducedMotion()) { draw(target); return; }
@@ -10902,7 +12199,53 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     renderGreeting();
     renderWeek();
   }
+  // Run a finger (or the mouse) along a chart to read each day or week.
+  function wireChartScrub() {
+    const wrap = document.getElementById('consoleLineChart');
+    const bars = document.getElementById('consoleBarChart');
+    if (wrap) {
+      const el = document.createElement('div');
+      el.className = 'scrub';
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<span class="scrub-line"></span><span class="scrub-dot"></span><span class="scrub-tip"></span>';
+      wrap.appendChild(el);
+      const [line, dot, tip] = el.children;
+      let last = -1;
+      const at = (e) => {
+        const s = consoleState.scrub;
+        if (!s || !wrap.classList.contains('has-data')) return;
+        const x = e.clientX - wrap.getBoundingClientRect().left;
+        let i = 0;
+        s.target.forEach((p, k) => { if (Math.abs(p[0] - x) < Math.abs(s.target[i][0] - x)) i = k; });
+        const [px, py] = s.target[i], n = s.counts[i], unit = CONSOLE_METRICS[consoleState.metric].unit;
+        const ago = s.counts.length - 1 - i;
+        line.style.left = px + 'px'; dot.style.left = px + 'px'; dot.style.top = py + 'px';
+        tip.textContent = `${n} ${n === 1 ? unit[0] : unit[1]} · ${ago === 0 ? 'Today' : consoleShortDate(ago)}`;
+        tip.style.left = Math.max(0, Math.min(s.W - tip.offsetWidth, px - tip.offsetWidth / 2)) + 'px';
+        el.classList.add('is-on');
+        if (i !== last) { last = i; PosterixUI.buzz('tick'); }
+      };
+      const off = () => { last = -1; el.classList.remove('is-on'); };
+      wrap.addEventListener('pointerdown', at);
+      wrap.addEventListener('pointermove', at);
+      ['pointerleave', 'pointerup', 'pointercancel'].forEach((t) => wrap.addEventListener(t, (e) => { if (t !== 'pointerup' || e.pointerType !== 'mouse') off(); }));
+    }
+    if (bars) {
+      bars.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'touch') return;
+        const under = document.elementFromPoint(e.clientX, bars.getBoundingClientRect().bottom - 30);
+        const bar = under && under.closest('.bar');
+        const i = bar ? Array.from(bars.children).indexOf(bar) : -1;
+        if (i < 0 || i === consoleState.pickedWeek) return;
+        consoleState.pickedWeek = i;
+        renderConsoleBars();
+        PosterixUI.buzz('tick');
+      });
+    }
+  }
+
   (function wireConsole() {
+    wireChartScrub();
     const metricTabs = document.getElementById('consoleMetricTabs');
     const rangeTabs = document.getElementById('consoleRangeTabs');
     function press(group, btn) { group.querySelectorAll('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn))); }
@@ -11082,8 +12425,15 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       const hit = event.target.closest('[data-sb-hit]');
       if (hit) {
         const [kind, id] = hit.getAttribute('data-sb-hit').split(':');
-        if (kind === 'client') { selectedClientId = id; if (initTabs.activate) initTabs.activate('clients'); renderClients(); }
-        else { selectedLeadId = id; if (initTabs.activate) initTabs.activate('outreach'); renderOutreach(); }
+        if (kind === 'do') {
+          clearSearch();
+          if (isDrawer()) setDrawer(false);
+          const act = createActions().find((a) => a.id === id);
+          if (act) act.run();
+          return;
+        }
+        if (kind === 'client') { selectedClientId = id; if (initTabs.activate) initTabs.activate('clients'); renderClients(); PosterixUI.sheet(document.querySelector('.client-detail-card')); }
+        else { selectedLeadId = id; if (initTabs.activate) initTabs.activate('outreach'); renderOutreach(); if (PosterixUI.usesSheets()) revealLeadEditor(); }
         clearSearch();
         if (isDrawer()) setDrawer(false);
         return;
@@ -11148,8 +12498,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       data.clients.forEach((c) => { if (String(c.name || '').toLowerCase().includes(q)) hits.push({ k: 'client:' + c.id, t: c.name, s: 'Client' }); });
       data.leads.forEach((l) => { if ((String(l.name || '') + ' ' + String(l.handle || '')).toLowerCase().includes(q)) hits.push({ k: 'lead:' + l.id, t: l.name, s: l.handle || 'Lead' }); });
       const shown = hits.slice(0, 6);
+      const acts = createActions().filter((a) => a.label.toLowerCase().includes(q));
       results.hidden = false;
-      results.innerHTML = '<p class="sb-results-head">Clients and leads</p>' + (shown.length
+      results.innerHTML = (acts.length ? '<p class="sb-results-head">Do something</p>' + acts.map((a) => `<button class="sb-hit" type="button" data-sb-hit="do:${a.id}"><span class="sb-hit-av">${a.icon}</span><span class="sb-hit-t">${escapeHtml(a.label)}</span></button>`).join('') : '')
+        + '<p class="sb-results-head">Clients and leads</p>' + (shown.length
         ? shown.map((h) => `<button class="sb-hit" type="button" data-sb-hit="${escapeHtml(h.k)}"><span class="sb-hit-av">${escapeHtml(initialsFrom(h.t).slice(0, 2) || '?')}</span><span class="sb-hit-t">${escapeHtml(h.t)}</span><small>${escapeHtml(h.s)}</small></button>`).join('')
         : '<p class="sb-results-none">No clients or leads match.</p>');
     }
@@ -11179,20 +12531,48 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       else setRail(!root.classList.contains('sb-rail'));
     });
 
-    // Swipe in from the left edge on touch screens to open the menu.
-    let touchStart = null;
-    document.addEventListener('touchstart', (e) => {
+    // The menu follows the finger: pull it in from the left edge, or push it back out.
+    let pull = null;
+    const pullStart = (e, opening) => {
       const t = e.touches[0];
-      touchStart = (isDrawer() && t && t.clientX < 24 && !root.classList.contains('sb-menu-open')) ? { x: t.clientX, y: t.clientY } : null;
-    }, { passive: true });
-    document.addEventListener('touchend', (e) => {
-      if (!touchStart) return;
-      const t = e.changedTouches[0];
-      if (t && t.clientX - touchStart.x > 60 && Math.abs(t.clientY - touchStart.y) < 50) setDrawer(true);
-      touchStart = null;
-    }, { passive: true });
-    aside.addEventListener('touchstart', (e) => { const t = e.touches[0]; aside._sx = t ? t.clientX : 0; }, { passive: true });
-    aside.addEventListener('touchend', (e) => { const t = e.changedTouches[0]; if (isDrawer() && t && aside._sx - t.clientX > 60) setDrawer(false); }, { passive: true });
+      if (!isDrawer() || !t || e.touches.length > 1) return;
+      if (opening && (t.clientX > 24 || root.classList.contains('sb-menu-open') || root.classList.contains('px-sheet-open'))) return;
+      if (!opening && !root.classList.contains('sb-menu-open')) return;
+      pull = { opening, x: t.clientX, y: t.clientY, w: aside.offsetWidth + 24, dx: 0, on: false, at: performance.now() };
+    };
+    const pullMove = (e) => {
+      if (!pull) return;
+      const t = e.touches[0], dx = t.clientX - pull.x, dy = t.clientY - pull.y;
+      if (!pull.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { pull = null; return; }
+        if (Math.abs(dx) < 8 || (pull.opening ? dx < 0 : dx > 0)) return;
+        pull.on = true;
+        aside.style.transition = 'none'; aside.style.visibility = 'visible';
+        if (scrim) scrim.style.transition = 'none';
+      }
+      pull.dx = pull.opening ? Math.min(pull.w, Math.max(0, dx)) : Math.max(-pull.w, Math.min(0, dx));
+      const shown = pull.opening ? pull.dx / pull.w : 1 + pull.dx / pull.w;
+      aside.style.transform = `translateX(${(shown - 1) * pull.w}px)`;
+      if (scrim) scrim.style.opacity = String(shown);
+    };
+    const pullEnd = () => {
+      const p = pull; pull = null;
+      if (!p || !p.on) return;
+      const speed = Math.abs(p.dx) / Math.max(1, performance.now() - p.at);
+      const go = Math.abs(p.dx) > p.w * 0.35 || (speed > 0.45 && Math.abs(p.dx) > 24);
+      aside.style.transition = ''; aside.style.visibility = '';
+      if (scrim) scrim.style.transition = '';
+      void aside.offsetWidth;
+      setDrawer(p.opening ? go : !go);
+      aside.style.transform = '';
+      if (scrim) scrim.style.opacity = '';
+      if (go) PosterixUI.buzz('tick');
+    };
+    document.addEventListener('touchstart', (e) => { if (!aside.contains(e.target)) pullStart(e, true); }, { passive: true });
+    aside.addEventListener('touchstart', (e) => pullStart(e, false), { passive: true });
+    document.addEventListener('touchmove', pullMove, { passive: true });
+    document.addEventListener('touchend', pullEnd, { passive: true });
+    document.addEventListener('touchcancel', pullEnd, { passive: true });
 
     function markActiveSub() {
       const tab = (document.querySelector('.tab.active[data-tab]') || {}).dataset;
@@ -11407,6 +12787,13 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
     if (avgEl) avgEl.textContent = items.length ? waitText(items.reduce((s, it) => s + (now - it.since), 0) / items.length) : '0m';
     const foot = document.getElementById('needsFootText');
     if (foot) foot.hidden = !items.length;
+    const big = document.getElementById('greetBig');
+    if (big) {
+      big.classList.toggle('is-clear', !items.length);
+      if (items.length) animateCount(document.getElementById('greetCount'), items.length);
+      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : 'All clear';
+      document.getElementById('greetReviewBtn').hidden = !items.length;
+    }
 
     if (!items.length) {
       stack.innerHTML = `
@@ -11470,6 +12857,11 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 
     if (prefersReducedMotion()) { finish(); return; }
     needsBusy = true;
+    if (yes) {
+      const r = top.getBoundingClientRect();
+      PosterixUI.burst(r.left + r.width / 2, r.top + r.height / 2);
+    }
+    top.style.transform = '';
     top.classList.add(yes ? 'leave-yes' : 'leave-no');
     stack.querySelectorAll('.need:not(.is-top)').forEach((el) => {
       const i = Number(el.style.getPropertyValue('--i')) || 1;
@@ -11481,6 +12873,53 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   function initNeedsYou() {
     const stack = document.getElementById('needsStack');
     if (!stack) return;
+    // Swipe the top card: right for yes, left for no. It follows the finger and springs back if let go early.
+    let drag = null;
+    const release = () => {
+      const d = drag; drag = null;
+      if (!d || !d.on) return;
+      d.card.classList.remove('is-dragging');
+      const speed = Math.abs(d.dx) / Math.max(1, performance.now() - d.t);
+      if (Math.abs(d.dx) > d.goal || (speed > 0.6 && Math.abs(d.dx) > 36)) {
+        d.card.style.setProperty('--dx', d.dx + 'px');
+        d.card.style.setProperty('--dr', d.dx / 22 + 'deg');
+        PosterixUI.buzz(d.dx > 0 ? 'success' : 'press');
+        const before = d.card.getAttribute('data-need');
+        actOnNeed(d.dx > 0);
+        if (d.dx > 0 && String(before).startsWith('f:')) d.card.style.transform = '';
+      } else d.card.style.transform = '';
+      d.card.querySelectorAll('.need-stamp').forEach((el) => el.remove());
+      d.stack.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+      window.setTimeout(() => d.stack.dispatchEvent(new MouseEvent('click')), 60); // clears the guard if no click followed
+    };
+    stack.addEventListener('pointerdown', (e) => {
+      const card = e.target.closest('.need.is-top');
+      if (!card || needsBusy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      drag = { card, stack, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now(), goal: Math.min(120, card.offsetWidth * 0.3), past: false };
+    });
+    stack.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        if (Math.abs(dx) < 10) return;
+        drag.on = true; drag.t = performance.now();
+        drag.card.classList.remove('is-entering');
+        drag.card.classList.add('is-dragging');
+        const yes = drag.card.querySelector('.need-yes').firstChild.textContent.trim(), no = drag.card.querySelector('.need-no').firstChild.textContent.trim();
+        drag.card.insertAdjacentHTML('beforeend', `<span class="need-stamp is-yes" aria-hidden="true">${escapeHtml(yes)}</span><span class="need-stamp is-no" aria-hidden="true">${escapeHtml(no)}</span>`);
+        try { stack.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+      drag.dx = dx;
+      drag.card.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`;
+      const p = Math.min(1, Math.abs(dx) / drag.goal);
+      drag.card.querySelector('.need-stamp.is-yes').style.opacity = dx > 0 ? p : 0;
+      drag.card.querySelector('.need-stamp.is-no').style.opacity = dx < 0 ? p : 0;
+      const past = p >= 1;
+      if (past !== drag.past) { drag.past = past; PosterixUI.buzz('tick'); }
+    });
+    stack.addEventListener('pointerup', release);
+    stack.addEventListener('pointercancel', () => { if (drag && drag.on) { drag.dx = 0; } release(); });
     stack.addEventListener('click', (event) => {
       const btn = event.target.closest('[data-need-act]');
       if (btn) actOnNeed(btn.getAttribute('data-need-act') === 'yes');
@@ -11628,6 +13067,54 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
   }
 
   // --------------------------------------------------
+  // Create (+) and More (...) on phone and iPad; the same actions answer the search box
+  // --------------------------------------------------
+  function createActions() {
+    const icon = (name) => { const svg = document.querySelector(`.tab[data-tab="${name}"] svg`); return svg ? svg.outerHTML : ''; };
+    const go = (name) => { if (initTabs.activate) initTabs.activate(name); };
+    return [
+      { id: 'draft', label: 'New draft', hint: 'Turn rough notes into posts', icon: icon('drafts'), run: () => { go('drafts'); const el = document.getElementById('promptNotes'); if (el) el.focus({ preventScroll: true }); } },
+      { id: 'message', label: 'New message', hint: 'A DM, reply or email to approve', icon: icon('outbox'), run: () => { go('outbox'); openOutboxComposer(null); } },
+      { id: 'lead', label: 'New lead', hint: 'Someone to start a conversation with', icon: icon('outreach'), run: () => { go('outreach'); addLead(); } },
+      { id: 'campaign', label: 'New campaign', hint: 'Clipping, UGC or paid ads', icon: icon('campaigns'), run: () => { go('campaigns'); addCampaign(); } },
+      { id: 'client', label: 'New client', hint: 'Save their voice and goals', icon: icon('clients'), run: () => { go('clients'); addClient(); } }
+    ];
+  }
+
+  function initTouchMenus() {
+    const plus = document.getElementById('dockPlusBtn');
+    if (plus) {
+      plus.innerHTML = PosterixUI.ICON.plus;
+      plus.addEventListener('click', () => PosterixUI.menu({ anchor: plus, title: 'Create', items: createActions() }));
+    }
+    const more = document.getElementById('headMoreBtn');
+    if (more) {
+      more.innerHTML = PosterixUI.ICON.more;
+      const iconOf = (id) => { const svg = document.querySelector('#' + id + ' svg:not(.theme-icon-sun)'); return svg ? svg.outerHTML : ''; };
+      const press = (id) => () => document.getElementById(id).click();
+      more.addEventListener('click', () => {
+        const light = document.documentElement.getAttribute('data-theme') === 'light';
+        const install = document.getElementById('installAppBtn');
+        const h = PosterixUI.haptics;
+        PosterixUI.menu({ anchor: more, title: 'More', items: [
+          { label: light ? 'Dark mode' : 'Light mode', icon: iconOf('themeToggleBtn'), run: press('themeToggleBtn') },
+          h.supported && { label: 'Touch feedback: ' + (h.on() ? 'on' : 'off'), hint: 'The small taps you feel under your finger', icon: PosterixUI.ICON.alert, run: () => { h.set(!h.on()); showToast(h.on() ? 'Touch feedback is on.' : 'Touch feedback is off.'); } },
+          install && install.style.display !== 'none' && { label: 'Install app', icon: iconOf('installAppBtn'), run: press('installAppBtn') },
+          { label: 'Accounts and team', icon: iconOf('openAccountsBtn'), run: press('openAccountsBtn') },
+          { label: 'Import data', icon: iconOf('importBtn'), run: press('importBtn') },
+          { label: 'Export data', icon: iconOf('exportBtn'), run: press('exportBtn') }
+        ] });
+      });
+    }
+    const review = document.getElementById('greetReviewBtn');
+    if (review) review.addEventListener('click', () => {
+      const card = document.getElementById('needsYou');
+      const top = card.getBoundingClientRect().top + window.scrollY - document.getElementById('appHeader').offsetHeight - 24;
+      window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    });
+  }
+
+  // --------------------------------------------------
   // PWA install
   // --------------------------------------------------
   let deferredInstallPrompt = null;
@@ -11711,6 +13198,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
       initPWA();
       initSidebar();
       initNeedsYou();
+      initTouchMenus();
       renderAll();
       initInterfaceChrome();
       lastKnownApprovedIds = new Set((data.outbox || []).filter((m) => m.status === 'approved').map((m) => m.id));
