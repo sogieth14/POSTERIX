@@ -146,7 +146,8 @@ async function phone(browser) {
   log(await count('keep') === k0 + 1, 'iPhone: swipe right says yes', [k0, await count('keep')]);
   q = await center(p.locator('.need.is-top').first());
   await drag(p, { x: q.x + 90, y: q.y - 30 }, { x: q.x - 160, y: q.y - 30 }); await wait(p, 1200);
-  log(await count('skip') === s0 + 1, 'iPhone: swipe left says no', [s0, await count('skip')]);
+  const snoozed = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('posterix-needs-snoozed') || '{}')).length);
+  log(await count('skip') === s0 && snoozed === 1, 'iPhone: swipe left says not now', [s0, await count('skip'), snoozed]);
 
   // menu drawer follows the finger from the left edge
   await p.evaluate(() => window.scrollTo(0, 0));
