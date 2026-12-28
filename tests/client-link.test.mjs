@@ -230,10 +230,12 @@ await test('without file storage only photos are taken, and there is a daily lim
 
 await test('with file storage on, the client gets a one-file upload address and the team a short-lived one', async () => {
   const asked = [];
+  const sentBy = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (url, o) => {
     const ask = JSON.parse(o.body);
     asked.push(ask);
+    sentBy.push(new Headers(o.headers).get('authorization'));
     return new Response(JSON.stringify({ delegationToken: Buffer.from(JSON.stringify({ storeId: 'store1', ...ask })).toString('base64url') + '.sig', clientSigningToken: 'k', validUntil: Date.now() + 3600000 }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -255,6 +257,31 @@ await test('with file storage on, the client gets a one-file upload address and 
     // A client can't fill the shared free space.
     assert.equal((await up({ name: 'b.mp4', size: 190 * 1024 * 1024 })).status, 200);
     assert.equal((await up({ name: 'c.mp4', size: 190 * 1024 * 1024 })).status, 400);
+
+    // Connected the way Vercel's dashboard does it: a store id and Vercel's own short-lived pass, no fixed token.
+    const id = ok.json.file.id;
+    const openFile = (e) => handleApi(new Request(BASE + '/api/client/file?key=' + KEY + '&id=' + id), store, e);
+    const byId = { BLOB_STORE_ID: 'store_abc' };
+    const pass = ['h', Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 3600 })).toString('base64url'), 's'].join('.');
+    process.env.VERCEL_OIDC_TOKEN = pass;
+    try {
+      assert.equal((await view(token, { env: byId })).json.uploads.kinds, 'all');
+      assert.equal((await openFile(byId)).status, 302);
+      assert.equal(sentBy.at(-1), 'Bearer ' + pass);
+    } finally { delete process.env.VERCEL_OIDC_TOKEN; }
+
+    // The month's free downloads and uploads both stop before Vercel would close the store.
+    const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    mem.set('clientfiles:out', JSON.stringify({ [day(2)]: 8100 * 1024 * 1024 }));
+    assert.equal((await openFile(env)).status, 429);
+    assert.equal((await openFile({ ...env, POSTERIX_FILES_LIMIT_MB: '5000' })).status, 302, 'a paid plan has no monthly stop');
+    mem.set('clientfiles:out', JSON.stringify({ [day(35)]: 8100 * 1024 * 1024 }));
+    assert.equal((await openFile(env)).status, 302, 'last month no longer counts');
+    const sent = (n, daysAgo) => Array.from({ length: n }, (_, i) => ({ id: 'f' + i, key: 'k', clientId: 'x', size: 1, until: new Date(Date.now() + (60 - daysAgo) * 864e5).toISOString() }));
+    mem.set('clientfiles:blob', JSON.stringify(sent(900, 3)));
+    assert.equal((await up({ name: 'd.mp4', size: 10 })).status, 400);
+    mem.set('clientfiles:blob', JSON.stringify(sent(900, 40)));
+    assert.equal((await up({ name: 'd.mp4', size: 10 })).status, 200);
   } finally { globalThis.fetch = real; }
 });
 

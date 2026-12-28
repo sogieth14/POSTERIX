@@ -14414,6 +14414,8 @@ button.guide-row { cursor: pointer; }
   }
 
   // ----- what clients sent, at the top of Clients -----
+  // A larger photo shows its name instead, so redrawing the list doesn't use up the store's downloads.
+  const CLIENT_THUMB_MAX = 1.5 * 1024 * 1024;
   const clientReplyTyped = {};     // half-written replies, kept when the list redraws
   function clientReplyField(id, label) {
     return `<input class="input" type="text" maxlength="2000" data-client-reply="${escapeHtml(id)}" value="${escapeHtml(clientReplyTyped[id] || '')}" placeholder="Reply" aria-label="${escapeHtml(label)}">
@@ -14428,7 +14430,7 @@ button.guide-row { cursor: pointer; }
     const what = m.kind === 'comment' ? 'commented on a post' : m.kind === 'reply' ? 'added to a request' : 'sent a request';
     const file = (f) => {
       const href = escapeHtml(clientRoute('file') + '&id=' + encodeURIComponent(f.id));
-      return `<a href="${href}" target="_blank" rel="noopener" title="${escapeHtml(f.name)}">${/^image\/(jpeg|png|webp|gif)$/.test(f.type) ? `<img src="${href}" alt="${escapeHtml(f.name)}" loading="lazy">` : escapeHtml(f.name)}</a>`;
+      return `<a href="${href}" target="_blank" rel="noopener" title="${escapeHtml(f.name)}">${/^image\/(jpeg|png|webp|gif)$/.test(f.type) && f.size <= CLIENT_THUMB_MAX ? `<img src="${href}" alt="${escapeHtml(f.name)}" loading="lazy">` : escapeHtml(f.name)}</a>`;
     };
     const id = escapeHtml(m.id);
     return `<article class="inbox-item">
