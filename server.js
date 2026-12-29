@@ -103,7 +103,7 @@ async function handleApiRequest(req, res, url) {
   const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req);
   // Pass on what sign-in needs: cookies, where the request came from, and the form type.
   const fwd = { 'Content-Type': req.headers['content-type'] || 'application/json', 'X-Forwarded-Host': req.headers.host || url.host };
-  ['cookie', 'origin', 'sec-fetch-site'].forEach((name) => { if (req.headers[name]) fwd[name] = req.headers[name]; });
+  ['cookie', 'origin', 'sec-fetch-site', 'authorization', 'accept', 'mcp-protocol-version', 'mcp-method', 'mcp-name'].forEach((name) => { if (req.headers[name]) fwd[name] = req.headers[name]; });
   const request = new Request(url.toString(), { method: req.method, headers: fwd, body, redirect: 'manual' });
   const response = await handleApi(request, fileStore, process.env);
   const headers = {};
@@ -117,7 +117,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(url.pathname);
 
-  if (pathname === '/api' || pathname.startsWith('/api/')) {
+  if (pathname === '/api' || pathname.startsWith('/api/') || pathname.startsWith('/.well-known/oauth-')) {
     try {
       return await handleApiRequest(req, res, url);
     } catch (e) {
