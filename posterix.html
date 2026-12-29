@@ -3674,6 +3674,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .account-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-gradient); color: #fff; font-weight: 700; font-size: 14px; overflow: hidden; flex: none; }
 .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-who { flex: 1; min-width: 160px; font-size: 14px; line-height: 1.35; }
+.profile-card { margin-bottom: 24px; outline: none; }
+.profile-card .account-bar { margin-bottom: 0; }
+.profile-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0 0; }
+.profile-facts dt { font-size: 12px; color: var(--ink-muted); }
+.profile-facts dd { margin: 2px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.profile-facts[hidden] { display: none; }
 .account-who small { display: block; color: var(--ink-muted); font-size: 12px; }
 .member-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .member-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--line); font-size: 14px; }
@@ -3687,6 +3693,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 #aiAppsList:not([hidden]) { margin: 0 0 16px; grid-template-columns: minmax(0, 1fr); }
 .ai-apps-steps a { color: var(--ink); font-weight: 600; }
 @media (max-width: 560px) { #aiAppsList li { flex-wrap: wrap; } #aiAppsList .member-name { flex: 1 0 100%; white-space: normal; } #aiAppsList .btn { margin-left: auto; } }
+.who-line { grid-column: 1 / -1; order: -1; margin: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-alt); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.who-line button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .members-block { margin-top: 16px; }
 .members-block h4 { margin: 0; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -3783,6 +3791,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .sb-plan-btn:hover { transform: translateY(-1px); }
 
 .sb-user { display: flex; align-items: center; gap: 10px; padding: 8px 6px 2px; border-top: 1px solid var(--line-light, var(--line)); padding-top: 12px; }
+.sb-user-open { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 0; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sb-user-open:hover { background: var(--surface-alt); }
+.sb-user-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.sb-rail .sb-user-open { flex: none; padding: 0; }
 .sb-user-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #3a3733; }
 :root[data-theme="light"] .sb-user-avatar { background: #121311; }
 .sb-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -5003,7 +5015,7 @@ dialog.practice[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); 
 html.is-fresh .kpi-row, html.is-fresh #tab-today .console-grid, html.is-fresh .today-meta { display: none; }
 @media (min-width: 621px) { html.is-starting #tab-today .greet { display: none; } }
 html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .greet-actions, html.is-starting #tab-today .greet-stats { display: none; }
-@media (max-width: 620px) { #tab-today .console > .start { order: 1; } html.is-starting .start-side { order: 2; padding: 0 18px 14px; background: none; } html.is-starting .start-side > :not(.start-hide) { display: none; } html.is-starting .start-hide { min-height: 44px; color: var(--ink-muted); } }
+@media (max-width: 620px) { .who-line { order: 0; } #tab-today .console > .start { order: 1; } html.is-starting .start-side { order: 2; padding: 0 18px 14px; background: none; } html.is-starting .start-side > :not(.start-hide) { display: none; } html.is-starting .start-hide { min-height: 44px; color: var(--ink-muted); } }
 .fold { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -5169,6 +5181,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
               <div class="ring-text"><span class="ring-value" id="greetRingValue">0%</span><span class="ring-label" id="greetRingLabel">set up</span></div>
             </div>
           </section>
+          <p class="who-line" id="whoLine" role="status" hidden></p>
 
           <div class="kpi-row" aria-label="Headline numbers">
             <button class="kpi kpi-hero" type="button" data-go-tab="drafts">
@@ -6139,6 +6152,23 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
           </div>
         </div>
 
+        <div class="card profile-card" id="profileCard" tabindex="-1" aria-labelledby="profileTitle">
+          <div class="card-header"><div><h3 id="profileTitle">Your profile</h3><p id="profileText"></p></div></div>
+          <div class="card-body">
+            <div class="account-bar" id="accountBar" hidden>
+              <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
+              <span class="account-who"><span id="accountEmail"></span><small id="accountRole"></small></span>
+              <button class="btn btn-ghost" id="signOutBtn" type="button">Sign out</button>
+            </div>
+            <dl class="profile-facts" id="profileFacts" hidden>
+              <div><dt>Workspace</dt><dd id="profileWorkspace"></dd></div>
+              <div><dt>In it</dt><dd id="profileItems"></dd></div>
+              <div><dt>Saved</dt><dd id="profileSaved"></dd></div>
+            </dl>
+            <button class="btn btn-primary" id="profileSignInBtn" type="button" hidden>Sign in</button>
+          </div>
+        </div>
+
         <div class="accounts-layout">
           <div class="card">
             <div class="card-header">
@@ -6193,11 +6223,6 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
             <span class="sync-pill" id="syncStatusPill">Local only</span>
           </div>
           <div class="card-body">
-            <div class="account-bar" id="accountBar" hidden>
-              <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
-              <span class="account-who"><span id="accountEmail"></span><small id="accountRole"></small></span>
-              <button class="btn btn-ghost" id="signOutBtn" type="button">Sign out</button>
-            </div>
             <div class="form-grid" id="legacySyncFields">
               <div class="field">
                 <label for="syncWorkspaceInput">Invite code (workspace key)</label>
@@ -6214,6 +6239,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
               <button class="btn btn-primary" id="newTeamWorkspaceBtn" type="button">New team workspace</button>
               <button class="btn btn-secondary" id="joinTeamWorkspaceBtn" type="button">Join a team</button>
               <button class="btn btn-secondary" id="renameWorkspaceBtn" type="button">Rename</button>
+              <button class="btn btn-secondary" id="combineWorkspacesBtn" type="button" hidden>Bring my private workspaces together</button>
               <button class="btn btn-ghost" id="leaveWorkspaceBtn" type="button">Remove from this device</button>
             </div>
             <div class="form-actions">
@@ -7431,6 +7457,9 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   const SETTINGS_KEY = 'posterix_settings';
   const DATA_VERSION = 2;
   const SYNC_POLL_MS = 15000;
+  // GitHub also publishes these files, as a copy with no server: nobody can sign in there.
+  const LIVE_URL = 'https://posterix.vercel.app/';
+  const OLD_COPY = /\.github\.io$/.test(location.hostname);
 
   function defaultSettings() {
     return {
@@ -7775,6 +7804,11 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         items = items.map(function (item, i) { return { item: item, i: i }; })
           .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
           .map(function (x) { return x.item; });
+      } else {
+        // Oldest first, so every device lists things in the same order.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(x.item.createdAt) - mergeTime(y.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
       }
       merged[name] = items;
     });
@@ -7788,14 +7822,14 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     return merged;
   }
 
-  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  // Same content, ignoring the order of items, per-device fields and timestamps of the whole workspace.
   function workspaceSignature(ws) {
     var w = ws || {};
     var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
     MERGE_COLLECTIONS.forEach(function (name) {
       out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
         return item && item.id + '@' + item.updatedAt;
-      });
+      }).sort();
     });
     out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
     return JSON.stringify(out);
@@ -7810,6 +7844,12 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   let syncQueued = false;
   let localChangeSeq = 0;
   let lastSyncAt = 0;
+  let syncTone = '';
+  let backendDown = false; // could not be reached just now, as opposed to a site without a server
+  let connecting = false; // start-up has not got through to the account yet
+  let connectTimer = null;
+  let connectAgain = () => {};
+  let syncFailedSince = 0;
   let lastKnownApprovedIds = new Set();
   let backendAvailable = null; // null = not checked yet, true/false after /api/health
   let localDirty = loadPendingPush();
@@ -7861,6 +7901,11 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     return data.clients.length + data.drafts.length + data.leads.length + data.accounts.length + data.outbox.length;
   }
 
+  // A slow connection must not leave the app waiting, signed out, for ever.
+  function startTimeout() {
+    return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined;
+  }
+
   async function detectBackend() {
     const base = getSyncBase();
     if (!base) { backendAvailable = false; return false; }
@@ -7868,12 +7913,15 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       const res = await fetch(base + '/api/health', {
         method: 'GET',
         headers: { Accept: 'application/json' },
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: startTimeout()
       });
       const payload = await res.json().catch(() => null);
       backendAvailable = !!(res.ok && payload && payload.ok);
+      backendDown = !backendAvailable && res.status >= 500;
     } catch (err) {
       backendAvailable = false;
+      backendDown = true;
     }
     return backendAvailable;
   }
@@ -7894,6 +7942,17 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       pill.textContent = !settings.syncEnabled ? 'Sync off' : (available ? (tone === 'error' ? 'Sync issue' : 'Sync on') : 'Local only');
       pill.className = 'sync-pill' + (available && settings.syncEnabled && tone !== 'error' ? ' on' : '') + (tone === 'error' ? ' err' : '');
     }
+    syncTone = tone || '';
+    const line = document.getElementById('saveStatus');
+    if (line && !line.dataset.flash) line.textContent = savedLine();
+    renderProfile();
+  }
+
+  // Says where the work is, in words a person can act on.
+  function savedLine() {
+    if (syncTone === 'error') return 'Saved on this device only for now. It has not reached your other devices yet.';
+    if (syncTone === 'ok' && accountMode()) return 'Saved to your account. The same on all your devices.';
+    return 'All data is saved in this browser.';
   }
 
   function markLocalChange() {
@@ -7944,7 +8003,11 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         headers: { Accept: 'application/json' },
         cache: 'no-store'
       });
-      if (res.status === 401 && account.required) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); throw new Error('signed out'); }
+      if (res.status === 401 && (account.required || account.failed)) {
+        if (account.failed) await loadAccount(); // so the sign-in screen knows which buttons to show
+        if (!account.failed) showAuthGate('Your sign-in has ended. Please sign in again.', 'error');
+        throw new Error('signed out');
+      }
       if (res.status === 403) { setSyncMeta('You no longer have access to this workspace.', 'error'); throw new Error('no access'); }
       if (!res.ok) throw new Error('Sync server unavailable');
       const payload = await res.json();
@@ -7966,11 +8029,18 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       }
 
       lastSyncAt = Date.now();
+      syncFailedSince = 0;
       setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
       return true;
     } catch (err) {
       if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
       setSyncMeta('Sync unavailable (saved locally).', 'error');
+      // Say so once when new work has been stuck on this device for a while.
+      if (!syncFailedSince) syncFailedSince = Date.now();
+      else if (localDirty && syncFailedSince > 0 && Date.now() - syncFailedSince > 45000) {
+        syncFailedSince = -1;
+        showToast('Your latest changes are only on this device. They will reach your other devices once Posterix can connect.', 'error');
+      }
       return false;
     } finally {
       syncInFlight = false;
@@ -8015,7 +8085,67 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       if (keyEl) keyEl.value = settings.workspaceKey;
     }
     await syncNow(true);
-    syncTimer = setInterval(function () { syncNow(true); }, SYNC_POLL_MS);
+    syncTimer = setInterval(syncTick, SYNC_POLL_MS);
+  }
+
+  async function syncTick() {
+    if (account.failed) await refreshAccount(); // the start-up check never got through
+    await flushOtherWorkspaces();
+    return syncNow(true);
+  }
+
+  // Changes made in a workspace just before leaving it, while offline.
+  async function flushOtherWorkspaces() {
+    if (!syncEnabled()) return;
+    for (const w of settings.workspaces || []) {
+      if (!w.pending || w.key === settings.workspaceKey) continue;
+      try {
+        const raw = localStorage.getItem(WORKSPACE_DATA_PREFIX + w.key);
+        if (raw) {
+          const res = await fetch(getSyncBase() + '/api/data?key=' + encodeURIComponent(w.key), {
+            method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ data: JSON.parse(raw) })
+          });
+          if (!res.ok) continue;
+        }
+        if (w.key === settings.workspaceKey) continue; // opened again meanwhile
+        w.pending = false;
+        saveSettings();
+      } catch (e) { /* tried again on the next round */ }
+    }
+  }
+
+  // Leaving the app: send what is not saved to the account yet, without waiting.
+  function pushOnLeave() {
+    if (!localDirty || !syncEnabled() || (account.required && !account.user)) return;
+    const body = JSON.stringify({ data: data });
+    // Browsers finish a "keepalive" request after the page is gone, up to 64 KB.
+    fetch(workspaceUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body, keepalive: new Blob([body]).size < 60000 })
+      .catch(() => { /* still marked as unsent, so it goes out next time */ });
+  }
+
+  const FOLLOW_AFTER_MS = 60 * 1000;
+  let hiddenAt = 0;
+
+  // Coming back: fetch the latest straight away, and after a minute away open
+  // the workspace this person last used on another device.
+  async function onReturn() {
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (connecting) { connectAgain(); return; }
+    if (!syncTimer) return; // waiting for sign-in
+    const busy = clientEditorDirtyId || leadEditorDirtyId || document.querySelector('dialog[open]') ||
+      (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+    if (account.user && away > 3000) await refreshAccount({ stay: busy || away < FOLLOW_AFTER_MS });
+    syncTick();
+  }
+
+  function initSyncMoments() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); pushOnLeave(); }
+      else onReturn();
+    });
+    window.addEventListener('pagehide', pushOnLeave);
+    window.addEventListener('online', () => { if (connecting) connectAgain(); else if (syncTimer) syncTick(); });
   }
 
   function saveData(skipSync) {
@@ -8036,9 +8166,11 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const el = document.getElementById('saveStatus');
     if (!el) return;
     el.textContent = message || 'Saved just now.';
+    el.dataset.flash = '1';
     clearTimeout(showSaveStatus._t);
     showSaveStatus._t = setTimeout(() => {
-      el.textContent = 'All data is saved in this browser.';
+      delete el.dataset.flash;
+      el.textContent = savedLine();
     }, 2000);
   }
 
@@ -10872,7 +11004,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 
   async function apiJson(route, options) {
     const opts = options || {};
-    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' };
+    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store', signal: opts.signal };
     if (opts.body !== undefined) {
       init.method = opts.method || 'POST';
       init.headers['Content-Type'] = 'application/json';
@@ -10888,8 +11020,8 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   }
 
   async function loadAccount() {
-    const r = await apiJson('/api/auth/me');
-    if (!r.ok) { account.checked = true; return account; }
+    const r = await apiJson('/api/auth/me', { signal: startTimeout() });
+    if (!r.ok) { account.checked = true; account.failed = true; return account; }
     const auth = r.payload.auth || {};
     account = {
       checked: true,
@@ -10897,9 +11029,21 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       google: !!auth.google,
       email: !!auth.email,
       user: r.payload.user || null,
-      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : []
+      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : [],
+      current: r.payload.current || '',
+      currentChosen: !!r.payload.currentChosen
     };
     return account;
+  }
+
+  // Checks the account again while the app is open.
+  async function refreshAccount(options) {
+    await loadAccount();
+    if (account.failed) return;
+    if (account.required && !account.user) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); return; }
+    if (!account.user) return;
+    await adoptAccountWorkspaces(options);
+    renderWorkspaces();
   }
 
   function currentReturnUrl() {
@@ -11020,10 +11164,13 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   // Make this device's workspace list match the account's. Workspaces made on
   // this device before logins existed are registered to the account, so
   // nothing is lost when logins are switched on.
-  async function adoptAccountWorkspaces() {
+  async function adoptAccountWorkspaces(options) {
+    const stay = !!(options && options.stay); // refresh the list, but keep what is open
     const server = account.workspaces.slice();
     const known = new Set(server.map((w) => w.key));
     let refused = 0;
+    let claimed = 0;
+    const unclaimed = [];
     for (const w of (settings.workspaces || []).slice()) {
       if (known.has(w.key)) continue;
       const isCurrent = w.key === settings.workspaceKey;
@@ -11032,25 +11179,89 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       // already has workspaces, use those instead.
       if (!hasData && server.length) continue;
       const r = await apiJson('/api/workspaces/claim', { body: { key: w.key, name: w.name, kind: w.kind } });
-      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); }
+      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); claimed += 1; if (!isCurrent) w.pending = true; else await syncNow(true); }
       else if (r.payload.code === 'OWNED') refused += 1;
+      else if (r.payload.code !== 'LEFT') unclaimed.push(w); // the connection failed: keep it and try again next time
     }
-    if (!server.length) {
+    if (!server.length && !unclaimed.length) {
       const r = await apiJson('/api/workspaces/create', { body: { name: 'My workspace', kind: 'solo' } });
       if (r.ok && r.payload.workspace) server.push(r.payload.workspace);
+    }
+    if (claimed && server.length > 1) {
+      // Read the list again: the server tells apart workspaces with the same name.
+      await loadAccount();
+      if (account.workspaces.length >= server.length) server.splice(0, server.length, ...account.workspaces);
     }
     const old = settings.workspaces || [];
     settings.workspaces = server.map((w) => {
       const prev = old.find((x) => x.key === w.key);
-      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, pending: !!(prev && prev.pending) };
-    });
+      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, combined: !!w.combined, pending: !!(prev && prev.pending) };
+    }).concat(unclaimed);
     account.workspaces = server;
     saveSettings();
     if (refused) showToast(refused === 1 ? 'One workspace on this device belongs to someone else, so it was hidden. Ask its owner for an invite link.' : refused + ' workspaces on this device belong to someone else, so they were hidden.', 'error');
-    if (!findWorkspace(settings.workspaceKey) && settings.workspaces.length) {
-      // switchWorkspace keeps this device's copy saved under its old key.
-      await switchWorkspace(settings.workspaces[0].key);
+    // Every device opens the workspace this person last worked in.
+    const target = (!stay && findWorkspace(account.current)) || findWorkspace(settings.workspaceKey) || settings.workspaces[0];
+    if (target && target.role && server.length > 1 && !account.currentChosen) {
+      account.currentChosen = true;
+      apiJson('/api/workspaces/open?key=' + encodeURIComponent(target.key), { body: {} });
     }
+    if (target && target.key !== settings.workspaceKey) {
+      const moved = hasLocalContent() && findWorkspace(settings.workspaceKey);
+      // switchWorkspace keeps this device's copy saved under its old key.
+      await switchWorkspace(target.key, { follow: true });
+      if (moved) showToast('Opened "' + target.name + '", the workspace you use on your other devices.', 'success');
+    }
+  }
+
+  // Before sign-in existed, each device made a private workspace of its own.
+  function strayWorkspaces() {
+    const here = findWorkspace(settings.workspaceKey);
+    if (!accountMode() || !here || here.kind !== 'solo') return [];
+    return (settings.workspaces || []).filter((w) => w.key !== here.key && w.kind === 'solo' && w.role === 'owner' && !w.combined);
+  }
+
+  const COMBINE_ASKED_KEY = 'posterix_combine_asked';
+
+  async function offerCombine(asked) {
+    const strays = strayWorkspaces();
+    if (!strays.length) return;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(COMBINE_ASKED_KEY)) || []; } catch (e) { seen = []; }
+    if (!asked && strays.every((w) => seen.indexOf(w.key) !== -1)) return;
+    const found = [];
+    for (const w of strays) {
+      const r = await apiJson('/api/data?key=' + encodeURIComponent(w.key));
+      if (!r.ok) { if (asked) showToast(r.payload.error || 'Could not open the other workspace.', 'error'); return; }
+      const d = normalizeData(r.payload.data || {});
+      const parts = [[d.clients, 'client'], [d.leads, 'lead'], [d.drafts, 'draft'], [d.outbox, 'message'], [d.campaigns, 'campaign']]
+        .filter((p) => p[0].length).map((p) => p[0].length + ' ' + p[1] + (p[0].length === 1 ? '' : 's'));
+      if (parts.length) found.push({ w, text: parts.join(', ') });
+    }
+    if (!found.length) { if (asked) showToast('Your other private workspace is empty. There is nothing to bring in.', 'success'); return; }
+    const here = findWorkspace(settings.workspaceKey);
+    const yes = await PosterixUI.ask({
+      title: 'Bring your work together?',
+      text: 'You have more than one private workspace, so your devices could show different things. Copy everything into "' + here.name + '"?',
+      facts: found.map((f) => [f.w.name, f.text]),
+      note: 'Nothing is deleted. The other workspace stays as it is.',
+      yes: 'Bring it together', no: 'Not now'
+    });
+    try { localStorage.setItem(COMBINE_ASKED_KEY, JSON.stringify(seen.concat(strays.map((w) => w.key)))); } catch (e) { /* ignore */ }
+    if (!yes || here.key !== settings.workspaceKey) return;
+    await flushOtherWorkspaces();
+    await syncNow(true);
+    let added = 0;
+    for (const f of found) {
+      const r = await apiJson('/api/workspaces/combine?key=' + encodeURIComponent(here.key), { body: { from: f.w.key } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not bring it together. Nothing was lost.', 'error'); return; }
+      f.w.combined = true;
+      added += Number(r.payload.added) || 0;
+    }
+    saveSettings();
+    await syncNow(false);
+    renderWorkspaces();
+    showToast('Done. ' + added + (added === 1 ? ' item was' : ' items were') + ' added to "' + here.name + '".', 'success');
   }
 
   function inviteCodeFrom(text) {
@@ -11126,8 +11337,62 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       '</li>').join('');
   }
 
+  function openLiveApp() { location.href = LIVE_URL; }
+
+  // Anything at all saved in this copy, in any of its workspaces.
+  function savedInThisCopy() {
+    const holds = (d) => !!d && (MERGE_COLLECTIONS.some((name) => Array.isArray(d[name]) && d[name].length > 0) || !!d.promptNotes || !!d.voicePosts);
+    try {
+      return holds(data) || Object.keys(localStorage).some((k) => k.indexOf(WORKSPACE_DATA_PREFIX) === 0 && holds(JSON.parse(localStorage.getItem(k))));
+    } catch (e) { return true; }
+  }
+
+  // Someone opening an old home screen icon goes straight to the real app,
+  // unless this copy holds work that exists nowhere else.
+  async function warnOldCopy() {
+    if (!savedInThisCopy()) { location.replace(LIVE_URL); return; }
+    const go = await PosterixUI.ask({
+      title: 'This is an old copy of Posterix',
+      text: 'It cannot sign in, and nothing you do here reaches your other devices. Open the real Posterix, sign in, then add that one to your home screen.',
+      note: 'You have work saved in this copy. To bring it along, choose Stay here, use Save a backup in Accounts, then Restore a backup in the real Posterix.',
+      yes: 'Open Posterix', no: 'Stay here'
+    });
+    if (go) openLiveApp();
+  }
+
+  // Signs in from the profile card, whatever kept the sign-in screen away.
+  function signInFromProfile() {
+    if (OLD_COPY) openLiveApp();
+    else if (connecting) connectAgain();
+    else showAuthGate('', '');
+  }
+
+  function renderProfile() {
+    const text = document.getElementById('profileText');
+    const btn = document.getElementById('profileSignInBtn');
+    const facts = document.getElementById('profileFacts');
+    if (!text || !btn || !facts) return;
+    const on = accountMode();
+    const canSignIn = OLD_COPY || connecting || (account.required && !on);
+    btn.hidden = !canSignIn;
+    btn.textContent = OLD_COPY ? 'Open the real Posterix' : connecting ? 'Try again' : 'Sign in';
+    text.textContent = on ? 'Sign in with this same email on your phone and laptop to see the same work.'
+      : OLD_COPY ? 'This is an old copy of Posterix that cannot sign in. Your work is in the real one.'
+      : connecting ? 'Posterix cannot reach your account right now. Changes stay on this device until it does.'
+      : canSignIn ? 'You are not signed in, so your work stays on this device.'
+      : 'Sign-in is not set up on this copy of Posterix. Your workspace key keeps devices in step.';
+    facts.hidden = !on;
+    if (!on) return;
+    const w = findWorkspace(settings.workspaceKey);
+    const count = (list, one) => list.length + ' ' + one + (list.length === 1 ? '' : 's');
+    document.getElementById('profileWorkspace').textContent = w ? workspaceLabel(w) : '';
+    document.getElementById('profileItems').textContent = [count(data.clients, 'client'), count(data.leads, 'lead'), count(data.drafts, 'draft'), count(data.outbox, 'message')].join(', ');
+    document.getElementById('profileSaved').textContent = savedLine();
+  }
+
   function renderAccount() {
     const on = accountMode();
+    renderProfile();
     const bar = document.getElementById('accountBar');
     const legacy = document.getElementById('legacySyncFields');
     const hint = document.getElementById('legacySyncHint');
@@ -11213,6 +11478,8 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   function initAccountUI() {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
     bind('signOutBtn', signOut);
+    bind('profileSignInBtn', signInFromProfile);
+    bind('combineWorkspacesBtn', () => offerCombine(true));
     bind('resetInviteBtn', async () => {
       if (!(await PosterixUI.ask({ title: 'Reset the invite link?', text: 'The old link stops working. People already in the workspace stay.', yes: 'Reset link' }))) return;
       const r = await apiJson('/api/workspaces/invite?key=' + encodeURIComponent(settings.workspaceKey), { body: { reset: true } });
@@ -11236,11 +11503,29 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     initAuthGate();
     initAccountUI();
     initAiApps();
-    const signin = handleSignInReturn();
+    if (OLD_COPY) warnOldCopy();
+    await connect(handleSignInReturn());
+  }
+
+  // Runs until Posterix gets through. Without an answer we cannot tell whether
+  // this person is signed in, so say that instead of opening as if all is well.
+  async function connect(signin) {
+    clearTimeout(connectTimer);
     if (getSyncBase()) {
       await detectBackend();
       if (backendAvailable) await loadAccount();
     }
+    connecting = !OLD_COPY && !!getSyncBase() && (backendDown || !!account.failed);
+    if (connecting) {
+      setSyncMeta('Not connected to your account. Trying again.', 'error');
+      renderWhoLine();
+      renderAccount();
+      scheduleSidebar();
+      connectAgain = () => { if (connecting) { connectAgain = () => {}; connect(signin); } };
+      connectTimer = setTimeout(() => connectAgain(), 5000);
+      return;
+    }
+    renderWhoLine();
     if (account.required && !account.user) {
       showAuthGate(SIGNIN_MESSAGES[signin] || '', SIGNIN_MESSAGES[signin] ? 'error' : '');
       return;
@@ -11251,10 +11536,13 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       if (signin === 'ok') showToast('Signed in as ' + account.user.email + '.', 'success');
     }
     renderAccount();
+    renderToday();
     refreshAiApps();
     await startSyncLoop();
     afterSyncStart();
     if (account.user) await handleJoinLink();
+    flushOtherWorkspaces();
+    offerCombine(false);
   }
 
   // --------------------------------------------------
@@ -11326,6 +11614,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       data = normalizeData(data);
     }
     const newEntry = findWorkspace(key);
+    if (accountMode() && !opts.follow) {
+      account.current = key;
+      apiJson('/api/workspaces/open?key=' + encodeURIComponent(key), { body: {} }); // so other devices open it too
+    }
     settings.workspaceKey = key;
     saveSettings();
     setPendingPush(!!carried || !!(newEntry && newEntry.pending));
@@ -11460,9 +11752,12 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         '<option value="__new">+ New team workspace</option>' +
         '<option value="__join">+ Join a team</option>';
       select.value = settings.workspaceKey;
+      select.dataset.pkLabel = accountMode() ? 'Workspaces for ' + account.user.email : 'Workspace';
     }
     const nameEl = document.getElementById('currentWorkspaceName');
     if (nameEl && current) nameEl.textContent = workspaceLabel(current);
+    const combineBtn = document.getElementById('combineWorkspacesBtn');
+    if (combineBtn) combineBtn.hidden = !strayWorkspaces().length;
     const leaveBtn = document.getElementById('leaveWorkspaceBtn');
     if (leaveBtn) leaveBtn.textContent = accountMode() ? (current && current.kind === 'team' && current.role !== 'owner' ? 'Leave workspace' : 'Remove from my account') : 'Remove from this device';
     if (account.checked) renderAccount();
@@ -13589,8 +13884,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
           <button class="sb-plan-btn" type="button" id="sbInviteBtn">Invite</button></div>
       </div>
       <div class="sb-user">
-        <span class="sb-user-avatar" id="sbUserAvatar">Y</span>
-        <span class="sb-user-text"><strong id="sbUserName">You</strong><small id="sbUserSub">On this device</small></span>
+        <button class="sb-user-open" type="button" id="sbUserBtn" title="Your profile">
+          <span class="sb-user-avatar" id="sbUserAvatar">Y</span>
+          <span class="sb-user-text"><strong id="sbUserName">You</strong><small id="sbUserSub">On this device</small></span>
+        </button>
         <button class="sb-icon-btn sb-theme" type="button" data-theme-toggle aria-label="Light or dark" title="Light or dark">${SB_ICON.moon}${SB_ICON.sun}</button>
       </div>
       <p class="sb-credit">Posterix from Subaru Labs · <a href="privacy.html">Privacy</a></p>`;
@@ -13685,6 +13982,12 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     document.getElementById('sbCloseBtn').addEventListener('click', () => setDrawer(false));
     if (openBtn) openBtn.addEventListener('click', () => setDrawer(!root.classList.contains('sb-menu-open')));
     if (scrim) scrim.addEventListener('click', () => setDrawer(false));
+    document.getElementById('sbUserBtn').addEventListener('click', () => {
+      if (initTabs.activate) initTabs.activate('accounts');
+      if (isDrawer()) setDrawer(false);
+      const card = document.getElementById('profileCard');
+      window.setTimeout(() => { window.scrollTo({ top: 0 }); card.focus({ preventScroll: true }); }, 0);
+    });
     document.getElementById('sbInviteBtn').addEventListener('click', () => {
       if (initTabs.activate) initTabs.activate('accounts');
       if (isDrawer()) setDrawer(false);
@@ -13883,7 +14186,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const client = getActiveClient();
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setText('sbWsName', wsName);
-    setText('sbWsSub', client ? 'Working as ' + client.name : 'No client selected');
+    setText('sbWsSub', client ? 'Working as ' + client.name : (account.user ? account.user.email : 'No client selected'));
     setText('sbWsAvatar', initialsFrom(wsName).slice(0, 1) || 'M');
 
     const members = Math.max(1, Number(ws && ws.memberCount) || 1);
@@ -13901,7 +14204,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 
     const user = account.user;
     setText('sbUserName', user ? (user.name || user.email.split('@')[0]) : 'You');
-    setText('sbUserSub', user ? user.email : 'Saved on this device');
+    setText('sbUserSub', user ? user.email : connecting ? 'Not connected to your account' : OLD_COPY ? 'Old copy. Tap to fix' : account.required ? 'Tap to sign in' : 'Saved on this device');
     const av = document.getElementById('sbUserAvatar');
     if (av) {
       if (user && user.picture) av.innerHTML = '<img alt="" referrerpolicy="no-referrer" src="' + escapeHtml(user.picture) + '">';
@@ -14938,7 +15241,31 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     </div>`;
   }
 
+  // An empty workspace may just be the wrong account: say which one this is.
+  function renderWhoLine() {
+    const el = document.getElementById('whoLine');
+    if (!el) return;
+    const empty = !(data.leads.length || data.drafts.length || data.outbox.length || data.campaigns.length);
+    el.hidden = !OLD_COPY && !connecting && !(account.user && empty);
+    const state = OLD_COPY ? 'old' : connecting ? 'connecting' : account.user ? account.user.email : '';
+    if (el.hidden || el.dataset.state === state) return;
+    el.dataset.state = state;
+    if (OLD_COPY) {
+      el.innerHTML = '<strong>This is an old copy of Posterix.</strong> It cannot sign in or reach your other devices. <button type="button" id="whoLiveBtn">Open the real Posterix</button>';
+      document.getElementById('whoLiveBtn').addEventListener('click', openLiveApp);
+      return;
+    }
+    if (connecting) {
+      el.innerHTML = '<strong>Not connected to your account.</strong> You may not see your latest work, and changes stay on this device until Posterix connects. <button type="button" id="whoRetryBtn">Try now</button>';
+      document.getElementById('whoRetryBtn').addEventListener('click', () => connectAgain());
+      return;
+    }
+    el.innerHTML = `Signed in as <strong>${escapeHtml(account.user.email)}</strong>. Work missing? Check that your other device shows this same email. <button type="button" id="whoSwitchBtn">Use another account</button>`;
+    document.getElementById('whoSwitchBtn').addEventListener('click', signOut);
+  }
+
   function renderStart() {
+    renderWhoLine();
     const card = document.getElementById('startCard');
     if (!card) return;
     const st = startState();
@@ -16938,6 +17265,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       initSender();
       initWorkspaces();
       initSyncUI();
+      initSyncMoments();
       initPWA();
       initSidebar();
       initNeedsYou();
