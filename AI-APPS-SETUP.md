@@ -43,6 +43,19 @@ handle, so sending a list twice adds nobody twice.
 - A connection reaches one workspace, and stops when the person leaves it or presses Disconnect.
 - Access tokens last an hour. Refresh tokens change on every use, last 90 days unused, and are stored only as hashes.
 
+## The logo in Claude's connector list
+Claude doesn't read the logo a connector sends. By several developers' reports
+(https://github.com/anthropics/claude-ai-mcp/issues/152, still open in December
+2026) it asks Google for the icon of the last two parts of the address. For
+`posterix.vercel.app` that is `vercel.app`, which isn't ours, so the list shows
+a plain letter. No change in this code can fix that; an own domain can:
+1. Put the app on the domain, for example `app.posterix.com`.
+2. Keep the logo as the icon of the main site too (`posterix.com`): that is the one Claude looks up.
+3. Once Google shows it, remove the connector in Claude and add it again with the new address.
+
+Posterix still sends its logo (`icons` in lib/mcp.js) and has a `/favicon.ico`,
+for apps that do read them.
+
 ## Tests
 - `node tests/mcp.test.mjs`
 - Browser run with the official client library: see the top of `tests/mcp.e2e.cjs`.
