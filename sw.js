@@ -1,4 +1,4 @@
-const CACHE_NAME = 'posterix-v29';
+const CACHE_NAME = 'posterix-v30';
 const ASSETS = [
   './',
   './posterix.html',
