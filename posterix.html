@@ -3100,8 +3100,8 @@ body::before {
   align-items: start;
 }
 @media (max-width: 1100px) { .sniper-grid { grid-template-columns: 1fr; } }
-.sniper-queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sniper-queue-head h4 { margin: 0; font-size: 14px; }
+.sniper-queue-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sniper-queue-head h4 { margin: 0; white-space: nowrap; font-size: 14px; }
 .dm-queue { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .dm-row { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .dm-row-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
@@ -4936,9 +4936,9 @@ button.guide-row { cursor: pointer; }
 }
 /* Nothing in the workspace yet: only the first step matters. */
 html.is-fresh .kpi-row, html.is-fresh #tab-today .console-grid, html.is-fresh .today-meta { display: none; }
-@media (min-width: 901px) { html.is-fresh #tab-today .greet { display: none; } }
-html.is-fresh #tab-today .greet-hero-actions, html.is-fresh #tab-today .greet-actions, html.is-fresh #tab-today .greet-stats { display: none; }
-@media (max-width: 1100px) { #tab-today .console > .start { order: 0; margin-top: 4px; } }
+@media (min-width: 621px) { html.is-starting #tab-today .greet { display: none; } }
+html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .greet-actions, html.is-starting #tab-today .greet-stats { display: none; }
+@media (max-width: 620px) { #tab-today .console > .start { order: 1; } html.is-starting .start-side { order: 2; padding: 0 18px 14px; background: none; } html.is-starting .start-side > :not(.start-hide) { display: none; } html.is-starting .start-hide { min-height: 44px; color: var(--ink-muted); } }
 .fold { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -8262,7 +8262,7 @@ html.is-fresh #tab-today .greet-hero-actions, html.is-fresh #tab-today .greet-ac
       container.innerHTML = `
         <div class="empty-state">
           <p class="empty-title">No clients yet</p>
-          <p>Create a client to save their voice and use it when building drafts.</p>
+          <p>Press New client and give them a name.</p>
         </div>`;
       return;
     }
@@ -14134,7 +14134,9 @@ html.is-fresh #tab-today .greet-hero-actions, html.is-fresh #tab-today .greet-ac
     if (big) {
       big.classList.toggle('is-clear', !items.length);
       if (items.length) animateCount(document.getElementById('greetCount'), items.length);
-      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : 'All clear';
+      const starting = startShowing().step; // still on the first steps: greet, don't report
+      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : starting ? 'Welcome' : 'All clear';
+      if (starting && !items.length) document.getElementById('greetSub').textContent = 'Three short steps and you are working.';
       document.getElementById('greetReviewBtn').hidden = !items.length;
     }
 
@@ -14813,6 +14815,14 @@ html.is-fresh #tab-today .greet-hero-actions, html.is-fresh #tab-today .greet-ac
   }
   const startFinished = () => START_STEPS.every((x) => x.done());
 
+  function startShowing() {
+    const st = startState();
+    const next = START_STEPS.find((x) => !x.done() && !st.skipped.includes(x.id));
+    // Someone who was already up and running never sees the closing card.
+    const show = !st.hidden && (!!next || st.begun);
+    return { show, step: show ? next : undefined };
+  }
+
   function startStepBody(id) {
     if (id === 'client') {
       return `<p>A client is anyone you post or send messages for. Working for yourself? Use your own name.</p>
@@ -14857,16 +14867,10 @@ html.is-fresh #tab-today .greet-hero-actions, html.is-fresh #tab-today .greet-ac
     const card = document.getElementById('startCard');
     if (!card) return;
     const st = startState();
-    const passed = (x) => x.done() || st.skipped.includes(x.id);
-    const now = START_STEPS.find((x) => !passed(x));
-    // Someone who was already up and running never sees the closing card.
-    const show = !st.hidden && (now ? !startFinished() : st.begun);
+    const { show, step: now } = startShowing();
     const fresh = show && !!now && !['leads', 'drafts', 'outbox', 'campaigns', 'accounts', 'clientMessages'].some((k) => (data[k] || []).length);
     document.documentElement.classList.toggle('is-fresh', fresh);
-    if (fresh) {
-      document.getElementById('greetWords').textContent = 'Welcome';
-      document.getElementById('greetSub').textContent = 'Three short steps and you are working.';
-    }
+    document.documentElement.classList.toggle('is-starting', show && !!now);
     card.hidden = !show;
     if (!show) { card.innerHTML = startHtml = ''; return; }
     const html = `<div class="start-side"><h3>${now ? 'Start here' : "You're set up"}</h3><p>${now ? 'Three short steps. Do the one that is open and the next one follows.' : 'Pick what to do next. All of it is in the menu too.'}</p>
