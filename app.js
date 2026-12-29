@@ -326,6 +326,11 @@
         items = items.map(function (item, i) { return { item: item, i: i }; })
           .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
           .map(function (x) { return x.item; });
+      } else {
+        // Oldest first, so every device lists things in the same order.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(x.item.createdAt) - mergeTime(y.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
       }
       merged[name] = items;
     });
@@ -339,14 +344,14 @@
     return merged;
   }
 
-  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  // Same content, ignoring the order of items, per-device fields and timestamps of the whole workspace.
   function workspaceSignature(ws) {
     var w = ws || {};
     var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
     MERGE_COLLECTIONS.forEach(function (name) {
       out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
         return item && item.id + '@' + item.updatedAt;
-      });
+      }).sort();
     });
     out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
     return JSON.stringify(out);

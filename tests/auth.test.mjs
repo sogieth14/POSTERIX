@@ -243,5 +243,42 @@ await test('Gmail connections still use the same callback', async () => {
   assert.match(back.headers.get('location'), /gmail=error/, 'handled by the Gmail flow, not sign-in');
 });
 
+await test('every device is told to open the same workspace', async () => {
+  const laptop = await signInByEmail('two@devices.test');
+  const phone = await signInByEmail('two@devices.test');
+  for (const [key, clients] of [['old-phone', 1], ['old-laptop', 3]]) {
+    await call('/api/workspaces/claim', { cookie: laptop.cookie, body: { key, name: 'My workspace', kind: 'solo' } });
+    const list = Array.from({ length: clients }, (_, i) => ({ id: key + i, name: key + i, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' }));
+    await call('/api/data?key=' + key, { method: 'PUT', cookie: laptop.cookie, body: { data: { clients: list, deleted: {} } } });
+  }
+  let me = (await call('/api/auth/me', { cookie: phone.cookie })).json;
+  assert.equal(me.current, 'old-laptop', 'starts with the one holding the most work');
+  assert.equal(me.currentChosen, false);
+  assert.deepEqual(me.workspaces.map((w) => w.name), ['My workspace', 'My workspace 2']);
+  await call('/api/workspaces/open?key=old-phone', { cookie: laptop.cookie, body: {} });
+  me = (await call('/api/auth/me', { cookie: phone.cookie })).json;
+  assert.equal(me.current, 'old-phone', 'then follows the last one opened, on any device');
+  assert.equal(me.currentChosen, true);
+
+  const other = await signInByEmail('stranger@devices.test');
+  assert.equal((await call('/api/workspaces/open?key=old-phone', { cookie: other.cookie, body: {} })).status, 403);
+  await call('/api/workspaces/claim', { cookie: other.cookie, body: { key: 'strangers', name: 'Mine', kind: 'solo' } });
+  assert.equal((await call('/api/workspaces/combine?key=strangers', { cookie: other.cookie, body: { from: 'old-laptop' } })).status, 403, 'nobody can copy a workspace they are not in');
+
+  const r = await call('/api/workspaces/combine?key=old-phone', { cookie: phone.cookie, body: { from: 'old-laptop' } });
+  assert.equal(r.json.added, 3);
+  assert.equal((await call('/api/data?key=old-phone', { cookie: phone.cookie })).json.data.clients.length, 4);
+  assert.equal((await call('/api/data?key=old-laptop', { cookie: phone.cookie })).json.data.clients.length, 3, 'the other one is left as it was');
+});
+
+await test('a workspace removed from the account is not brought back by another device', async () => {
+  const me = await signInByEmail('leaver@devices.test');
+  for (const key of ['keep-me', 'leave-me']) await call('/api/workspaces/claim', { cookie: me.cookie, body: { key, name: key, kind: 'solo' } });
+  await call('/api/workspaces/leave?key=leave-me', { cookie: me.cookie, body: {} });
+  const again = await call('/api/workspaces/claim', { cookie: me.cookie, body: { key: 'leave-me', name: 'x', kind: 'solo' } });
+  assert.equal(again.json.code, 'LEFT');
+  assert.deepEqual((await call('/api/auth/me', { cookie: me.cookie })).json.workspaces.map((w) => w.key), ['keep-me']);
+});
+
 console.log(passed + ' tests passed');
 google.close();
