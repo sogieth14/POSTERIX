@@ -6,6 +6,38 @@
   <title>Posterix</title>
   <meta name="theme-color" content="#1b1a19">
   <script>
+    /* Practice copy (?practice=<page>), shown inside "How this works".
+       It must never see or change real work, so before anything else runs this swaps the
+       browser's storage and network for empty stand-ins. If that fails, the page stops here. */
+    (function () {
+      if (!/[?&]practice=/.test(location.search)) return;
+      if (window.top === window) { window.stop(); location.replace(location.pathname); return; }
+      var memory = function () {
+        var m = {};
+        return {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+          setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; },
+          key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; }
+        };
+      };
+      try {
+        var theme = window.localStorage.getItem('posterix-theme');
+        var local = memory(), session = memory(), practice = { on: true, answer: null };
+        Object.defineProperty(window, 'localStorage', { value: local });
+        Object.defineProperty(window, 'sessionStorage', { value: session });
+        window.fetch = function (url, options) {
+          return practice.answer ? practice.answer(String(url), options || {}) : Promise.reject(new Error('practice'));
+        };
+        window.open = function () { if (practice.outside) practice.outside(); return null; };
+        window.PosterixPractice = practice;
+        if (window.localStorage !== local || window.sessionStorage !== session) throw new Error('not separate');
+        if (theme) local.setItem('posterix-theme', theme);
+        session.setItem('px-intro-seen', '1');
+        document.write('<link rel="stylesheet" href="./tour.css"><script src="./tour.js"><\/script>');
+      } catch (e) { document.documentElement.hidden = true; window.stop(); throw e; }
+    })();
+  </script>
+  <script>
     /* Glass: older / low-power devices get solid panels; first visit of a session gets the opening sweep. */
     (function () {
       var h = document.documentElement, n = navigator;
@@ -4642,6 +4674,7 @@ dialog.ask.is-leaving { pointer-events: none; }
   /* section titles */
   .panel-header { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 4px 16px; }
   .panel-header > div:first-child { flex: 1 1 0; min-width: 0; }
+  #tab-outbox > .panel-header > div:first-child, #tab-sender > .panel-header > div:first-child { flex: 1 1 100%; }
   .panel-header .eyebrow { display: none; }
   .panel-header h2 { font-size: var(--fs-34) !important; line-height: 1.05; }
   .panel-sub { display: none; }
@@ -4894,6 +4927,36 @@ button.guide-row { cursor: pointer; }
 @media (hover: none) and (pointer: coarse) { .guide-chip, .guide-link { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide.is-open, .guide-spot { animation: none; } .guide-spot { outline: 3px solid var(--accent); } }
 /* ==========================================================
+   HOW THIS WORKS: a practice copy of the page, opened over the app
+   ========================================================== */
+.how-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); vertical-align: middle;
+  font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ink); background: var(--surface); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease);
+}
+.how-btn svg { width: 17px; height: 17px; color: var(--accent-ink, var(--accent)); }
+.how-btn:active { transform: scale(0.96); }
+.how-btn:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 2px; }
+.how-btn.is-new::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9cb83a; }
+.panel-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.how-today { display: none; }
+@media (max-width: 620px) {
+  .how-today { display: inline-flex; position: relative; z-index: 2; margin-top: 14px; color: #fff; background: rgba(0, 0, 0, 0.2); border-color: rgba(255, 255, 255, 0.28); }
+  #tab-today .panel-header .how-btn { display: none; }
+  .how-today svg { color: #fff; }
+  .how-btn { min-height: 40px; }
+}
+dialog.practice { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #16190a; color: #f3f6e4; font-family: var(--font); }
+dialog.practice[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); animation: practiceIn var(--t-sheet) var(--ease); }
+@keyframes practiceIn { from { transform: translateY(28px); opacity: 0; } }
+.practice-bar { display: flex; align-items: center; gap: 12px; padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); font-size: 14px; }
+.practice-bar p { flex: 1; min-width: 0; margin: 0; color: rgba(243, 246, 228, 0.78); }
+.practice-bar strong { color: #c8de72; font-weight: 800; }
+.practice-x { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 750; color: #16190a; background: #c8de72; cursor: pointer; }
+.practice-x:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.practice iframe { display: block; width: 100%; height: calc(100% - env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; background: var(--bg); }
+@media (max-width: 620px) { .practice-bar { font-size: 13px; } .practice-bar .is-long { display: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.practice[open] { animation: none; } }
+/* ==========================================================
    START HERE: the first run, one step at a time
    ========================================================== */
 .start { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2fr); border-radius: 26px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
@@ -4904,6 +4967,8 @@ button.guide-row { cursor: pointer; }
 .start-bar { display: flex; gap: 6px; margin-top: auto; padding-top: 20px; }
 .start-bar i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.24); }
 .start-bar i.is-done { background: #c8de72; }
+.start-tour { align-self: flex-start; color: #fff; background: rgba(0, 0, 0, 0.18); border-color: rgba(255, 255, 255, 0.3); }
+.start-tour svg { color: #fff; }
 .start-hide { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, 0.86); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .start-steps { margin: 0; padding: 10px 26px; list-style: none; }
 .start-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding: 16px 0; }
@@ -14875,6 +14940,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (!show) { card.innerHTML = startHtml = ''; return; }
     const html = `<div class="start-side"><h3>${now ? 'Start here' : "You're set up"}</h3><p>${now ? 'Three short steps. Do the one that is open and the next one follows.' : 'Pick what to do next. All of it is in the menu too.'}</p>
         <div class="start-bar" aria-hidden="true">${START_STEPS.map((x) => `<i class="${x.done() ? 'is-done' : ''}"></i>`).join('')}</div>
+        ${now ? `<button class="how-btn start-tour" type="button" data-how="today">${HOW_ICON}Show me around first</button>` : ''}
         <button class="start-hide" type="button" data-start="hide">${now ? 'Hide this' : 'Close'}</button></div>
       ${now ? `<ol class="start-steps">${START_STEPS.map((x, i) => {
         const done = x.done();
@@ -14918,6 +14984,91 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     startState({ hidden: false, skipped: [], begun: true });
     renderToday();
     guideGo('today', '#startCard');
+  }
+
+  // --------------------------------------------------
+  // "How this works": each page has a guided practice copy of itself. It runs in a frame
+  // with made-up people and its own empty storage and network (see the first script in
+  // <head>, and tour.js), so nothing done there can reach this workspace.
+  // --------------------------------------------------
+  const TOURS_KEY = 'posterix_tours';
+  const HOW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.8v6.4l5-3.2z"/></svg>';
+  let practiceBox = null;
+
+  function toursSeen(page) {
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(TOURS_KEY)) || {}; } catch (_) { seen = {}; }
+    if (page) { seen[page] = true; try { localStorage.setItem(TOURS_KEY, JSON.stringify(seen)); } catch (_) { /* ignore */ } }
+    return seen;
+  }
+  function markToured() {
+    const seen = toursSeen();
+    document.querySelectorAll('.how-btn[data-how]').forEach((b) => b.classList.toggle('is-new', !seen[b.dataset.how]));
+  }
+
+  function openPractice(page) {
+    if (window.PosterixPractice) { window.PosterixPractice.open(page); return; }
+    if (practiceBox) return;
+    const back = document.activeElement;
+    const box = document.createElement('dialog');
+    box.className = 'practice';
+    box.setAttribute('aria-label', 'Practice copy of Posterix');
+    box.innerHTML = `<div class="practice-bar"><p><strong>Practice.</strong> Made-up people. <span class="is-long">Nothing you do here is saved or sent.</span></p><button class="practice-x" type="button">Close</button></div>
+      <iframe title="Practice copy of Posterix" sandbox="allow-scripts allow-same-origin allow-forms" src="./posterix.html?practice=${encodeURIComponent(page)}"></iframe>`;
+    document.body.appendChild(box);
+    const frame = box.querySelector('iframe');
+    let ready = false;
+    let last = page;
+    const slow = window.setTimeout(() => {
+      if (ready) return;
+      close();
+      showToast('The practice page did not open. Check your connection and try again.', 'error');
+    }, 15000);
+    function close(goTo) {
+      if (practiceBox !== box) return;
+      practiceBox = null;
+      window.clearTimeout(slow);
+      window.removeEventListener('message', heard);
+      if (box.open) box.close();
+      box.remove();
+      markToured();
+      if (goTo) {
+        if (initTabs.activate) initTabs.activate(goTo);
+      } else if (back && back.isConnected) back.focus({ preventScroll: true });
+    }
+    function heard(e) {
+      if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.posterix !== 'tour') return;
+      const at = document.querySelector('.tab[data-tab="' + CSS.escape(String(e.data.page)) + '"]') ? e.data.page : last;
+      last = at;
+      if (e.data.type === 'ready') { ready = true; frame.focus(); }
+      if (e.data.type === 'done') toursSeen(at);
+      if (e.data.type === 'exit') close();
+      if (e.data.type === 'use') close(at);
+    }
+    window.addEventListener('message', heard);
+    box.querySelector('.practice-x').addEventListener('click', () => close());
+    box.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    practiceBox = box;
+    if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+  }
+
+  function initPractice() {
+    const button = (page, more) => `<button class="how-btn ${more || ''}" type="button" data-how="${page}">${HOW_ICON}How this works</button>`;
+    document.querySelectorAll('.panel[data-panel] > .panel-header').forEach((head) => {
+      const title = head.querySelector('h2');
+      const row = document.createElement('div');
+      row.className = 'panel-title-row';
+      title.before(row);
+      row.append(title);
+      row.insertAdjacentHTML('beforeend', button(head.parentElement.dataset.panel));
+    });
+    // Phones hide the page title on Today, so its button sits on the greeting.
+    document.getElementById('greetSub').insertAdjacentHTML('afterend', button('today', 'how-today'));
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-how]');
+      if (b) openPractice(b.dataset.how);
+    });
+    markToured();
   }
 
   function initStart() {
@@ -16150,6 +16301,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       ${guideArea('goal', '', guide.chat.some((c) => !c.goalId) ? 'Ask something else, or say what you need to do' : 'e.g. Book a call with Dana Okafor on Instagram. Or ask: what do I do on this screen?', 3).replace('<textarea', '<textarea aria-label="Say what you need to do, or ask a question"')}
       <div class="guide-actions">${guideButton('start', 'Guide me')}${guideButton('file', 'Upload a file', 'btn-ghost')}</div>
       ${kinds || `<div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>`}
+      <button class="guide-row" type="button" data-g="show"><span class="guide-row-t">Show me how this page works<small>Try it with made-up people first</small></span>${GUIDE_ICON.go}</button>
       ${startFinished() ? '' : `<button class="guide-row" type="button" data-g="begin"><span class="guide-row-t">New here? Start with the basics<small>Add a client, bring in leads, send your first DM</small></span>${GUIDE_ICON.go}</button>`}
       ${aiState.checked && !aiState.configured ? '<p style="margin-top:14px">AI is off, so you get the built-in steps and ready-made messages.</p>' : ''}
       ${active.length ? `<h4>What you're working on</h4>${active.map(({ g, p }) => `
@@ -16453,6 +16605,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       await askGuide(text);
       return;
     }
+    if (act === 'show') { closeGuide(); openPractice(document.documentElement.dataset.tab || 'today'); return; }
     if (act === 'chat-go') { const p = GUIDE_PLACES[id]; if (p) guideGo(p.tab, p.sel); return; }
     if (act === 'chat-goal') { const c = guide.chat.find((x) => x.id === id); if (c && c.a) await startGuide(c.a.goal); return; }
     if (act === 'kind') { await startGuide(guide.pickKind, id); return; }
@@ -16759,6 +16912,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   // Init
   // --------------------------------------------------
   function init() {
+    if (/[?&]practice=/.test(location.search) && !(window.PosterixPractice && window.PosterixPractice.ready)) return;
     try {
       loadData();
       initTabs();
@@ -16777,6 +16931,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       initPWA();
       initSidebar();
       initNeedsYou();
+      initPractice();
       const seal = document.getElementById('cdSealMark');
       if (seal) seal.innerHTML = posterixMarkSvg();
       initTouchMenus();
@@ -16837,7 +16992,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 </script>
   <script src="./results.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.PosterixPractice) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js').catch(function () { /* local file mode may block SW */ });
       });
