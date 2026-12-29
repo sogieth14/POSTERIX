@@ -4197,8 +4197,16 @@
     const recipient = String(item.recipient || '');
     if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
     if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-    if (isEmailChannel(channel)) return getEmailLinks(item).mailto;
+    if (isEmailChannel(channel)) return getEmailLinks(item)[emailOpensGmail() ? 'gmail' : 'mailto'];
     return '';
+  }
+
+  // On a computer, email opens as a Gmail draft in the browser: a mailto link goes
+  // to whatever the system picked (Outlook on Windows). Phones and tablets keep
+  // the mail app, because Gmail's website there can drop the filled-in draft.
+  function emailOpensGmail() {
+    const ua = navigator.userAgent || '';
+    return !(/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
   }
 
   // Links that open a ready-to-send email (to, subject and body filled in).
@@ -4322,8 +4330,10 @@
     const destination = getOutboxDestination(item);
     if (isEmailChannel(item.channel)) {
       if (destination) {
-        openMailApp(destination);
-        showToast('Opening your mail app with the email filled in. Send it there, then come back and mark it sent.', 'success');
+        const gmail = emailOpensGmail();
+        if (gmail) window.open(destination, '_blank', 'noopener');
+        else openMailApp(destination);
+        showToast(`Opening ${gmail ? 'Gmail' : 'your mail app'} with the email filled in. Send it there, then come back and mark it sent.`, 'success');
       } else {
         showToast('This email has no valid address. Edit it and add one.', 'error');
       }
@@ -4512,9 +4522,9 @@
     if (email && item.status !== 'sent') {
       const links = getEmailLinks(item);
       openLink = links.mailto
-        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
-          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Open in Gmail</a>`
           + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Mail app</a>`
         : '';
     } else if (destination && item.status !== 'sent') {
       openLink = `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
