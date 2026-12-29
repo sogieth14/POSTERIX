@@ -32,8 +32,10 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await page.fill('#listNameInput', 'Studios');
   await page.fill('#listOfferInput', '5 free clips');
   await page.click('#saveLeadListBtn');
-  await page.fill('#listImportInput', 'name,handle,platform,signal\nDana Okafor,@dana,Instagram,you opened a second studio');
   await page.click('#listImportBtn');
+  await page.fill('#listImportInput', 'name,handle,platform,signal\nDana Okafor,@dana,Instagram,you opened a second studio');
+  await page.click('#leadImportReadBtn');
+  await page.click('#leadImportSaveBtn');
   await page.locator('.dm-row [data-queue-action="ai"]').first().click();
   await page.waitForFunction(() => /Congrats on the second studio/.test(document.querySelector('.dm-message')?.value || ''), null, { timeout: 15000 }).catch(() => {});
   log(/Congrats on the second studio/.test(await page.locator('.dm-message').first().inputValue()), 'Write with AI fills the opener');
