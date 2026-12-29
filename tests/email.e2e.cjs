@@ -64,16 +64,34 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await tab('outbox');
   const card = page.locator(`#outboxList [data-outbox-id="${m.id}"]`);
   const mailHref = await card.locator('a[data-outbox-open="mail"]').getAttribute('href');
-  log(!!mailHref && mailHref.startsWith('mailto:dana@example.com?subject=Quick%20idea%20for%20Dana&body=Hi%20Dana'), 'Open in mail app link is visible with subject and body', mailHref);
+  log(!!mailHref && mailHref.startsWith('mailto:dana@example.com?subject=Quick%20idea%20for%20Dana&body=Hi%20Dana'), 'Mail app link is there with subject and body', mailHref);
   log(mailHref.includes('%26'), 'Ampersand in body is encoded');
   const gmail = await card.locator('a', { hasText: 'Gmail' }).getAttribute('href');
   log(gmail.includes('mail.google.com') && gmail.includes('su=Quick%20idea'), 'Gmail compose link present');
 
-  // Start sending opens the mail app.
+  // On a computer, Start sending opens a Gmail draft, never the system mail app.
   await card.locator('[data-outbox-action="start-send"]').click();
   await page.waitForTimeout(200);
   const op = await page.evaluate(() => window.__opened);
-  log(op.some((u) => u.startsWith('mailto:dana@example.com?subject=')), 'Start sending opens the mail app', op.join(' | '));
+  log(op.length === 1 && op[0].startsWith('https://mail.google.com/mail/?view=cm') && op[0].includes('to=dana%40example.com&su=Quick%20idea%20for%20Dana&body=Hi%20Dana') && op[0].includes('%26'), 'Start sending opens a filled-in Gmail draft', op.join(' | '));
+
+  // Phones and iPads keep the mail app. A Windows laptop with a touch screen is still a computer.
+  for (const [name, userAgent, points, want] of [
+    ['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15', 5, 'mailto:'],
+    ['iPad', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5, 'mailto:'],
+    ['Android', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Mobile', 5, 'mailto:'],
+    ['Windows touch laptop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 10, 'https://mail.google.com/']
+  ]) {
+    const c = await browser.newContext({ userAgent });
+    await c.addInitScript((n) => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => n }), points);
+    const p = await c.newPage();
+    // The standalone sender page, with its queue answered here.
+    await p.route('**/api/send-queue**', (r) => r.fulfill({ json: { items: [{ id: 'q1', status: 'approved', channel: 'Email', recipient: 'dana@example.com', subject: 'Hi & hello', message: 'Body' }] } }));
+    await p.goto(BASE + '/sender.html?key=test-key');
+    const href = await p.locator('.queue-actions a').getAttribute('href');
+    log(href.startsWith(want) && href.includes('Hi%20%26%20hello'), 'Sender page on ' + name + ' opens ' + want, href);
+    await c.close();
+  }
 
   // Mark sent: lead moves to warm, follow-up not due yet.
   await page.locator(`#outboxList [data-outbox-id="${m.id}"] [data-outbox-action="sent"]`).click();
