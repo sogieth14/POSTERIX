@@ -6,6 +6,38 @@
   <title>Posterix</title>
   <meta name="theme-color" content="#1b1a19">
   <script>
+    /* Practice copy (?practice=<page>), shown inside "How this works".
+       It must never see or change real work, so before anything else runs this swaps the
+       browser's storage and network for empty stand-ins. If that fails, the page stops here. */
+    (function () {
+      if (!/[?&]practice=/.test(location.search)) return;
+      if (window.top === window) { window.stop(); location.replace(location.pathname); return; }
+      var memory = function () {
+        var m = {};
+        return {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+          setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; },
+          key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; }
+        };
+      };
+      try {
+        var theme = window.localStorage.getItem('posterix-theme');
+        var local = memory(), session = memory(), practice = { on: true, answer: null };
+        Object.defineProperty(window, 'localStorage', { value: local });
+        Object.defineProperty(window, 'sessionStorage', { value: session });
+        window.fetch = function (url, options) {
+          return practice.answer ? practice.answer(String(url), options || {}) : Promise.reject(new Error('practice'));
+        };
+        window.open = function () { if (practice.outside) practice.outside(); return null; };
+        window.PosterixPractice = practice;
+        if (window.localStorage !== local || window.sessionStorage !== session) throw new Error('not separate');
+        if (theme) local.setItem('posterix-theme', theme);
+        session.setItem('px-intro-seen', '1');
+        document.write('<link rel="stylesheet" href="./tour.css"><script src="./tour.js"><\/script>');
+      } catch (e) { document.documentElement.hidden = true; window.stop(); throw e; }
+    })();
+  </script>
+  <script>
     /* Glass: older / low-power devices get solid panels; first visit of a session gets the opening sweep. */
     (function () {
       var h = document.documentElement, n = navigator;
@@ -3100,8 +3132,8 @@ body::before {
   align-items: start;
 }
 @media (max-width: 1100px) { .sniper-grid { grid-template-columns: 1fr; } }
-.sniper-queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sniper-queue-head h4 { margin: 0; font-size: 14px; }
+.sniper-queue-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sniper-queue-head h4 { margin: 0; white-space: nowrap; font-size: 14px; }
 .dm-queue { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .dm-row { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .dm-row-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
@@ -3111,6 +3143,29 @@ body::before {
 .dm-message { min-height: 76px; font-size: 13px; }
 .dm-row-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mt-8 { margin-top: 8px; }
+.dm-note { margin: 0 0 8px; white-space: pre-line; overflow-wrap: anywhere; }
+
+.lead-import { margin-bottom: 20px; }
+.lead-import, .sniper-card { scroll-margin-top: 110px; }
+.sniper-queue { scroll-margin-top: 110px; }
+@media (max-width: 700px) { #tab-outreach > .panel-header { flex-wrap: wrap; } #tab-outreach > .panel-header > div { flex: 1 1 100%; } }
+.lead-import h3:focus { outline: none; }
+.lead-import-groups { display: grid; gap: 10px; margin-top: 16px; }
+.lead-import details { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.lead-import summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.lead-import summary::-webkit-details-marker { display: none; }
+.lead-import summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid var(--ink-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 160ms ease; }
+.lead-import details[open] > summary::after { transform: rotate(225deg); }
+.lead-import summary strong { font-size: 14px; }
+.lead-import summary small { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+.lead-import-count { flex: none; min-width: 34px; font-size: 18px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.lead-import-rows { max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--line); }
+.lead-import-rows > li { padding: 10px 14px; font-size: 13px; overflow-wrap: anywhere; }
+.lead-import-rows > li + li { border-top: 1px solid var(--line); }
+.lead-import-rows label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.lead-import-rows input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+.lead-import-rows small { display: block; color: var(--ink-muted); font-size: 12px; }
+.lead-import-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 14px; border-top: 1px solid var(--line); }
 
 /* ===========================
    Built-in AI
@@ -3619,11 +3674,27 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .account-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-gradient); color: #fff; font-weight: 700; font-size: 14px; overflow: hidden; flex: none; }
 .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-who { flex: 1; min-width: 160px; font-size: 14px; line-height: 1.35; }
+.profile-card { margin-bottom: 24px; outline: none; }
+.profile-card .account-bar { margin-bottom: 0; }
+.profile-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0 0; }
+.profile-facts dt { font-size: 12px; color: var(--ink-muted); }
+.profile-facts dd { margin: 2px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.profile-facts[hidden] { display: none; }
 .account-who small { display: block; color: var(--ink-muted); font-size: 12px; }
 .member-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .member-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--line); font-size: 14px; }
 .member-list .member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-list .member-role { font-size: 12px; color: var(--ink-muted); }
+.ai-apps-row { display: flex; gap: 10px; align-items: center; }
+.ai-apps-row .input { flex: 1; min-width: 0; }
+.ai-apps-steps { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-alt); border: 1px solid var(--line); font-size: 14px; }
+.ai-apps-steps summary { cursor: pointer; font-weight: 600; }
+.ai-apps-steps ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+#aiAppsList:not([hidden]) { margin: 0 0 16px; grid-template-columns: minmax(0, 1fr); }
+.ai-apps-steps a { color: var(--ink); font-weight: 600; }
+@media (max-width: 560px) { #aiAppsList li { flex-wrap: wrap; } #aiAppsList .member-name { flex: 1 0 100%; white-space: normal; } #aiAppsList .btn { margin-left: auto; } }
+.who-line { grid-column: 1 / -1; order: -1; margin: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-alt); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.who-line button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .members-block { margin-top: 16px; }
 .members-block h4 { margin: 0; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -3720,6 +3791,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .sb-plan-btn:hover { transform: translateY(-1px); }
 
 .sb-user { display: flex; align-items: center; gap: 10px; padding: 8px 6px 2px; border-top: 1px solid var(--line-light, var(--line)); padding-top: 12px; }
+.sb-user-open { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 0; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sb-user-open:hover { background: var(--surface-alt); }
+.sb-user-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.sb-rail .sb-user-open { flex: none; padding: 0; }
 .sb-user-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #3a3733; }
 :root[data-theme="light"] .sb-user-avatar { background: #121311; }
 .sb-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -4611,6 +4686,7 @@ dialog.ask.is-leaving { pointer-events: none; }
   /* section titles */
   .panel-header { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 4px 16px; }
   .panel-header > div:first-child { flex: 1 1 0; min-width: 0; }
+  #tab-outbox > .panel-header > div:first-child, #tab-sender > .panel-header > div:first-child { flex: 1 1 100%; }
   .panel-header .eyebrow { display: none; }
   .panel-header h2 { font-size: var(--fs-34) !important; line-height: 1.05; }
   .panel-sub { display: none; }
@@ -4862,6 +4938,95 @@ button.guide-row { cursor: pointer; }
 }
 @media (hover: none) and (pointer: coarse) { .guide-chip, .guide-link { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide.is-open, .guide-spot { animation: none; } .guide-spot { outline: 3px solid var(--accent); } }
+/* ==========================================================
+   HOW THIS WORKS: a practice copy of the page, opened over the app
+   ========================================================== */
+.how-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); vertical-align: middle;
+  font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ink); background: var(--surface); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease);
+}
+.how-btn svg { width: 17px; height: 17px; color: var(--accent-ink, var(--accent)); }
+.how-btn:active { transform: scale(0.96); }
+.how-btn:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 2px; }
+.how-btn.is-new::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9cb83a; }
+.panel-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.how-today { display: none; }
+@media (max-width: 620px) {
+  .how-today { display: inline-flex; position: relative; z-index: 2; margin-top: 14px; color: #fff; background: rgba(0, 0, 0, 0.2); border-color: rgba(255, 255, 255, 0.28); }
+  #tab-today .panel-header .how-btn { display: none; }
+  .how-today svg { color: #fff; }
+  .how-btn { min-height: 40px; }
+}
+dialog.practice { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #16190a; color: #f3f6e4; font-family: var(--font); }
+dialog.practice[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); animation: practiceIn var(--t-sheet) var(--ease); }
+@keyframes practiceIn { from { transform: translateY(28px); opacity: 0; } }
+.practice-bar { display: flex; align-items: center; gap: 12px; padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); font-size: 14px; }
+.practice-bar p { flex: 1; min-width: 0; margin: 0; color: rgba(243, 246, 228, 0.78); }
+.practice-bar strong { color: #c8de72; font-weight: 800; }
+.practice-x { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 750; color: #16190a; background: #c8de72; cursor: pointer; }
+.practice-x:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.practice iframe { display: block; width: 100%; height: calc(100% - env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; background: var(--bg); }
+@media (max-width: 620px) { .practice-bar { font-size: 13px; } .practice-bar .is-long { display: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.practice[open] { animation: none; } }
+/* ==========================================================
+   START HERE: the first run, one step at a time
+   ========================================================== */
+.start { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2fr); border-radius: 26px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
+.start[hidden] { display: none; }
+.start-side { display: flex; flex-direction: column; gap: 10px; padding: 28px 26px; color: #fff; background: radial-gradient(90% 60% at 90% 10%, #c22c68 0%, transparent 70%), linear-gradient(165deg, #a3154f 0%, #6e0c35 100%); }
+.start-side h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: #fff; }
+.start-side p { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+.start-bar { display: flex; gap: 6px; margin-top: auto; padding-top: 20px; }
+.start-bar i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.24); }
+.start-bar i.is-done { background: #c8de72; }
+.start-tour { align-self: flex-start; color: #fff; background: rgba(0, 0, 0, 0.18); border-color: rgba(255, 255, 255, 0.3); }
+.start-tour svg { color: #fff; }
+.start-hide { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, 0.86); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.start-steps { margin: 0; padding: 10px 26px; list-style: none; }
+.start-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding: 16px 0; }
+.start-step + .start-step { border-top: 1px solid var(--line); }
+.start-num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--ink-muted); font-size: 14px; font-weight: 750; }
+.start-step.is-now .start-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.start-step.is-done .start-num { background: #9cb83a; border-color: #9cb83a; color: #16190a; }
+.start-num svg { width: 15px; height: 15px; }
+.start-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.start-name small { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
+.start-step:not(.is-now) .start-name { color: var(--ink-muted); }
+.start-body { grid-column: 2; padding: 4px 0 6px; }
+.start-body > p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--ink-muted); max-width: 58ch; }
+.start-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.start-row .input { flex: 1 1 220px; min-width: 0; }
+.start-form { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong); }
+.start-form .form-grid { gap: 12px; }
+.start-next { display: grid; padding: 12px 26px; }
+.start-next .guide-row { min-height: 60px; }
+@media (max-width: 900px) {
+  .start { grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
+  .start-side { padding: 20px; }
+  .start-side h3 { font-size: 24px; }
+  .start-bar { padding-top: 8px; }
+  .start-steps, .start-next { padding: 6px 18px; }
+  .start-step { grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; }
+  .start-num { width: 30px; height: 30px; }
+  .start-body { grid-column: 1 / -1; padding-top: 10px; }
+  .start-row .btn { flex: 1 1 auto; justify-content: center; }
+}
+/* Nothing in the workspace yet: only the first step matters. */
+html.is-fresh .kpi-row, html.is-fresh #tab-today .console-grid, html.is-fresh .today-meta { display: none; }
+@media (min-width: 621px) { html.is-starting #tab-today .greet { display: none; } }
+html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .greet-actions, html.is-starting #tab-today .greet-stats { display: none; }
+@media (max-width: 620px) { .who-line { order: 0; } #tab-today .console > .start { order: 1; } html.is-starting .start-side { order: 2; padding: 0 18px 14px; background: none; } html.is-starting .start-side > :not(.start-hide) { display: none; } html.is-starting .start-hide { min-height: 44px; color: var(--ink-muted); } }
+.fold { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid var(--ink-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 160ms ease; }
+.fold[open] > summary::after { transform: rotate(225deg); }
+.fold > summary strong { display: block; font-size: 14px; }
+.fold > summary small { display: block; font-size: 12.5px; color: var(--ink-muted); }
+.fold-body { padding: 6px 16px 16px; }
+.sniper-grid.is-queue-first { display: block; }
+.is-queue-first .fold { margin-top: 20px; }
+.outreach-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 </style>
 <link rel="stylesheet" href="./results.css">
 </head>
@@ -4916,14 +5081,6 @@ button.guide-row { cursor: pointer; }
           <button class="btn btn-secondary top-action" id="openAccountsBtn" type="button" aria-label="Open accounts" title="Accounts">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span class="action-label">Accounts</span>
-          </button>
-          <button class="btn btn-secondary top-action" id="importBtn" type="button" aria-label="Import data" title="Import JSON">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-            <span class="action-label">Import</span>
-          </button>
-          <button class="btn btn-secondary top-action" id="exportBtn" type="button" aria-label="Export data" title="Export JSON">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
-            <span class="action-label">Export</span>
           </button>
         </div>
         <button class="head-more" id="headMoreBtn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false"></button>
@@ -4994,6 +5151,7 @@ button.guide-row { cursor: pointer; }
 
         <!-- Console: headline numbers, then charts, then the to-do panels -->
         <div class="console">
+          <section class="start" id="startCard" aria-label="Start here" hidden></section>
           <section class="greet" aria-labelledby="greetTitle">
             <div class="greet-mark" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="pxHeroClip"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath><linearGradient id="pxHeroBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f6cfde"/></linearGradient></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="url(#pxHeroBody)"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#eaa3bf" clip-path="url(#pxHeroClip)"/><circle cx="62" cy="30" r="4" fill="#6b8420"/></svg></div>
             <div class="greet-copy">
@@ -5023,6 +5181,7 @@ button.guide-row { cursor: pointer; }
               <div class="ring-text"><span class="ring-value" id="greetRingValue">0%</span><span class="ring-label" id="greetRingLabel">set up</span></div>
             </div>
           </section>
+          <p class="who-line" id="whoLine" role="status" hidden></p>
 
           <div class="kpi-row" aria-label="Headline numbers">
             <button class="kpi kpi-hero" type="button" data-go-tab="drafts">
@@ -5116,49 +5275,6 @@ button.guide-row { cursor: pointer; }
                 </div>
               </div>
               <div class="bar-chart" id="consoleBarChart" role="list"></div>
-            </section>
-
-            <section class="card console-panel setup-card">
-              <div class="card-header">
-                <div>
-                  <h3>Get started</h3>
-                  <p>Three steps so Posterix can run your outreach.</p>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="setup-progress">
-                  <div class="setup-progress-top">
-                    <span>Setup progress</span>
-                    <span id="setupProgressLabel">0 of 3</span>
-                  </div>
-                  <div class="progress-track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" id="setupProgressBar">
-                    <span class="progress-fill" id="setupProgressFill"></span>
-                  </div>
-                </div>
-                <div class="setup-list">
-                  <div class="setup-item" id="setupClientItem">
-                    <div class="setup-item-main">
-                      <span class="setup-item-title">Add a client profile</span>
-                      <span class="setup-item-text">Save the voice you'll use for drafts and messages.</span>
-                    </div>
-                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="clients">Open Clients</button>
-                  </div>
-                  <div class="setup-item" id="setupAccountItem">
-                    <div class="setup-item-main">
-                      <span class="setup-item-title">Connect an account</span>
-                      <span class="setup-item-text">Add your X/Twitter account so it's ready for approved sends.</span>
-                    </div>
-                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="accounts">Open Accounts</button>
-                  </div>
-                  <div class="setup-item" id="setupOutboxItem">
-                    <div class="setup-item-main">
-                      <span class="setup-item-title">Review your outbox</span>
-                      <span class="setup-item-text">Draft messages, approve them, then send after approval.</span>
-                    </div>
-                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">Open Outbox</button>
-                  </div>
-                </div>
-              </div>
             </section>
 
             <section class="card console-panel">
@@ -5291,28 +5407,57 @@ button.guide-row { cursor: pointer; }
             <h2>Outreach</h2>
             <p class="panel-sub">Keep every lead, conversation, and next step in one calm place.</p>
           </div>
-          <button class="btn btn-primary" id="addLeadBtn" type="button">+ New lead</button>
+          <div class="lead-detail-actions">
+            <button class="btn btn-secondary" id="leadImportBtn" type="button">Import a sheet</button>
+            <button class="btn btn-primary" id="addLeadBtn" type="button">+ New lead</button>
+          </div>
+        </div>
+
+        <div class="card lead-import" id="leadImport" hidden>
+          <div class="card-header">
+            <div>
+              <h3 id="leadImportTitle" tabindex="-1">Bring in your leads</h3>
+              <p id="leadImportSub">From Google Sheets, Excel or any CSV file. You check everything before it is saved.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="leadImportCloseBtn" type="button">Close</button>
+          </div>
+          <div class="card-body" id="leadImportBody"></div>
+          <input type="file" id="leadImportFile" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
         </div>
 
         <div class="card sniper-card">
           <div class="card-header">
             <div>
-              <h3>Sniper lists and today's DMs</h3>
-              <p>Small lists of people who need you right now, a ready opener for each, and a daily queue you send by hand.</p>
+              <h3>Today's DMs</h3>
+              <p>Who to message today, with the message ready. You send each one yourself.</p>
             </div>
-            <div class="lead-detail-actions">
+            <div class="lead-detail-actions" id="leadListTools">
               <select class="select input-sm" id="leadListSelect" aria-label="Choose a list"></select>
               <button class="btn btn-secondary btn-sm" id="addLeadListBtn" type="button">+ New list</button>
             </div>
           </div>
           <div class="card-body">
             <div id="leadListEmpty" class="empty-state">
-              <p class="empty-title">No lists yet</p>
-              <p>Build a list of 500 to 2,000 people around one timing signal, like "just hired a head of marketing" or "launching this month". Timing beats volume.</p>
-              <button class="btn btn-primary btn-sm mt-16" id="emptyAddLeadListBtn" type="button">Create a list</button>
+              <p class="empty-title">Who do you want to reach?</p>
+              <p>Bring in a sheet of people, or add them one at a time.</p>
+              <div class="outreach-empty-actions mt-16">
+                <button class="btn btn-primary btn-sm" id="emptyImportBtn" type="button">Import a sheet</button>
+                <button class="btn btn-secondary btn-sm" id="emptyAddOneBtn" type="button">Add one person</button>
+                <button class="btn btn-ghost btn-sm" id="emptyAddLeadListBtn" type="button">Start an empty list</button>
+              </div>
             </div>
-            <div id="leadListEditor" class="sniper-grid" style="display:none;">
-              <div class="sniper-setup">
+            <div id="leadListEditor" class="sniper-grid is-queue-first" style="display:none;">
+              <div class="sniper-queue">
+                <div class="sniper-queue-head">
+                  <h4>Ready to send</h4>
+                  <span class="meta" id="dmQueueProgress"></span>
+                </div>
+                <p class="field-hint">Copy, send it yourself from your own account, then Mark sent. Posterix never sends DMs for you, so your account stays safe.</p>
+                <div id="dmQueue" class="dm-queue"></div>
+              </div>
+              <details class="fold sniper-setup" id="listSettings">
+                <summary><span><strong>List settings</strong><small>Name, DMs per day, and the opener used when a person has no message yet</small></span></summary>
+                <div class="fold-body">
                 <div class="form-grid">
                   <div class="field">
                     <label for="listNameInput">List name</label>
@@ -5345,25 +5490,15 @@ button.guide-row { cursor: pointer; }
                   <button class="btn btn-ghost btn-sm" id="deleteLeadListBtn" type="button">Delete list</button>
                 </div>
                 <div class="field mt-16">
-                  <label for="listImportInput">Add people (paste from a sheet)</label>
-                  <textarea class="textarea" id="listImportInput" rows="4" placeholder="name, handle, platform, email, company, role, website, signal, detail&#10;Dana Okafor, @danaokafor, Instagram, , Glow Studio, Founder, glowstudio.co, opened 2nd location, loved her reel on pricing"></textarea>
-                  <p class="field-hint">CSV or tab-separated, with or without a header row. People already in your pipeline are skipped.</p>
-                  <button class="btn btn-secondary btn-sm mt-8" id="listImportBtn" type="button">Add to list</button>
+                  <button class="btn btn-secondary btn-sm" id="listImportBtn" type="button">Add people from a sheet</button>
                 </div>
-              </div>
-              <div class="sniper-queue">
-                <div class="sniper-queue-head">
-                  <h4>Today's queue</h4>
-                  <span class="meta" id="dmQueueProgress"></span>
                 </div>
-                <p class="field-hint">Copy, send it yourself from your own account, then Mark sent. Posterix never sends DMs for you, so your account stays safe.</p>
-                <div id="dmQueue" class="dm-queue"></div>
-              </div>
+              </details>
             </div>
           </div>
         </div>
 
-        <div class="outreach-layout">
+        <div class="outreach-layout" id="outreachLayout">
           <div class="card outreach-list-card">
             <div class="card-header">
               <div>
@@ -5456,6 +5591,10 @@ button.guide-row { cursor: pointer; }
                     <label for="leadDetailInput">Personal detail for the opener</label>
                     <input class="input" id="leadDetailInput" type="text" placeholder="e.g. loved your reel on pricing">
                   </div>
+                </div>
+                <div class="field mt-16">
+                  <label for="leadDmDraftInput">DM ready to send</label>
+                  <textarea class="textarea" id="leadDmDraftInput" rows="4" placeholder="Leave empty to use the list's opener"></textarea>
                 </div>
                 <div class="field mt-16">
                   <label for="leadNotesInput">Notes</label>
@@ -5643,7 +5782,7 @@ button.guide-row { cursor: pointer; }
           <div>
             <p class="eyebrow">Workspace</p>
             <h2>Clients</h2>
-            <p class="panel-sub">Create a client profile once, then use it to generate drafts in the right voice.</p>
+            <p class="panel-sub">The people and brands you work for. A name is all you need to start.</p>
           </div>
           <button class="btn btn-primary" id="addClientBtn" type="button">+ New client</button>
         </div>
@@ -5691,7 +5830,7 @@ button.guide-row { cursor: pointer; }
             <div class="card-body">
               <div id="clientEditorEmpty" class="empty-state">
                 <p class="empty-title">No client selected</p>
-                <p>Create a client, choose a few settings, and paste some example posts. That’s it.</p>
+                <p>Give them a name. Everything else can wait.</p>
                 <button class="btn btn-primary btn-sm mt-16" id="emptyAddClientBtn" type="button">Create your first client</button>
               </div>
 
@@ -5699,13 +5838,17 @@ button.guide-row { cursor: pointer; }
                 <div class="editor-section">
                   <div class="editor-section-head">
                     <h4>Basics</h4>
-                    <p>Only the name is required. The rest are quick picks.</p>
+                    <p>Only the name is needed.</p>
                   </div>
                   <div class="field">
                     <label for="clientNameInput">Client name <span class="req">*</span></label>
                     <input class="input" id="clientNameInput" type="text" placeholder="e.g. Personal brand, Acme Co, Jane Doe">
                   </div>
+                </div>
 
+                <details class="fold mt-16" id="clientMore">
+                  <summary><span><strong>Make posts sound like them</strong><small>Optional: platform, goal, tone and a few of their past posts</small></span></summary>
+                  <div class="fold-body">
                   <div class="form-grid mt-16">
                     <div class="field">
                       <label for="clientTypeInput">Client type</label>
@@ -5756,7 +5899,6 @@ button.guide-row { cursor: pointer; }
                       </select>
                     </div>
                   </div>
-                </div>
 
                 <div class="editor-section mt-24">
                   <div class="editor-section-head">
@@ -5769,6 +5911,8 @@ button.guide-row { cursor: pointer; }
                     <p class="field-hint">Tip: more real examples = better voice matching. You can start with 5 and add more later.</p>
                   </div>
                 </div>
+                  </div>
+                </details>
 
                 <div class="editor-section" id="clientReports" hidden>
                   <div class="editor-section-head"><h4>Weekly reports</h4><p>The ones you approved.</p></div>
@@ -6008,6 +6152,23 @@ button.guide-row { cursor: pointer; }
           </div>
         </div>
 
+        <div class="card profile-card" id="profileCard" tabindex="-1" aria-labelledby="profileTitle">
+          <div class="card-header"><div><h3 id="profileTitle">Your profile</h3><p id="profileText"></p></div></div>
+          <div class="card-body">
+            <div class="account-bar" id="accountBar" hidden>
+              <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
+              <span class="account-who"><span id="accountEmail"></span><small id="accountRole"></small></span>
+              <button class="btn btn-ghost" id="signOutBtn" type="button">Sign out</button>
+            </div>
+            <dl class="profile-facts" id="profileFacts" hidden>
+              <div><dt>Workspace</dt><dd id="profileWorkspace"></dd></div>
+              <div><dt>In it</dt><dd id="profileItems"></dd></div>
+              <div><dt>Saved</dt><dd id="profileSaved"></dd></div>
+            </dl>
+            <button class="btn btn-primary" id="profileSignInBtn" type="button" hidden>Sign in</button>
+          </div>
+        </div>
+
         <div class="accounts-layout">
           <div class="card">
             <div class="card-header">
@@ -6062,11 +6223,6 @@ button.guide-row { cursor: pointer; }
             <span class="sync-pill" id="syncStatusPill">Local only</span>
           </div>
           <div class="card-body">
-            <div class="account-bar" id="accountBar" hidden>
-              <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
-              <span class="account-who"><span id="accountEmail"></span><small id="accountRole"></small></span>
-              <button class="btn btn-ghost" id="signOutBtn" type="button">Sign out</button>
-            </div>
             <div class="form-grid" id="legacySyncFields">
               <div class="field">
                 <label for="syncWorkspaceInput">Invite code (workspace key)</label>
@@ -6083,6 +6239,7 @@ button.guide-row { cursor: pointer; }
               <button class="btn btn-primary" id="newTeamWorkspaceBtn" type="button">New team workspace</button>
               <button class="btn btn-secondary" id="joinTeamWorkspaceBtn" type="button">Join a team</button>
               <button class="btn btn-secondary" id="renameWorkspaceBtn" type="button">Rename</button>
+              <button class="btn btn-secondary" id="combineWorkspacesBtn" type="button" hidden>Bring my private workspaces together</button>
               <button class="btn btn-ghost" id="leaveWorkspaceBtn" type="button">Remove from this device</button>
             </div>
             <div class="form-actions">
@@ -6093,6 +6250,20 @@ button.guide-row { cursor: pointer; }
               <button class="btn btn-secondary" id="enableNotificationsBtn" type="button">Enable notifications</button>
               <span class="meta" id="syncMeta">Not synced yet.</span>
             </div>
+            <div class="members-block">
+              <h4>Backup</h4>
+              <p class="field-hint">Save a copy of everything in this workspace, or bring one back. To add leads, use <strong>Import a sheet</strong> in Outreach instead.</p>
+              <div class="form-actions">
+              <button class="btn btn-secondary" id="exportBtn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+                Save a backup
+              </button>
+              <button class="btn btn-secondary" id="importBtn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                Restore a backup
+              </button>
+              </div>
+            </div>
             <div class="members-block" id="membersBlock" hidden>
               <h4>People in this workspace</h4>
               <ul class="member-list" id="memberList"></ul>
@@ -6101,6 +6272,45 @@ button.guide-row { cursor: pointer; }
               </div>
             </div>
             <p class="field-hint mt-16" id="legacySyncHint">Sync works when Posterix is hosted with the included Cloudflare worker, or when you run <code>node server.js</code> in this folder. Enter the same invite code on your phone and laptop. GitHub Pages alone has no backend, so it stays local-only.</p>
+          </div>
+        </div>
+
+        <div class="card mt-24" id="aiAppsCard" hidden>
+          <div class="card-header">
+            <div>
+              <h3>Claude and ChatGPT</h3>
+              <p>Let your AI app put leads and message drafts straight into Posterix. It can never send, approve or delete anything.</p>
+            </div>
+            <span class="sync-pill" id="aiAppsPill">Not connected</span>
+          </div>
+          <div class="card-body">
+            <ul class="member-list" id="aiAppsList" hidden></ul>
+            <div class="field" id="aiAppsAddress">
+              <label for="aiAppsUrl">Posterix address for AI apps</label>
+              <div class="ai-apps-row">
+                <input class="input" id="aiAppsUrl" type="text" readonly>
+                <button class="btn btn-primary" id="copyAiAppsUrlBtn" type="button">Copy</button>
+              </div>
+            </div>
+            <details class="ai-apps-steps">
+              <summary>Add it to Claude</summary>
+              <ol>
+                <li>Copy the address above.</li>
+                <li>Open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors in Claude</a>, press <strong>Add</strong>, then <strong>Add custom connector</strong>.</li>
+                <li>Paste the address, press <strong>Continue</strong>, then <strong>Add</strong>.</li>
+                <li>Sign in to Posterix, pick a workspace and press <strong>Connect</strong>.</li>
+              </ol>
+            </details>
+            <details class="ai-apps-steps">
+              <summary>Add it to ChatGPT</summary>
+              <ol>
+                <li>Copy the address above, and use ChatGPT on a computer.</li>
+                <li>Open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">Plugins in ChatGPT</a>, press <strong>+</strong>, then <strong>Add custom MCP server</strong>.</li>
+                <li>Name it Posterix, paste the address and choose <strong>OAuth</strong>.</li>
+                <li>Press <strong>Create as a plugin</strong>, install it, then sign in to Posterix and press <strong>Connect</strong>.</li>
+              </ol>
+              <p class="field-hint">Some ChatGPT plans do not allow this yet.</p>
+            </details>
           </div>
         </div>
 
@@ -7247,6 +7457,9 @@ button.guide-row { cursor: pointer; }
   const SETTINGS_KEY = 'posterix_settings';
   const DATA_VERSION = 2;
   const SYNC_POLL_MS = 15000;
+  // GitHub also publishes these files, as a copy with no server: nobody can sign in there.
+  const LIVE_URL = 'https://posterix.vercel.app/';
+  const OLD_COPY = /\.github\.io$/.test(location.hostname);
 
   function defaultSettings() {
     return {
@@ -7331,6 +7544,7 @@ button.guide-row { cursor: pointer; }
       website: str(l.website),
       signal: str(l.signal),
       detail: str(l.detail),
+      dmDraft: str(l.dmDraft),
       skippedAt: str(l.skippedAt),
       createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
       updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
@@ -7590,6 +7804,11 @@ button.guide-row { cursor: pointer; }
         items = items.map(function (item, i) { return { item: item, i: i }; })
           .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
           .map(function (x) { return x.item; });
+      } else {
+        // Oldest first, so every device lists things in the same order.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(x.item.createdAt) - mergeTime(y.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
       }
       merged[name] = items;
     });
@@ -7603,14 +7822,14 @@ button.guide-row { cursor: pointer; }
     return merged;
   }
 
-  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  // Same content, ignoring the order of items, per-device fields and timestamps of the whole workspace.
   function workspaceSignature(ws) {
     var w = ws || {};
     var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
     MERGE_COLLECTIONS.forEach(function (name) {
       out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
         return item && item.id + '@' + item.updatedAt;
-      });
+      }).sort();
     });
     out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
     return JSON.stringify(out);
@@ -7625,6 +7844,12 @@ button.guide-row { cursor: pointer; }
   let syncQueued = false;
   let localChangeSeq = 0;
   let lastSyncAt = 0;
+  let syncTone = '';
+  let backendDown = false; // could not be reached just now, as opposed to a site without a server
+  let connecting = false; // start-up has not got through to the account yet
+  let connectTimer = null;
+  let connectAgain = () => {};
+  let syncFailedSince = 0;
   let lastKnownApprovedIds = new Set();
   let backendAvailable = null; // null = not checked yet, true/false after /api/health
   let localDirty = loadPendingPush();
@@ -7676,6 +7901,11 @@ button.guide-row { cursor: pointer; }
     return data.clients.length + data.drafts.length + data.leads.length + data.accounts.length + data.outbox.length;
   }
 
+  // A slow connection must not leave the app waiting, signed out, for ever.
+  function startTimeout() {
+    return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined;
+  }
+
   async function detectBackend() {
     const base = getSyncBase();
     if (!base) { backendAvailable = false; return false; }
@@ -7683,12 +7913,15 @@ button.guide-row { cursor: pointer; }
       const res = await fetch(base + '/api/health', {
         method: 'GET',
         headers: { Accept: 'application/json' },
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: startTimeout()
       });
       const payload = await res.json().catch(() => null);
       backendAvailable = !!(res.ok && payload && payload.ok);
+      backendDown = !backendAvailable && res.status >= 500;
     } catch (err) {
       backendAvailable = false;
+      backendDown = true;
     }
     return backendAvailable;
   }
@@ -7709,6 +7942,17 @@ button.guide-row { cursor: pointer; }
       pill.textContent = !settings.syncEnabled ? 'Sync off' : (available ? (tone === 'error' ? 'Sync issue' : 'Sync on') : 'Local only');
       pill.className = 'sync-pill' + (available && settings.syncEnabled && tone !== 'error' ? ' on' : '') + (tone === 'error' ? ' err' : '');
     }
+    syncTone = tone || '';
+    const line = document.getElementById('saveStatus');
+    if (line && !line.dataset.flash) line.textContent = savedLine();
+    renderProfile();
+  }
+
+  // Says where the work is, in words a person can act on.
+  function savedLine() {
+    if (syncTone === 'error') return 'Saved on this device only for now. It has not reached your other devices yet.';
+    if (syncTone === 'ok' && accountMode()) return 'Saved to your account. The same on all your devices.';
+    return 'All data is saved in this browser.';
   }
 
   function markLocalChange() {
@@ -7759,7 +8003,11 @@ button.guide-row { cursor: pointer; }
         headers: { Accept: 'application/json' },
         cache: 'no-store'
       });
-      if (res.status === 401 && account.required) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); throw new Error('signed out'); }
+      if (res.status === 401 && (account.required || account.failed)) {
+        if (account.failed) await loadAccount(); // so the sign-in screen knows which buttons to show
+        if (!account.failed) showAuthGate('Your sign-in has ended. Please sign in again.', 'error');
+        throw new Error('signed out');
+      }
       if (res.status === 403) { setSyncMeta('You no longer have access to this workspace.', 'error'); throw new Error('no access'); }
       if (!res.ok) throw new Error('Sync server unavailable');
       const payload = await res.json();
@@ -7781,11 +8029,18 @@ button.guide-row { cursor: pointer; }
       }
 
       lastSyncAt = Date.now();
+      syncFailedSince = 0;
       setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
       return true;
     } catch (err) {
       if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
       setSyncMeta('Sync unavailable (saved locally).', 'error');
+      // Say so once when new work has been stuck on this device for a while.
+      if (!syncFailedSince) syncFailedSince = Date.now();
+      else if (localDirty && syncFailedSince > 0 && Date.now() - syncFailedSince > 45000) {
+        syncFailedSince = -1;
+        showToast('Your latest changes are only on this device. They will reach your other devices once Posterix can connect.', 'error');
+      }
       return false;
     } finally {
       syncInFlight = false;
@@ -7830,7 +8085,67 @@ button.guide-row { cursor: pointer; }
       if (keyEl) keyEl.value = settings.workspaceKey;
     }
     await syncNow(true);
-    syncTimer = setInterval(function () { syncNow(true); }, SYNC_POLL_MS);
+    syncTimer = setInterval(syncTick, SYNC_POLL_MS);
+  }
+
+  async function syncTick() {
+    if (account.failed) await refreshAccount(); // the start-up check never got through
+    await flushOtherWorkspaces();
+    return syncNow(true);
+  }
+
+  // Changes made in a workspace just before leaving it, while offline.
+  async function flushOtherWorkspaces() {
+    if (!syncEnabled()) return;
+    for (const w of settings.workspaces || []) {
+      if (!w.pending || w.key === settings.workspaceKey) continue;
+      try {
+        const raw = localStorage.getItem(WORKSPACE_DATA_PREFIX + w.key);
+        if (raw) {
+          const res = await fetch(getSyncBase() + '/api/data?key=' + encodeURIComponent(w.key), {
+            method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ data: JSON.parse(raw) })
+          });
+          if (!res.ok) continue;
+        }
+        if (w.key === settings.workspaceKey) continue; // opened again meanwhile
+        w.pending = false;
+        saveSettings();
+      } catch (e) { /* tried again on the next round */ }
+    }
+  }
+
+  // Leaving the app: send what is not saved to the account yet, without waiting.
+  function pushOnLeave() {
+    if (!localDirty || !syncEnabled() || (account.required && !account.user)) return;
+    const body = JSON.stringify({ data: data });
+    // Browsers finish a "keepalive" request after the page is gone, up to 64 KB.
+    fetch(workspaceUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body, keepalive: new Blob([body]).size < 60000 })
+      .catch(() => { /* still marked as unsent, so it goes out next time */ });
+  }
+
+  const FOLLOW_AFTER_MS = 60 * 1000;
+  let hiddenAt = 0;
+
+  // Coming back: fetch the latest straight away, and after a minute away open
+  // the workspace this person last used on another device.
+  async function onReturn() {
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (connecting) { connectAgain(); return; }
+    if (!syncTimer) return; // waiting for sign-in
+    const busy = clientEditorDirtyId || leadEditorDirtyId || document.querySelector('dialog[open]') ||
+      (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+    if (account.user && away > 3000) await refreshAccount({ stay: busy || away < FOLLOW_AFTER_MS });
+    syncTick();
+  }
+
+  function initSyncMoments() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); pushOnLeave(); }
+      else onReturn();
+    });
+    window.addEventListener('pagehide', pushOnLeave);
+    window.addEventListener('online', () => { if (connecting) connectAgain(); else if (syncTimer) syncTick(); });
   }
 
   function saveData(skipSync) {
@@ -7851,9 +8166,11 @@ button.guide-row { cursor: pointer; }
     const el = document.getElementById('saveStatus');
     if (!el) return;
     el.textContent = message || 'Saved just now.';
+    el.dataset.flash = '1';
     clearTimeout(showSaveStatus._t);
     showSaveStatus._t = setTimeout(() => {
-      el.textContent = 'All data is saved in this browser.';
+      delete el.dataset.flash;
+      el.textContent = savedLine();
     }, 2000);
   }
 
@@ -8142,7 +8459,7 @@ button.guide-row { cursor: pointer; }
       container.innerHTML = `
         <div class="empty-state">
           <p class="empty-title">No clients yet</p>
-          <p>Create a client to save their voice and use it when building drafts.</p>
+          <p>Press New client and give them a name.</p>
         </div>`;
       return;
     }
@@ -8259,7 +8576,7 @@ button.guide-row { cursor: pointer; }
     saveData();
     renderClients();
     renderToday();
-    showToast("Client created. Pick a few options and save.", "success");
+    showToast("Type their name, then save.", "success");
     PosterixUI.sheet(document.querySelector('.client-detail-card'));
     const nameInput = document.getElementById("clientNameInput");
     if (nameInput) { nameInput.focus(); nameInput.select(); }
@@ -8563,7 +8880,7 @@ button.guide-row { cursor: pointer; }
     if (stageInput) stageInput.value = leadStageMeta(lead.stage).id;
     if (notesInput) notesInput.value = lead.notes || '';
     renderListSelect();
-    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail']].forEach(([id, key]) => {
+    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail'], ['leadDmDraftInput', 'dmDraft']].forEach(([id, key]) => {
       const el = document.getElementById(id);
       if (el) el.value = lead[key] || '';
     });
@@ -8627,7 +8944,7 @@ button.guide-row { cursor: pointer; }
     lead.platform = platform;
     lead.stage = LEAD_STAGES.some((item) => item.id === stage) ? stage : 'new';
     lead.notes = notes;
-    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail']].forEach(([id, key]) => {
+    [['leadListInput', 'listId'], ['leadEmailInput', 'email'], ['leadCompanyInput', 'company'], ['leadRoleInput', 'role'], ['leadWebsiteInput', 'website'], ['leadSignalInput', 'signal'], ['leadDetailInput', 'detail'], ['leadDmDraftInput', 'dmDraft']].forEach(([id, key]) => {
       const el = document.getElementById(id);
       if (el) lead[key] = String(el.value || '').trim();
     });
@@ -8678,6 +8995,8 @@ button.guide-row { cursor: pointer; }
       else channelEl.value = 'Other';
     }
     updateComposerChannelFields();
+    const readyDm = document.getElementById('outboxMessageInput');
+    if (readyDm && !readyDm.value.trim() && lead.dmDraft && channelEl && channelEl.value !== 'Email') readyDm.value = lead.dmDraft;
     showToast('Lead loaded into a new message. Pick a template or write it, then review before approving.', 'success');
     const messageEl = document.getElementById('outboxMessageInput');
     if (messageEl) messageEl.focus({ preventScroll: true });
@@ -8695,7 +9014,7 @@ button.guide-row { cursor: pointer; }
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedLead);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedLead);
     if (messageBtn) messageBtn.addEventListener('click', messageSelectedLead);
-    ['leadNameInput', 'leadHandleInput', 'leadPlatformInput', 'leadStageInput', 'leadNotesInput', 'leadListInput', 'leadEmailInput', 'leadCompanyInput', 'leadRoleInput', 'leadWebsiteInput', 'leadSignalInput', 'leadDetailInput'].forEach((fieldId) => {
+    ['leadNameInput', 'leadHandleInput', 'leadPlatformInput', 'leadStageInput', 'leadNotesInput', 'leadListInput', 'leadEmailInput', 'leadCompanyInput', 'leadRoleInput', 'leadWebsiteInput', 'leadSignalInput', 'leadDetailInput', 'leadDmDraftInput'].forEach((fieldId) => {
       const field = document.getElementById(fieldId);
       if (!field) return;
       const markDirty = () => { if (selectedLeadId) leadEditorDirtyId = selectedLeadId; };
@@ -9317,47 +9636,204 @@ button.guide-row { cursor: pointer; }
   // --------------------------------------------------
   // BEGIN POSTERIX OUTREACH QUEUE (pure functions, checked by tests/outreach.test.mjs)
   var LEAD_CSV_COLUMNS = ['name', 'handle', 'platform', 'email', 'company', 'role', 'website', 'signal', 'detail'];
+  // Everything a sheet column can be read as. '' leaves the column out.
+  var LEAD_IMPORT_FIELDS = [
+    ['', 'Leave out'], ['name', 'Name'], ['company', 'Company'], ['handle', 'Handle or profile'], ['handle:X', 'X handle'], ['handle:Instagram', 'Instagram handle'],
+    ['handle:TikTok', 'TikTok handle'], ['handle:LinkedIn', 'LinkedIn profile'], ['socials', 'Other socials'], ['platform', 'Platform'], ['email', 'Email'],
+    ['dmDraft', 'DM text'], ['status', 'Status'], ['notes', 'Notes'], ['website', 'Website'], ['role', 'Role'], ['signal', 'Timing signal'], ['detail', 'Personal detail']
+  ];
 
-  function splitCsvLine(line, sep) {
-    var out = [];
-    var cur = '';
-    var quoted = false;
-    for (var i = 0; i < line.length; i += 1) {
-      var ch = line[i];
+  // Splits pasted cells or a CSV file into rows. Cells may hold line breaks.
+  function readTable(text) {
+    var s = String(text || '').replace(/^\uFEFF/, '');
+    var head = s.replace(/"(?:[^"]|"")*"/g, '').split(/\r?\n/).filter(function (l) { return /[\t,;]/.test(l); })[0] || '';
+    var sep = head.indexOf('\t') >= 0 ? '\t' : (head.split(';').length > head.split(',').length ? ';' : ',');
+    var rows = [], row = [], cell = '', quoted = false;
+    var endRow = function () {
+      row.push(cell.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = []; cell = '';
+    };
+    for (var i = 0; i < s.length; i += 1) {
+      var ch = s[i];
       if (quoted) {
-        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+        if (ch === '"' && s[i + 1] === '"') { cell += '"'; i += 1; }
         else if (ch === '"') quoted = false;
-        else cur += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === sep) { out.push(cur.trim()); cur = ''; }
-      else cur += ch;
+        else cell += ch;
+      } else if (ch === '"' && !cell.trim()) { quoted = true; cell = ''; }
+      else if (ch === sep) { row.push(cell.trim()); cell = ''; }
+      else if (ch === '\n') endRow();
+      else cell += ch;
     }
-    out.push(cur.trim());
+    endRow();
+    return rows;
+  }
+
+  // What a column heading most likely holds.
+  function leadColumnFor(heading) {
+    var h = String(heading || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    var squashed = h.replace(/ /g, '');
+    if (!h || /follow ?up|subject|source|listed|\bdate\b/.test(h)) return '';
+    if (/\bstatus\b/.test(h) || h === 'stage') return 'status';
+    if (/\be ?mail\b/.test(h)) return /^(public |contact |work |business )?e ?mail( address)?$/.test(h) ? 'email' : '';
+    if (/\b(dm|dms|message|opener|draft)\b/.test(h)) return 'dmDraft';
+    var network = h.match(/^(x|twitter|x twitter|instagram|ig|tiktok|linkedin)( (handle|username|profile|url|link|account))?$/);
+    if (network) return 'handle:' + ({ instagram: 'Instagram', ig: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn' }[network[1]] || 'X');
+    if (/\bsocials?\b/.test(h)) return 'socials';
+    if (/^(company|startup|brand|business|organi[sz]ation|project)( name)?$/.test(h)) return 'company';
+    if (LEAD_CSV_COLUMNS.indexOf(squashed) >= 0) return squashed;
+    return { fullname: 'name', firstname: 'name', contactname: 'name', leadname: 'name', username: 'handle', profile: 'handle', profilelink: 'handle', mail: 'email', title: 'role', jobtitle: 'role', site: 'website', url: 'website', channel: 'platform', network: 'platform', trigger: 'signal', raise: 'signal', funding: 'signal', hook: 'detail', whattheydo: 'detail', about: 'detail', description: 'detail', note: 'notes', notes: 'notes' }[squashed] || '';
+  }
+
+  var LEAD_BLANK = /^(none|not (found|checked|live|listed|available)|n\/?a|no|unknown|null|tbd|-+)\b/i;
+
+  function cleanLeadHandle(value) {
+    var v = String(value || '').trim();
+    if (!v || LEAD_BLANK.test(v)) return '';
+    var link = v.match(/(https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}\/[^\s,;)]+)/i);
+    if (link) return (link[1] || 'https://') + link[2];
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return v;
+    var at = v.match(/@[\w.-]+/);
+    if (at) return at[0].replace(/\.+$/, '');
+    return /\s/.test(v) ? '' : v;
+  }
+
+  // Finds "Instagram glowstudio, LinkedIn linkedin.com/company/glow" style mentions.
+  function placesInText(text) {
+    var out = [];
+    ['Instagram', 'TikTok', 'LinkedIn'].forEach(function (name) {
+      var m = String(text || '').match(new RegExp('\\b' + name + '\\b(?!\\.com)[: ]*([^,;\\s]*)', 'i'));
+      if (!m) return;
+      var word = /^(on|and|or|is|link|links|icon|icons|page|only|profile|account)$/i.test(m[1]) || !/^@?[\w./:-]+$/.test(m[1]) ? '' : cleanLeadHandle(m[1]);
+      // LinkedIn can still be searched by name; the others need a handle.
+      if (word || name === 'LinkedIn') out.push({ platform: name, handle: word });
+    });
     return out;
   }
 
-  // Turns pasted rows (CSV or tab-separated, from a sheet) into lead fields.
-  // A header row is used when it names known columns; otherwise columns are
-  // read in LEAD_CSV_COLUMNS order.
-  function parseLeadRows(text) {
-    var lines = String(text || '').split(/\r?\n/).filter(function (l) { return l.trim(); });
-    if (!lines.length) return [];
-    var sep = lines[0].indexOf('\t') >= 0 ? '\t' : ',';
-    var first = splitCsvLine(lines[0], sep).map(function (h) { return h.toLowerCase().replace(/[^a-z]/g, ''); });
-    var aliases = { fullname: 'name', firstname: 'name', username: 'handle', instagram: 'handle', twitter: 'handle', x: 'handle', emailaddress: 'email', mail: 'email', title: 'role', jobtitle: 'role', site: 'website', url: 'website', trigger: 'signal', hook: 'detail', note: 'detail', notes: 'detail' };
-    var mapped = first.map(function (h) { return LEAD_CSV_COLUMNS.indexOf(h) >= 0 ? h : (aliases[h] || ''); });
-    var hasHeader = mapped.filter(Boolean).length >= 2 || mapped[0] === 'name';
-    var columns = hasHeader ? mapped : LEAD_CSV_COLUMNS;
-    var rows = hasHeader ? lines.slice(1) : lines;
-    return rows.map(function (line) {
-      var cells = splitCsvLine(line, sep);
-      var lead = {};
-      columns.forEach(function (col, i) { if (col && cells[i]) lead[col] = cells[i]; });
-      if (!lead.email && lead.handle && /@[^\s@]+\.[^\s@]+$/.test(lead.handle) && lead.handle.indexOf('@') > 0) {
-        lead.email = lead.handle;
+  // Reads the sheet's own status wording. Anything unclear is never treated as unsent.
+  function leadStatusMeans(status) {
+    var s = String(status || '').toLowerCase().trim();
+    if (!s) return 'todo';
+    if (/\b(skip|skipped|unsubscribed|not interested)\b|\b(do not|don't) (contact|message|send|dm)\b/.test(s)) return 'skipped';
+    var dmSent = false, dmUnsent = false, sent = false, unsent = false;
+    s.split(/[.;\n]+/).forEach(function (sentence) {
+      var dm = false;
+      sentence.split(/,|\b(?:and|but)\b/).forEach(function (part) {
+        // "DM draft, not sent": the second half is still about the DM.
+        if (/\b(dms?|dmed|messaged?)\b|dm'd/.test(part)) dm = true;
+        else if (/\b(e-?mail(ed)?|follow-?ups?)\b/.test(part)) dm = false;
+        if (/\b(not|never|to be|isn't|wasn't|haven't)( yet| been)* (sent|contacted|messaged|emailed|dmed)\b|\bunsent\b/.test(part)) { if (dm) dmUnsent = true; else unsent = true; }
+        else if (/\b(sent|contacted|messaged|emailed|bounced|followed up|dmed)\b|dm'd/.test(part)) { sent = true; if (dm) dmSent = true; }
+      });
+    });
+    if (/^(won|signed|client)\b/.test(s)) return 'won';
+    if (/^(lost|closed)\b/.test(s)) return 'lost';
+    if (/^(replied|reply received|in conversation|responded)\b/.test(s)) return 'replied';
+    if (dmSent) return 'contacted';
+    if (dmUnsent) return 'todo';
+    if (sent) return 'contacted';
+    if (unsent) return 'todo';
+    return /^(draft|drafted|new|to ?do|to paste|to send|to contact|pending|queued|ready|lead)\b/.test(s) ? 'todo' : 'unclear';
+  }
+
+  // Turns pasted cells or a CSV file into people. A heading row is used when it
+  // names known columns; otherwise columns are read in LEAD_CSV_COLUMNS order.
+  // `chosen` replaces the guessed columns.
+  function readLeadSheet(text, chosen) {
+    var table = readTable(text);
+    // Skip a lone title line above the headings.
+    while (table.length > 1 && table[0].filter(Boolean).length === 1 && table[1].filter(Boolean).length > 2) table.shift();
+    if (!table.length) return { headings: null, columns: [], people: [] };
+    var guess = table[0].map(leadColumnFor);
+    var hasHeadings = guess.filter(Boolean).length >= 2 || guess[0] === 'name';
+    if (hasHeadings) ['email', 'dmDraft', 'status', 'name', 'company'].forEach(function (f) { // only the first of each counts
+      guess.forEach(function (g, i) { if (g === f && guess.indexOf(f) < i) guess[i] = ''; });
+    });
+    var columns = chosen || (hasHeadings ? guess : LEAD_CSV_COLUMNS);
+    var people = (hasHeadings ? table.slice(1) : table).map(function (cells) {
+      var lead = {}, places = [], socials = '';
+      columns.forEach(function (col, i) {
+        var v = cells[i];
+        if (!col || !v) return;
+        if (col === 'socials') socials += v + ', ';
+        else if (col.indexOf('handle') === 0) {
+          var h = cleanLeadHandle(v);
+          if (h) places.push({ platform: col.slice(7), handle: h });
+        } else if (col === 'email') {
+          var mail = v.match(/[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}/i);
+          if (mail) lead.email = mail[0];
+        } else if (col === 'notes' && lead.notes) lead.notes += '\n' + v;
+        else if ((col === 'website' || col === 'platform' || col === 'name') && LEAD_BLANK.test(v)) return;
+        else if (!lead[col]) lead[col] = v;
+      });
+      places = places.concat(placesInText(socials));
+      // A note like "DM on Instagram" decides between several profiles.
+      var hint = String(lead.notes || '').match(/\bdm (?:goes |them |sent )?(?:on|to|via) (x|instagram|tiktok|linkedin)\b/i);
+      var want = String(lead.platform || (hint && hint[1]) || '').toLowerCase();
+      var place = places.filter(function (p) { return want && p.platform.toLowerCase() === want; })[0] || places[0];
+      if (place) {
+        if (place.handle) lead.handle = place.handle;
+        if (!lead.platform && place.platform) lead.platform = place.platform;
       }
+      if (!lead.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.handle || '')) lead.email = lead.handle;
       return lead;
-    }).filter(function (lead) { return lead.name || lead.handle || lead.email; });
+    }).filter(function (l) { return l.name || l.company || l.handle || l.email; });
+    return { headings: hasHeadings ? table[0] : null, columns: columns, people: people };
+  }
+
+  function leadKeys(l, byCompany) {
+    var keys = [];
+    var handle = String(l.handle || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/^(x|twitter|instagram|tiktok)\.com\//, '').replace(/^@/, '').replace(/[/?#]+$/, '');
+    if (l.email) keys.push('e:' + String(l.email).toLowerCase());
+    if (handle.indexOf('@') > 0) keys.push('e:' + handle);
+    else if (handle) keys.push('h:' + handle);
+    if (byCompany) keys.push('n:' + String(l.name || '').toLowerCase().trim());
+    return keys;
+  }
+
+  // Sorts every row before anything is saved:
+  //   send      goes into the daily DM queue
+  //   contacted the sheet says it was already sent, or its status is unclear
+  //   nowhere   no profile to send a DM to
+  //   nodm      the sheet has a DM column and this row's is empty
+  //   skipped   the sheet says to skip them
+  //   known     already in Posterix (or twice in the sheet)
+  function planLeadImport(sheet, leads, outbox) {
+    var hasDmColumn = sheet.columns.indexOf('dmDraft') >= 0;
+    var seen = {};
+    var messaged = {};
+    (outbox || []).forEach(function (m) { if (m && m.leadId) messaged[m.leadId] = true; });
+    (leads || []).forEach(function (l) { leadKeys(l, true).forEach(function (k) { if (!seen[k]) seen[k] = l; }); });
+    return sheet.people.map(function (p) {
+      var person = Object.assign({}, p);
+      var status = person.status || '';
+      delete person.status;
+      var companyOnly = !person.name;
+      person.name = person.name || person.company || person.handle || person.email;
+      if (status) person.notes = [person.notes, 'Sheet status: ' + status].filter(Boolean).join('\n');
+      var means = leadStatusMeans(status);
+      person.stage = { contacted: 'warm', unclear: 'warm', replied: 'replied', won: 'won', lost: 'lost' }[means] || 'new';
+      var reachable = !!(person.handle || person.platform === 'LinkedIn' || (!hasDmColumn && person.email));
+      var kind = means === 'skipped' ? 'skipped' : means !== 'todo' ? 'contacted' : hasDmColumn && !person.dmDraft ? 'nodm' : !reachable ? 'nowhere' : 'send';
+      var keys = leadKeys(person, companyOnly);
+      var match = keys.map(function (k) { return seen[k]; }).filter(Boolean)[0];
+      var row = { person: person, status: status, unclear: means === 'unclear', kind: kind, canSend: reachable && (!!person.dmDraft || !hasDmColumn), send: kind === 'send' };
+      if (match) {
+        row.kind = 'known'; row.send = false; row.canSend = false;
+        if (match.id) {
+          row.leadId = match.id;
+          var fill = {};
+          ['dmDraft', 'email', 'company', 'role', 'website', 'signal', 'detail', 'notes'].forEach(function (f) { if (!match[f] && person[f]) fill[f] = person[f]; });
+          if (!match.handle && person.handle) { fill.handle = person.handle; fill.platform = person.platform || match.platform || ''; }
+          // The sheet can move someone out of the queue, never back into it.
+          if (match.stage === 'new' && person.stage !== 'new') fill.stage = person.stage;
+          else if (match.stage === 'new' && kind === 'send' && !match.listId && !match.skippedAt && !messaged[match.id]) row.joinList = true;
+          row.fill = fill;
+        }
+      } else keys.forEach(function (k) { seen[k] = row; });
+      return row;
+    });
   }
 
   // The people to contact today from one list: never contacted, still New,
@@ -9386,6 +9862,7 @@ button.guide-row { cursor: pointer; }
     if (/^https?:\/\//i.test(handle)) return handle;
     var bare = handle.replace(/^@/, '');
     var platform = String(l.platform || '').toLowerCase();
+    if (!bare && l.name && platform.indexOf('linkedin') >= 0) return 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(l.name);
     if (!bare) return /^https?:\/\//i.test(l.website || '') ? l.website : '';
     if (platform.indexOf('instagram') >= 0) return 'https://www.instagram.com/' + encodeURIComponent(bare) + '/';
     if (platform.indexOf('tiktok') >= 0) return 'https://www.tiktok.com/@' + encodeURIComponent(bare);
@@ -9431,6 +9908,7 @@ button.guide-row { cursor: pointer; }
   }
 
   function listOpenerFor(list, lead) {
+    if (lead.dmDraft) return lead.dmDraft; // already written for this person
     const firstSentence = (text) => String(text || '').trim().replace(/\s+/g, ' ');
     const values = {
       signal: firstSentence(lead.signal || list.signal),
@@ -9440,7 +9918,9 @@ button.guide-row { cursor: pointer; }
       company: firstSentence(lead.company),
       role: firstSentence(lead.role)
     };
-    let text = String(list.opener || DEFAULT_LIST_OPENER).replace(/\{(signal|detail|avatar|offer|company|role)\}/g, (w, key) => values[key] || '');
+    let opener = String(list.opener || DEFAULT_LIST_OPENER);
+    if (!values.avatar && !values.offer) opener = opener.replace('We help {avatar} with {offer}. ', ''); // nothing to say there yet
+    let text = opener.replace(/\{(signal|detail|avatar|offer|company|role)\}/g, (w, key) => values[key] || '');
     text = fillPlaceholders(text, lead, lead.handle);
     // Tidy gaps left by empty fields ("saw . " -> "").
     return text.replace(/ +([.,!?])/g, '$1').replace(/\bSaw that\s*\.\s*/i, '').replace(/^(Hey [^,\n]*), *\n/, '$1,\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
@@ -9487,6 +9967,11 @@ button.guide-row { cursor: pointer; }
     const empty = document.getElementById('leadListEmpty');
     if (editor) editor.style.display = list ? '' : 'none';
     if (empty) empty.style.display = list ? 'none' : '';
+    const nobody = !list && !data.leads.length; // brand new: one question on the screen, not three empty boxes
+    const layout = document.getElementById('outreachLayout');
+    if (layout) layout.hidden = nobody;
+    const tools = document.getElementById('leadListTools');
+    if (tools) tools.hidden = !list;
     if (!list || listEditorDirtyId === list.id) return;
     const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
     set('listNameInput', list.name);
@@ -9511,12 +9996,12 @@ button.guide-row { cursor: pointer; }
     const q = buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO());
     if (progress) progress.textContent = `${q.sentToday} of ${list.dailyTarget} sent today · ${q.waiting} waiting in this list`;
     if (!q.queue.length) {
-      box.innerHTML = `<p class="field-hint">${q.waiting ? 'Daily target reached. Nice work. Follow-ups show up in the Outbox when they are due.' : 'Nobody new left in this list. Add or paste more people below.'}</p>`;
+      box.innerHTML = `<p class="field-hint">${q.waiting ? 'Daily target reached. Nice work. Follow-ups show up in the Outbox when they are due.' : 'Nobody new left in this list. Use Import a sheet to add more people.'}</p>`;
       return;
     }
     box.innerHTML = q.queue.map((lead) => {
       const url = leadProfileUrl(lead);
-      const meta = [lead.handle, lead.platform, [lead.role, lead.company].filter(Boolean).join(' at ')].filter(Boolean).join(' · ');
+      const meta = [lead.handle, lead.platform, [lead.role, lead.company === lead.name ? '' : lead.company].filter(Boolean).join(' at ')].filter(Boolean).join(' · ');
       return `
         <div class="dm-row" data-queue-lead="${escapeHtml(lead.id)}">
           <div class="dm-row-head">
@@ -9526,6 +10011,7 @@ button.guide-row { cursor: pointer; }
             </div>
             ${lead.signal ? `<span class="dm-signal">${escapeHtml(lead.signal)}</span>` : ''}
           </div>
+          ${lead.notes ? `<p class="field-hint dm-note">${escapeHtml(lead.notes)}</p>` : ''}
           <textarea class="textarea dm-message" rows="5" aria-label="Message to ${escapeHtml(lead.name || 'this lead')}">${escapeHtml(listOpenerFor(list, lead))}</textarea>
           <div class="dm-row-actions">
             <button class="btn btn-primary btn-sm" type="button" data-queue-action="copy-open">${url ? 'Copy &amp; open profile' : 'Copy message'}</button>
@@ -9552,7 +10038,8 @@ button.guide-row { cursor: pointer; }
     listEditorDirtyId = '';
     saveData();
     renderLeadLists();
-    showToast('List created. Name the timing signal and who it is for.', 'success');
+    showToast('List created. Give it a name, then add people.', 'success');
+    document.getElementById('listSettings').open = true;
     const el = document.getElementById('listNameInput');
     if (el) { el.focus(); el.select(); }
   }
@@ -9590,29 +10077,218 @@ button.guide-row { cursor: pointer; }
     renderOutreach();
   }
 
-  function importLeadsToList() {
-    const list = selectedList();
-    const input = document.getElementById('listImportInput');
-    if (!list || !input) return;
-    const rows = parseLeadRows(input.value);
-    if (!rows.length) { showToast('Paste rows with at least a name, handle or email.', 'error'); return; }
-    const seen = new Set(data.leads.map((l) => (l.email || l.handle || '').toLowerCase()).filter(Boolean));
-    let added = 0;
-    let dupes = 0;
+  // ----- Import from a sheet: paste or upload, check, then save -----
+  const LEAD_IMPORT_GROUPS = [
+    ['send', 'DMs to send', 'These go into your daily queue. You send each one yourself.'],
+    ['contacted', 'Already contacted', 'Kept in your pipeline and out of the DM queue. Tick any you still want to DM.'],
+    ['nowhere', 'No profile to send to', 'Saved in your pipeline with any DM you wrote. Add a handle and a list when you find one.'],
+    ['nodm', 'No DM written', 'Saved in your pipeline only.'],
+    ['skipped', 'Marked as skipped', 'Saved in your pipeline only.'],
+    ['known', 'Already in Posterix', 'Not added again. Only their empty details are filled in.']
+  ];
+  let leadImport = null;
+
+  // Saves a checked plan. Only rows with send on join the DM queue.
+  function saveLeadPlan(rows, listId, newListName) {
     const now = new Date().toISOString();
+    // The same sheet again goes on using the list it made the first time.
+    let list = data.leadLists.find((l) => l.id === listId) || data.leadLists.find((l) => !listId && l.name === newListName) || null;
+    if (!list && rows.some((r) => r.send || r.joinList)) {
+      list = normalizeLeadList({ id: uid(), name: newListName, createdAt: now, updatedAt: now });
+      data.leadLists.push(list);
+    }
+    const out = { list, added: 0, queued: 0, known: 0, updated: 0 };
     rows.forEach((row, i) => {
-      const key = (row.email || row.handle || '').toLowerCase();
-      if (key && seen.has(key)) { dupes += 1; return; }
-      if (key) seen.add(key);
-      const stamp = new Date(Date.parse(now) + i).toISOString();
-      data.leads.push(normalizeLead({ id: uid(), name: row.name || row.handle || row.email, stage: 'new', listId: list.id, ...row, createdAt: stamp, updatedAt: stamp }));
-      added += 1;
+      if (row.kind === 'known') {
+        out.known += 1;
+        const lead = row.leadId && data.leads.find((l) => l.id === row.leadId);
+        if (!lead || (!row.joinList && !Object.keys(row.fill).length)) return;
+        Object.assign(lead, row.fill, row.joinList ? { listId: list.id } : {}, { updatedAt: now });
+        out.updated += 1;
+        if (row.joinList) out.queued += 1;
+        return;
+      }
+      const stamp = new Date(Date.parse(now) + i).toISOString(); // keeps the sheet's order in the queue
+      data.leads.push(normalizeLead({
+        ...row.person, id: uid(), createdAt: stamp, updatedAt: stamp,
+        stage: row.send ? 'new' : row.person.stage,
+        listId: row.send ? list.id : '',
+        skippedAt: row.kind === 'skipped' ? now : ''
+      }));
+      out.added += 1;
+      if (row.send) out.queued += 1;
     });
-    input.value = '';
+    if (list) { selectedListId = list.id; listEditorDirtyId = ''; }
     saveData();
+    return out;
+  }
+
+  function openLeadImport(listId) {
+    leadImport = { step: 'source', text: '', sheet: null, rows: [], listId: listId || '', listName: 'Imported ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), open: { send: true } };
+    renderLeadImport();
+    showLeadImportTop();
+  }
+
+  function showLeadImportTop() {
+    document.getElementById('leadImport').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    document.getElementById('leadImportTitle').focus({ preventScroll: true });
+  }
+
+  function closeLeadImport() {
+    leadImport = null;
+    renderLeadImport();
+  }
+
+  function readLeadImport(text, chosen) {
+    const s = leadImport;
+    const sheet = readLeadSheet(text, chosen);
+    if (!chosen && !sheet.people.some((p) => p.handle || p.email || p.dmDraft || p.platform || p.website)) {
+      showToast('I need a heading row, with a column for names and one for handles or emails.', 'error');
+      return;
+    }
+    const first = s.step === 'source';
+    Object.assign(s, { step: 'check', text, sheet, rows: planLeadImport(sheet, data.leads, data.outbox) });
+    renderLeadImport();
+    if (first) showLeadImportTop();
+  }
+
+  async function leadImportFile(file) {
+    if (!file || !leadImport) return;
+    if (!/\.(csv|tsv|txt)$/i.test(file.name)) { showToast('Save the sheet as a CSV file first. In Google Sheets or Excel: File, Download, CSV.', 'error'); return; }
+    if (file.size > 4 * 1024 * 1024) { showToast('That file is over 4 MB. Split it and try again.', 'error'); return; }
+    let text = '';
+    try { text = await file.text(); } catch (e) { showToast('That file could not be read.', 'error'); return; }
+    if (!leadImport) return;
+    const name = file.name.replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ').trim();
+    if (name) leadImport.listName = name.slice(0, 60);
+    readLeadImport(text);
+  }
+
+  // A pasted Google Sheets link becomes a download of that tab, using the person's own sign-in.
+  function sheetCsvUrl(text) {
+    const m = String(text || '').trim().match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]{20,})\S*$/);
+    if (!m) return '';
+    const gid = text.match(/[#&?]gid=(\d+)/);
+    return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=${gid ? gid[1] : '0'}`;
+  }
+
+  function leadImportRow(row, i) {
+    const p = row.person;
+    const where = [p.platform, p.handle || (p.platform === 'LinkedIn' ? 'search by name' : ''), p.email === p.handle ? '' : p.email].filter(Boolean).join(' · ');
+    const lines = `<strong>${escapeHtml(p.name)}</strong>${where ? `<small>${escapeHtml(where)}</small>` : ''}${row.status ? `<small>Sheet says: ${escapeHtml(row.status)}${row.unclear ? ' (not clear, so kept out of the queue)' : ''}</small>` : ''}${p.dmDraft ? `<small>${escapeHtml(p.dmDraft.length > 140 ? p.dmDraft.slice(0, 140) + '…' : p.dmDraft)}</small>` : ''}`;
+    return `<li>${row.canSend ? `<label><input type="checkbox" data-import-row="${i}" ${row.send ? 'checked' : ''}><span>${lines}</span></label>` : lines}</li>`;
+  }
+
+  function leadImportButtonLabel() {
+    const fresh = leadImport.rows.filter((r) => r.kind !== 'known').length;
+    const dms = leadImport.rows.filter((r) => r.send || r.joinList).length;
+    if (!fresh) return 'Update what is already here';
+    return `Add ${fresh} ${fresh === 1 ? 'person' : 'people'}, ${dms} ${dms === 1 ? 'DM' : 'DMs'} to send`;
+  }
+
+  function renderLeadImport() {
+    const card = document.getElementById('leadImport');
+    const body = document.getElementById('leadImportBody');
+    if (!card || !body) return;
+    const s = leadImport;
+    card.hidden = !s;
+    if (!s) { body.innerHTML = ''; return; }
+    document.getElementById('leadImportTitle').textContent = s.step === 'source' ? 'Bring in your leads' : `Check ${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}`;
+    document.getElementById('leadImportSub').textContent = s.step === 'source' ? 'From Google Sheets, Excel or any CSV file. You check everything before it is saved.' : 'Nothing is saved yet, and nothing is ever sent for you.';
+    if (s.step === 'source') {
+      body.innerHTML = `
+        <div class="field">
+          <label for="listImportInput">Paste your rows, headings included</label>
+          <textarea class="textarea" id="listImportInput" rows="6" placeholder="Select everything in your sheet, copy it, and paste it here. A Google Sheets link works too."></textarea>
+          <p class="field-hint" id="leadImportLink" aria-live="polite" hidden></p>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="leadImportReadBtn" type="button">Check these rows</button>
+          <button class="btn btn-secondary" id="leadImportFileBtn" type="button">Upload a CSV file</button>
+          <a class="btn btn-ghost" id="leadImportBlank" download="posterix-leads.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent('Name,Platform,Handle,Email,Company,DM text,Notes\n')}">Get a blank sheet</a>
+        </div>`;
+      return;
+    }
+    const groups = LEAD_IMPORT_GROUPS.map(([kind, title, hint]) => {
+      const rows = s.rows.map((r, i) => [r, i]).filter(([r]) => r.kind === kind);
+      if (!rows.length) return '';
+      return `<details data-import-group="${kind}" ${s.open[kind] ? 'open' : ''}><summary><span class="lead-import-count">${rows.length}</span><span><strong>${title}</strong><small>${hint}</small></span></summary>
+        <ul class="lead-import-rows">${rows.map(([r, i]) => leadImportRow(r, i)).join('')}</ul></details>`;
+    }).join('');
+    const columns = s.sheet.headings ? `<details data-import-group="columns" ${s.open.columns ? 'open' : ''}><summary><span><strong>Columns</strong><small>${s.sheet.columns.filter(Boolean).length} of ${s.sheet.headings.length} used. Change any that were read wrong.</small></span></summary>
+        <div class="lead-import-cols">${s.sheet.headings.map((h, i) => `<div class="field"><label for="leadImportCol${i}">${escapeHtml(h || 'Column ' + (i + 1))}</label><select class="select" id="leadImportCol${i}" data-import-col="${i}">${LEAD_IMPORT_FIELDS.map(([id, label]) => `<option value="${id}" ${id === (s.sheet.columns[i] || '') ? 'selected' : ''}>${label}</option>`).join('')}</select></div>`).join('')}</div></details>` : '';
+    const lists = data.leadLists.slice().sort((a, b) => a.name.localeCompare(b.name));
+    body.innerHTML = `
+      <div class="form-grid">
+        <div class="field"><label for="leadImportList">Put the DMs in</label><select class="select" id="leadImportList"><option value="">A new list</option>${lists.map((l) => `<option value="${escapeHtml(l.id)}" ${l.id === s.listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}</select></div>
+        <div class="field" id="leadImportNameField" ${s.listId ? 'hidden' : ''}><label for="leadImportName">List name</label><input class="input" id="leadImportName" type="text" maxlength="80" value="${escapeHtml(s.listName)}"></div>
+      </div>
+      <div class="lead-import-groups">${groups}${columns}</div>
+      <div class="form-actions mt-16">
+        <button class="btn btn-primary" id="leadImportSaveBtn" type="button">${leadImportButtonLabel()}</button>
+        <button class="btn btn-ghost" id="leadImportBackBtn" type="button">Start over</button>
+      </div>`;
+  }
+
+  function saveLeadImport() {
+    const s = leadImport;
+    if (!s || s.step !== 'check') return;
+    // Someone else in the workspace may have added or messaged people since the check.
+    const fresh = planLeadImport(s.sheet, data.leads, data.outbox);
+    fresh.forEach((r, i) => { if (r.canSend && s.rows[i].canSend) r.send = s.rows[i].send; });
+    const done = saveLeadPlan(fresh, s.listId, s.listName.trim() || 'Imported');
+    closeLeadImport();
     renderOutreach();
+    renderDmQueue(true);
     renderToday();
-    showToast(`Added ${added} ${added === 1 ? 'person' : 'people'}${dupes ? `, skipped ${dupes} already in your pipeline` : ''}.`, 'success');
+    showToast(done.added
+      ? `Added ${done.added} ${done.added === 1 ? 'person' : 'people'}. ${done.queued} ${done.queued === 1 ? 'DM is' : 'DMs are'} in your queue${done.queued ? `, up to ${done.list.dailyTarget} a day` : ''}.`
+      : `Nobody new to add. ${done.updated} already here ${done.updated === 1 ? 'was' : 'were'} updated.`, 'success');
+    (done.queued ? document.querySelector('.sniper-queue') : document.querySelector('.sniper-card')).scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function initLeadImport() {
+    const card = document.getElementById('leadImport');
+    const file = document.getElementById('leadImportFile');
+    if (!card || !file) return;
+    document.getElementById('leadImportBtn')?.addEventListener('click', () => openLeadImport(''));
+    document.getElementById('listImportBtn')?.addEventListener('click', () => openLeadImport(selectedListId));
+    file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; leadImportFile(f); });
+    card.addEventListener('click', (e) => {
+      const id = (e.target.closest('button') || {}).id;
+      if (id === 'leadImportCloseBtn') closeLeadImport();
+      else if (id === 'leadImportFileBtn') file.click();
+      else if (id === 'leadImportBackBtn') openLeadImport(leadImport.listId);
+      else if (id === 'leadImportSaveBtn') saveLeadImport();
+      else if (id === 'leadImportReadBtn') {
+        const text = document.getElementById('listImportInput').value;
+        if (sheetCsvUrl(text)) showToast('Download the CSV with the link under the box, then upload it here.', 'error');
+        else readLeadImport(text);
+      }
+    });
+    card.addEventListener('input', (e) => {
+      if (e.target.id === 'leadImportName') leadImport.listName = e.target.value;
+      if (e.target.id !== 'listImportInput') return;
+      const url = sheetCsvUrl(e.target.value);
+      const hint = document.getElementById('leadImportLink');
+      hint.hidden = !url;
+      hint.innerHTML = url ? `Your sheet stays private, so Posterix can't open it from a link. <a href="${escapeHtml(url)}" target="_blank" rel="noopener">Download it as a CSV</a>, then upload that file here.` : '';
+    });
+    card.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.dataset.importRow) {
+        leadImport.rows[Number(el.dataset.importRow)].send = el.checked;
+        document.getElementById('leadImportSaveBtn').textContent = leadImportButtonLabel();
+      } else if (el.dataset.importCol) {
+        const columns = leadImport.sheet.columns.slice();
+        columns[Number(el.dataset.importCol)] = el.value;
+        readLeadImport(leadImport.text, columns);
+      } else if (el.id === 'leadImportList') {
+        leadImport.listId = el.value;
+        document.getElementById('leadImportNameField').hidden = !!el.value;
+      }
+    });
+    card.addEventListener('toggle', (e) => { if (leadImport && e.target.dataset.importGroup) leadImport.open[e.target.dataset.importGroup] = e.target.open; }, true);
   }
 
   function copyToClipboard(text) {
@@ -9690,9 +10366,11 @@ button.guide-row { cursor: pointer; }
   function initLeadLists() {
     document.getElementById('addLeadListBtn')?.addEventListener('click', addLeadList);
     document.getElementById('emptyAddLeadListBtn')?.addEventListener('click', addLeadList);
+    document.getElementById('emptyImportBtn')?.addEventListener('click', () => openLeadImport(''));
+    document.getElementById('emptyAddOneBtn')?.addEventListener('click', addLead);
     document.getElementById('saveLeadListBtn')?.addEventListener('click', saveLeadList);
     document.getElementById('deleteLeadListBtn')?.addEventListener('click', deleteLeadList);
-    document.getElementById('listImportBtn')?.addEventListener('click', importLeadsToList);
+    initLeadImport();
     document.getElementById('dmQueue')?.addEventListener('click', handleQueueAction);
     const select = document.getElementById('leadListSelect');
     if (select) select.addEventListener('change', () => { selectedListId = select.value; listEditorDirtyId = ''; renderLeadLists(); });
@@ -10326,7 +11004,7 @@ button.guide-row { cursor: pointer; }
 
   async function apiJson(route, options) {
     const opts = options || {};
-    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' };
+    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store', signal: opts.signal };
     if (opts.body !== undefined) {
       init.method = opts.method || 'POST';
       init.headers['Content-Type'] = 'application/json';
@@ -10342,8 +11020,8 @@ button.guide-row { cursor: pointer; }
   }
 
   async function loadAccount() {
-    const r = await apiJson('/api/auth/me');
-    if (!r.ok) { account.checked = true; return account; }
+    const r = await apiJson('/api/auth/me', { signal: startTimeout() });
+    if (!r.ok) { account.checked = true; account.failed = true; return account; }
     const auth = r.payload.auth || {};
     account = {
       checked: true,
@@ -10351,9 +11029,21 @@ button.guide-row { cursor: pointer; }
       google: !!auth.google,
       email: !!auth.email,
       user: r.payload.user || null,
-      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : []
+      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : [],
+      current: r.payload.current || '',
+      currentChosen: !!r.payload.currentChosen
     };
     return account;
+  }
+
+  // Checks the account again while the app is open.
+  async function refreshAccount(options) {
+    await loadAccount();
+    if (account.failed) return;
+    if (account.required && !account.user) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); return; }
+    if (!account.user) return;
+    await adoptAccountWorkspaces(options);
+    renderWorkspaces();
   }
 
   function currentReturnUrl() {
@@ -10474,10 +11164,13 @@ button.guide-row { cursor: pointer; }
   // Make this device's workspace list match the account's. Workspaces made on
   // this device before logins existed are registered to the account, so
   // nothing is lost when logins are switched on.
-  async function adoptAccountWorkspaces() {
+  async function adoptAccountWorkspaces(options) {
+    const stay = !!(options && options.stay); // refresh the list, but keep what is open
     const server = account.workspaces.slice();
     const known = new Set(server.map((w) => w.key));
     let refused = 0;
+    let claimed = 0;
+    const unclaimed = [];
     for (const w of (settings.workspaces || []).slice()) {
       if (known.has(w.key)) continue;
       const isCurrent = w.key === settings.workspaceKey;
@@ -10486,25 +11179,89 @@ button.guide-row { cursor: pointer; }
       // already has workspaces, use those instead.
       if (!hasData && server.length) continue;
       const r = await apiJson('/api/workspaces/claim', { body: { key: w.key, name: w.name, kind: w.kind } });
-      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); }
+      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); claimed += 1; if (!isCurrent) w.pending = true; else await syncNow(true); }
       else if (r.payload.code === 'OWNED') refused += 1;
+      else if (r.payload.code !== 'LEFT') unclaimed.push(w); // the connection failed: keep it and try again next time
     }
-    if (!server.length) {
+    if (!server.length && !unclaimed.length) {
       const r = await apiJson('/api/workspaces/create', { body: { name: 'My workspace', kind: 'solo' } });
       if (r.ok && r.payload.workspace) server.push(r.payload.workspace);
+    }
+    if (claimed && server.length > 1) {
+      // Read the list again: the server tells apart workspaces with the same name.
+      await loadAccount();
+      if (account.workspaces.length >= server.length) server.splice(0, server.length, ...account.workspaces);
     }
     const old = settings.workspaces || [];
     settings.workspaces = server.map((w) => {
       const prev = old.find((x) => x.key === w.key);
-      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, pending: !!(prev && prev.pending) };
-    });
+      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, combined: !!w.combined, pending: !!(prev && prev.pending) };
+    }).concat(unclaimed);
     account.workspaces = server;
     saveSettings();
     if (refused) showToast(refused === 1 ? 'One workspace on this device belongs to someone else, so it was hidden. Ask its owner for an invite link.' : refused + ' workspaces on this device belong to someone else, so they were hidden.', 'error');
-    if (!findWorkspace(settings.workspaceKey) && settings.workspaces.length) {
-      // switchWorkspace keeps this device's copy saved under its old key.
-      await switchWorkspace(settings.workspaces[0].key);
+    // Every device opens the workspace this person last worked in.
+    const target = (!stay && findWorkspace(account.current)) || findWorkspace(settings.workspaceKey) || settings.workspaces[0];
+    if (target && target.role && server.length > 1 && !account.currentChosen) {
+      account.currentChosen = true;
+      apiJson('/api/workspaces/open?key=' + encodeURIComponent(target.key), { body: {} });
     }
+    if (target && target.key !== settings.workspaceKey) {
+      const moved = hasLocalContent() && findWorkspace(settings.workspaceKey);
+      // switchWorkspace keeps this device's copy saved under its old key.
+      await switchWorkspace(target.key, { follow: true });
+      if (moved) showToast('Opened "' + target.name + '", the workspace you use on your other devices.', 'success');
+    }
+  }
+
+  // Before sign-in existed, each device made a private workspace of its own.
+  function strayWorkspaces() {
+    const here = findWorkspace(settings.workspaceKey);
+    if (!accountMode() || !here || here.kind !== 'solo') return [];
+    return (settings.workspaces || []).filter((w) => w.key !== here.key && w.kind === 'solo' && w.role === 'owner' && !w.combined);
+  }
+
+  const COMBINE_ASKED_KEY = 'posterix_combine_asked';
+
+  async function offerCombine(asked) {
+    const strays = strayWorkspaces();
+    if (!strays.length) return;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(COMBINE_ASKED_KEY)) || []; } catch (e) { seen = []; }
+    if (!asked && strays.every((w) => seen.indexOf(w.key) !== -1)) return;
+    const found = [];
+    for (const w of strays) {
+      const r = await apiJson('/api/data?key=' + encodeURIComponent(w.key));
+      if (!r.ok) { if (asked) showToast(r.payload.error || 'Could not open the other workspace.', 'error'); return; }
+      const d = normalizeData(r.payload.data || {});
+      const parts = [[d.clients, 'client'], [d.leads, 'lead'], [d.drafts, 'draft'], [d.outbox, 'message'], [d.campaigns, 'campaign']]
+        .filter((p) => p[0].length).map((p) => p[0].length + ' ' + p[1] + (p[0].length === 1 ? '' : 's'));
+      if (parts.length) found.push({ w, text: parts.join(', ') });
+    }
+    if (!found.length) { if (asked) showToast('Your other private workspace is empty. There is nothing to bring in.', 'success'); return; }
+    const here = findWorkspace(settings.workspaceKey);
+    const yes = await PosterixUI.ask({
+      title: 'Bring your work together?',
+      text: 'You have more than one private workspace, so your devices could show different things. Copy everything into "' + here.name + '"?',
+      facts: found.map((f) => [f.w.name, f.text]),
+      note: 'Nothing is deleted. The other workspace stays as it is.',
+      yes: 'Bring it together', no: 'Not now'
+    });
+    try { localStorage.setItem(COMBINE_ASKED_KEY, JSON.stringify(seen.concat(strays.map((w) => w.key)))); } catch (e) { /* ignore */ }
+    if (!yes || here.key !== settings.workspaceKey) return;
+    await flushOtherWorkspaces();
+    await syncNow(true);
+    let added = 0;
+    for (const f of found) {
+      const r = await apiJson('/api/workspaces/combine?key=' + encodeURIComponent(here.key), { body: { from: f.w.key } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not bring it together. Nothing was lost.', 'error'); return; }
+      f.w.combined = true;
+      added += Number(r.payload.added) || 0;
+    }
+    saveSettings();
+    await syncNow(false);
+    renderWorkspaces();
+    showToast('Done. ' + added + (added === 1 ? ' item was' : ' items were') + ' added to "' + here.name + '".', 'success');
   }
 
   function inviteCodeFrom(text) {
@@ -10580,8 +11337,62 @@ button.guide-row { cursor: pointer; }
       '</li>').join('');
   }
 
+  function openLiveApp() { location.href = LIVE_URL; }
+
+  // Anything at all saved in this copy, in any of its workspaces.
+  function savedInThisCopy() {
+    const holds = (d) => !!d && (MERGE_COLLECTIONS.some((name) => Array.isArray(d[name]) && d[name].length > 0) || !!d.promptNotes || !!d.voicePosts);
+    try {
+      return holds(data) || Object.keys(localStorage).some((k) => k.indexOf(WORKSPACE_DATA_PREFIX) === 0 && holds(JSON.parse(localStorage.getItem(k))));
+    } catch (e) { return true; }
+  }
+
+  // Someone opening an old home screen icon goes straight to the real app,
+  // unless this copy holds work that exists nowhere else.
+  async function warnOldCopy() {
+    if (!savedInThisCopy()) { location.replace(LIVE_URL); return; }
+    const go = await PosterixUI.ask({
+      title: 'This is an old copy of Posterix',
+      text: 'It cannot sign in, and nothing you do here reaches your other devices. Open the real Posterix, sign in, then add that one to your home screen.',
+      note: 'You have work saved in this copy. To bring it along, choose Stay here, use Save a backup in Accounts, then Restore a backup in the real Posterix.',
+      yes: 'Open Posterix', no: 'Stay here'
+    });
+    if (go) openLiveApp();
+  }
+
+  // Signs in from the profile card, whatever kept the sign-in screen away.
+  function signInFromProfile() {
+    if (OLD_COPY) openLiveApp();
+    else if (connecting) connectAgain();
+    else showAuthGate('', '');
+  }
+
+  function renderProfile() {
+    const text = document.getElementById('profileText');
+    const btn = document.getElementById('profileSignInBtn');
+    const facts = document.getElementById('profileFacts');
+    if (!text || !btn || !facts) return;
+    const on = accountMode();
+    const canSignIn = OLD_COPY || connecting || (account.required && !on);
+    btn.hidden = !canSignIn;
+    btn.textContent = OLD_COPY ? 'Open the real Posterix' : connecting ? 'Try again' : 'Sign in';
+    text.textContent = on ? 'Sign in with this same email on your phone and laptop to see the same work.'
+      : OLD_COPY ? 'This is an old copy of Posterix that cannot sign in. Your work is in the real one.'
+      : connecting ? 'Posterix cannot reach your account right now. Changes stay on this device until it does.'
+      : canSignIn ? 'You are not signed in, so your work stays on this device.'
+      : 'Sign-in is not set up on this copy of Posterix. Your workspace key keeps devices in step.';
+    facts.hidden = !on;
+    if (!on) return;
+    const w = findWorkspace(settings.workspaceKey);
+    const count = (list, one) => list.length + ' ' + one + (list.length === 1 ? '' : 's');
+    document.getElementById('profileWorkspace').textContent = w ? workspaceLabel(w) : '';
+    document.getElementById('profileItems').textContent = [count(data.clients, 'client'), count(data.leads, 'lead'), count(data.drafts, 'draft'), count(data.outbox, 'message')].join(', ');
+    document.getElementById('profileSaved').textContent = savedLine();
+  }
+
   function renderAccount() {
     const on = accountMode();
+    renderProfile();
     const bar = document.getElementById('accountBar');
     const legacy = document.getElementById('legacySyncFields');
     const hint = document.getElementById('legacySyncHint');
@@ -10617,9 +11428,58 @@ button.guide-row { cursor: pointer; }
     copyText(r.payload.link, 'Invite link copied. Whoever opens it and signs in joins this workspace.');
   }
 
+  // Claude, ChatGPT and other AI apps this person connected (lib/oauth.js, lib/mcp.js).
+  function showAiApps(r) {
+    const card = document.getElementById('aiAppsCard');
+    const list = document.getElementById('aiAppsList');
+    const pill = document.getElementById('aiAppsPill');
+    const url = document.getElementById('aiAppsUrl');
+    if (!card || !list) return;
+    card.hidden = !r.ok;
+    if (!r.ok) return;
+    const apps = r.payload.connections || [];
+    if (url) url.value = r.payload.address || '';
+    if (pill) {
+      pill.textContent = apps.length ? 'Connected' : 'Not connected';
+      pill.classList.toggle('on', apps.length > 0);
+    }
+    const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    list.hidden = !apps.length;
+    list.innerHTML = apps.map((c) =>
+      `<li><span class="member-name">${escapeHtml(c.app)} \u00b7 ${escapeHtml(c.workspace)}</span>` +
+      `<span class="member-role">${c.lastUsedAt ? 'Last used ' + escapeHtml(day(c.lastUsedAt)) : 'Not used yet'}</span>` +
+      `<button class="btn btn-ghost" type="button" data-disconnect-ai="${escapeHtml(c.id)}" data-ai-label="${escapeHtml(c.app)}">Disconnect</button></li>`).join('');
+  }
+
+  async function refreshAiApps() {
+    if (accountMode()) showAiApps(await apiJson('/api/oauth-connections'));
+  }
+
+  function initAiApps() {
+    const copy = document.getElementById('copyAiAppsUrlBtn');
+    const list = document.getElementById('aiAppsList');
+    if (copy) copy.addEventListener('click', () => copyText(document.getElementById('aiAppsUrl').value, 'Address copied. Paste it into Claude or ChatGPT.'));
+    if (list) list.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-disconnect-ai]');
+      if (!btn) return;
+      if (!(await PosterixUI.ask({ title: 'Disconnect ' + btn.dataset.aiLabel + '?', text: 'It can no longer see or add anything in this workspace. What it already added stays.', yes: 'Disconnect', danger: true }))) return;
+      const r = await apiJson('/api/oauth-connections', { body: { disconnect: btn.dataset.disconnectAi } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not disconnect it.', 'error'); return; }
+      showAiApps(r);
+      showToast('Disconnected ' + btn.dataset.aiLabel + '.', 'success');
+    });
+    // Someone comes back here right after connecting in the other app.
+    window.addEventListener('focus', () => {
+      const panel = document.getElementById('tab-accounts');
+      if (panel && panel.classList.contains('active')) refreshAiApps();
+    });
+  }
+
   function initAccountUI() {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
     bind('signOutBtn', signOut);
+    bind('profileSignInBtn', signInFromProfile);
+    bind('combineWorkspacesBtn', () => offerCombine(true));
     bind('resetInviteBtn', async () => {
       if (!(await PosterixUI.ask({ title: 'Reset the invite link?', text: 'The old link stops working. People already in the workspace stay.', yes: 'Reset link' }))) return;
       const r = await apiJson('/api/workspaces/invite?key=' + encodeURIComponent(settings.workspaceKey), { body: { reset: true } });
@@ -10642,11 +11502,30 @@ button.guide-row { cursor: pointer; }
   async function startApp() {
     initAuthGate();
     initAccountUI();
-    const signin = handleSignInReturn();
+    initAiApps();
+    if (OLD_COPY) warnOldCopy();
+    await connect(handleSignInReturn());
+  }
+
+  // Runs until Posterix gets through. Without an answer we cannot tell whether
+  // this person is signed in, so say that instead of opening as if all is well.
+  async function connect(signin) {
+    clearTimeout(connectTimer);
     if (getSyncBase()) {
       await detectBackend();
       if (backendAvailable) await loadAccount();
     }
+    connecting = !OLD_COPY && !!getSyncBase() && (backendDown || !!account.failed);
+    if (connecting) {
+      setSyncMeta('Not connected to your account. Trying again.', 'error');
+      renderWhoLine();
+      renderAccount();
+      scheduleSidebar();
+      connectAgain = () => { if (connecting) { connectAgain = () => {}; connect(signin); } };
+      connectTimer = setTimeout(() => connectAgain(), 5000);
+      return;
+    }
+    renderWhoLine();
     if (account.required && !account.user) {
       showAuthGate(SIGNIN_MESSAGES[signin] || '', SIGNIN_MESSAGES[signin] ? 'error' : '');
       return;
@@ -10657,9 +11536,13 @@ button.guide-row { cursor: pointer; }
       if (signin === 'ok') showToast('Signed in as ' + account.user.email + '.', 'success');
     }
     renderAccount();
+    renderToday();
+    refreshAiApps();
     await startSyncLoop();
     afterSyncStart();
     if (account.user) await handleJoinLink();
+    flushOtherWorkspaces();
+    offerCombine(false);
   }
 
   // --------------------------------------------------
@@ -10731,6 +11614,10 @@ button.guide-row { cursor: pointer; }
       data = normalizeData(data);
     }
     const newEntry = findWorkspace(key);
+    if (accountMode() && !opts.follow) {
+      account.current = key;
+      apiJson('/api/workspaces/open?key=' + encodeURIComponent(key), { body: {} }); // so other devices open it too
+    }
     settings.workspaceKey = key;
     saveSettings();
     setPendingPush(!!carried || !!(newEntry && newEntry.pending));
@@ -10865,9 +11752,12 @@ button.guide-row { cursor: pointer; }
         '<option value="__new">+ New team workspace</option>' +
         '<option value="__join">+ Join a team</option>';
       select.value = settings.workspaceKey;
+      select.dataset.pkLabel = accountMode() ? 'Workspaces for ' + account.user.email : 'Workspace';
     }
     const nameEl = document.getElementById('currentWorkspaceName');
     if (nameEl && current) nameEl.textContent = workspaceLabel(current);
+    const combineBtn = document.getElementById('combineWorkspacesBtn');
+    if (combineBtn) combineBtn.hidden = !strayWorkspaces().length;
     const leaveBtn = document.getElementById('leaveWorkspaceBtn');
     if (leaveBtn) leaveBtn.textContent = accountMode() ? (current && current.kind === 'team' && current.role !== 'owner' ? 'Leave workspace' : 'Remove from my account') : 'Remove from this device';
     if (account.checked) renderAccount();
@@ -11369,8 +12259,16 @@ button.guide-row { cursor: pointer; }
     const recipient = String(item.recipient || '');
     if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
     if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-    if (isEmailChannel(channel)) return getEmailLinks(item).mailto;
+    if (isEmailChannel(channel)) return getEmailLinks(item)[emailOpensGmail() ? 'gmail' : 'mailto'];
     return '';
+  }
+
+  // On a computer, email opens as a Gmail draft in the browser: a mailto link goes
+  // to whatever the system picked (Outlook on Windows). Phones and tablets keep
+  // the mail app, because Gmail's website there can drop the filled-in draft.
+  function emailOpensGmail() {
+    const ua = navigator.userAgent || '';
+    return !(/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
   }
 
   // Links that open a ready-to-send email (to, subject and body filled in).
@@ -11500,8 +12398,10 @@ button.guide-row { cursor: pointer; }
     const destination = getOutboxDestination(item);
     if (isEmailChannel(item.channel)) {
       if (destination) {
-        openMailApp(destination);
-        showToast('Opening your mail app with the email filled in. Send it there, then come back and mark it sent.', 'success');
+        const gmail = emailOpensGmail();
+        if (gmail) window.open(destination, '_blank', 'noopener');
+        else openMailApp(destination);
+        showToast(`Opening ${gmail ? 'Gmail' : 'your mail app'} with the email filled in. Send it there, then come back and mark it sent.`, 'success');
       } else {
         showToast('This email has no valid address. Edit it and add one.', 'error');
       }
@@ -11695,9 +12595,9 @@ button.guide-row { cursor: pointer; }
     if (email && item.status !== 'sent') {
       const links = getEmailLinks(item);
       openLink = links.mailto
-        ? `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
-          + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+        ? `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Open in Gmail</a>`
           + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+          + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Mail app</a>`
         : '';
     } else if (destination && item.status !== 'sent') {
       openLink = `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
@@ -12736,7 +13636,7 @@ button.guide-row { cursor: pointer; }
     set('greetTitle', review || due ? 'Your pipeline is moving' : (sentWeek ? 'Nice work this week' : "Here's your day"));
     set('greetSub', bits.length ? bits.join(' · ') : 'Nothing is waiting on you right now.');
     // Ring: setup progress until setup is done, then reply rate (last 30 days)
-    const steps = [data.clients.length > 0, data.accounts.length > 0, outbox.length > 0].filter(Boolean).length;
+    const steps = START_STEPS.filter((x) => x.done()).length;
     let pct, label;
     if (steps < 3) { pct = Math.round((steps / 3) * 100); label = 'set up'; }
     else {
@@ -12984,8 +13884,10 @@ button.guide-row { cursor: pointer; }
           <button class="sb-plan-btn" type="button" id="sbInviteBtn">Invite</button></div>
       </div>
       <div class="sb-user">
-        <span class="sb-user-avatar" id="sbUserAvatar">Y</span>
-        <span class="sb-user-text"><strong id="sbUserName">You</strong><small id="sbUserSub">On this device</small></span>
+        <button class="sb-user-open" type="button" id="sbUserBtn" title="Your profile">
+          <span class="sb-user-avatar" id="sbUserAvatar">Y</span>
+          <span class="sb-user-text"><strong id="sbUserName">You</strong><small id="sbUserSub">On this device</small></span>
+        </button>
         <button class="sb-icon-btn sb-theme" type="button" data-theme-toggle aria-label="Light or dark" title="Light or dark">${SB_ICON.moon}${SB_ICON.sun}</button>
       </div>
       <p class="sb-credit">Posterix from Subaru Labs · <a href="privacy.html">Privacy</a></p>`;
@@ -13080,6 +13982,12 @@ button.guide-row { cursor: pointer; }
     document.getElementById('sbCloseBtn').addEventListener('click', () => setDrawer(false));
     if (openBtn) openBtn.addEventListener('click', () => setDrawer(!root.classList.contains('sb-menu-open')));
     if (scrim) scrim.addEventListener('click', () => setDrawer(false));
+    document.getElementById('sbUserBtn').addEventListener('click', () => {
+      if (initTabs.activate) initTabs.activate('accounts');
+      if (isDrawer()) setDrawer(false);
+      const card = document.getElementById('profileCard');
+      window.setTimeout(() => { window.scrollTo({ top: 0 }); card.focus({ preventScroll: true }); }, 0);
+    });
     document.getElementById('sbInviteBtn').addEventListener('click', () => {
       if (initTabs.activate) initTabs.activate('accounts');
       if (isDrawer()) setDrawer(false);
@@ -13278,7 +14186,7 @@ button.guide-row { cursor: pointer; }
     const client = getActiveClient();
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setText('sbWsName', wsName);
-    setText('sbWsSub', client ? 'Working as ' + client.name : 'No client selected');
+    setText('sbWsSub', client ? 'Working as ' + client.name : (account.user ? account.user.email : 'No client selected'));
     setText('sbWsAvatar', initialsFrom(wsName).slice(0, 1) || 'M');
 
     const members = Math.max(1, Number(ws && ws.memberCount) || 1);
@@ -13296,7 +14204,7 @@ button.guide-row { cursor: pointer; }
 
     const user = account.user;
     setText('sbUserName', user ? (user.name || user.email.split('@')[0]) : 'You');
-    setText('sbUserSub', user ? user.email : 'Saved on this device');
+    setText('sbUserSub', user ? user.email : connecting ? 'Not connected to your account' : OLD_COPY ? 'Old copy. Tap to fix' : account.required ? 'Tap to sign in' : 'Saved on this device');
     const av = document.getElementById('sbUserAvatar');
     if (av) {
       if (user && user.picture) av.innerHTML = '<img alt="" referrerpolicy="no-referrer" src="' + escapeHtml(user.picture) + '">';
@@ -13604,7 +14512,9 @@ button.guide-row { cursor: pointer; }
     if (big) {
       big.classList.toggle('is-clear', !items.length);
       if (items.length) animateCount(document.getElementById('greetCount'), items.length);
-      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : 'All clear';
+      const starting = startShowing().step; // still on the first steps: greet, don't report
+      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : starting ? 'Welcome' : 'All clear';
+      if (starting && !items.length) document.getElementById('greetSub').textContent = 'Three short steps and you are working.';
       document.getElementById('greetReviewBtn').hidden = !items.length;
     }
 
@@ -14144,6 +15054,7 @@ button.guide-row { cursor: pointer; }
         else if (event.target.closest('.need.is-top')) openClearDay({ key: event.target.closest('.need').getAttribute('data-need') });
       });
     }
+    initStart();
     document.querySelectorAll('[data-clear-day]').forEach((b) => b.addEventListener('click', () => openClearDay()));
     document.getElementById('prepSwitch')?.addEventListener('click', () => {
       if (!prepState.on) showToast(prepPrivacyText());
@@ -14205,12 +15116,6 @@ button.guide-row { cursor: pointer; }
     const approvedCountEl = document.getElementById('todayApprovedCount');
     const leadCountEl = document.getElementById('todayLeadCount');
     const accountBox = document.getElementById('todayAccountStatus');
-    const setupClient = document.getElementById('setupClientItem');
-    const setupAccount = document.getElementById('setupAccountItem');
-    const setupOutbox = document.getElementById('setupOutboxItem');
-    const setupFill = document.getElementById('setupProgressFill');
-    const setupLabel = document.getElementById('setupProgressLabel');
-    const setupBar = document.getElementById('setupProgressBar');
     const now = new Date();
 
     const reviewCount = data.drafts.filter((draft) => draft.status === 'review').length
@@ -14251,20 +15156,301 @@ button.guide-row { cursor: pointer; }
       wireGoTabButtons(accountBox);
     }
 
-    if (setupClient) setupClient.classList.toggle('done', data.clients.length > 0);
-    if (setupAccount) setupAccount.classList.toggle('done', data.accounts.length > 0);
-    if (setupOutbox) setupOutbox.classList.toggle('done', data.outbox.length > 0);
-
-    const stepsDone = [data.clients.length > 0, data.accounts.length > 0, data.outbox.length > 0].filter(Boolean).length;
-    if (setupFill) setupFill.style.width = Math.round((stepsDone / 3) * 100) + '%';
-    if (setupLabel) setupLabel.textContent = stepsDone + ' of 3';
-    if (setupBar) {
-      setupBar.setAttribute('aria-valuenow', String(stepsDone));
-      setupBar.classList.toggle('is-complete', stepsDone === 3);
-    }
     renderConsole(true);
     renderNeedsYou();
     renderSidebar();
+    renderStart();
+  }
+
+  // --------------------------------------------------
+  // Start here: three steps on Today until the first DM is out.
+  // What is done comes from the workspace itself, so it is right on every device.
+  // --------------------------------------------------
+  const START_KEY = 'posterix_start';
+  const startNextDm = () => {
+    for (const list of data.leadLists || []) {
+      const q = buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO());
+      if (q.queue.length) return { list, lead: q.queue[0], count: q.queue.length };
+    }
+    return null;
+  };
+  const START_STEPS = [
+    { id: 'client', name: 'Add your first client', done: () => data.clients.length > 0, note: () => (getActiveClient() || data.clients[0]).name },
+    { id: 'leads', name: 'Bring in your leads', done: () => data.leads.length > 0, note: () => `${data.leads.length} ${data.leads.length === 1 ? 'person' : 'people'}` },
+    { id: 'dm', name: 'Send your first DM', done: () => (data.outbox || []).some((m) => m.status === 'sent'), note: () => 'Sent' }
+  ];
+  let startHtml = '';
+  let startAddOne = false;
+
+  // Only what was skipped or put away is remembered, per workspace and on this device.
+  function startState(patch) {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(START_KEY)) || {}; } catch (_) { all = {}; }
+    const key = settings.workspaceKey || 'local';
+    const mine = Object.assign({ skipped: [], hidden: false, begun: false }, all[key], patch);
+    if (patch) { all[key] = mine; try { localStorage.setItem(START_KEY, JSON.stringify(all)); } catch (_) { /* ignore */ } }
+    return mine;
+  }
+  const startFinished = () => START_STEPS.every((x) => x.done());
+
+  function startShowing() {
+    const st = startState();
+    const next = START_STEPS.find((x) => !x.done() && !st.skipped.includes(x.id));
+    // Someone who was already up and running never sees the closing card.
+    const show = !st.hidden && (!!next || st.begun);
+    return { show, step: show ? next : undefined };
+  }
+
+  function startStepBody(id) {
+    if (id === 'client') {
+      return `<p>A client is anyone you post or send messages for. Working for yourself? Use your own name.</p>
+        <form class="start-row" data-start-form="client"><input class="input" name="name" type="text" maxlength="80" autocomplete="off" aria-label="Client name" placeholder="Client name" required><button class="btn btn-primary" type="submit">Add client</button></form>`;
+    }
+    const skip = '<button class="btn btn-ghost" type="button" data-start="skip">Skip for now</button>';
+    if (id === 'leads') {
+      return `<p>Leads are the people you want to reach. Have them in Google Sheets or Excel? Import them all at once. You check everything before it is saved.</p>
+        <div class="start-row"><button class="btn btn-primary" type="button" data-start="import">Import a sheet</button><button class="btn btn-secondary" type="button" data-start="one" aria-expanded="${startAddOne}">Add one person</button>${skip}</div>
+        ${startAddOne ? `<form class="start-form" data-start-form="lead">
+          <div class="form-grid">
+            <div class="field"><label for="startLeadName">Their name</label><input class="input" id="startLeadName" name="name" type="text" maxlength="80" autocomplete="off" required></div>
+            <div class="field"><label for="startLeadPlatform">Where to message them</label><select class="select" id="startLeadPlatform" name="platform"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>TikTok</option></select></div>
+            <div class="field"><label for="startLeadHandle">Their handle</label><input class="input" id="startLeadHandle" name="handle" type="text" maxlength="80" autocomplete="off" placeholder="@name"></div>
+          </div>
+          <div class="field"><label for="startLeadDm">What you want to say</label><textarea class="textarea" id="startLeadDm" name="dm" rows="3" maxlength="2000" placeholder="You can change this before you send it"></textarea></div>
+          <div class="start-row"><button class="btn btn-primary" type="submit">Add person</button></div>
+        </form>` : ''}`;
+    }
+    const next = startNextDm();
+    if (!next) {
+      return `<p>Nobody is waiting for a DM yet. Import a sheet with a DM column, or open a lead and put them in a list.</p>
+        <div class="start-row"><button class="btn btn-primary" type="button" data-start="import">Import a sheet</button><button class="btn btn-secondary" type="button" data-start="outreach">Open Outreach</button>${skip}</div>`;
+    }
+    return `<p>${next.count === 1 ? `${escapeHtml(next.lead.name || 'Your first person')} is ready.` : `${next.count} people are ready today, starting with ${escapeHtml(next.lead.name || 'the first one')}.`} Copy the message, paste it in the app and send it yourself, then press Mark sent. Posterix never sends DMs for you.</p>
+      <div class="start-row"><button class="btn btn-primary" type="button" data-start="dms">Open today's DMs</button>${skip}</div>`;
+  }
+
+  function startDoneHtml() {
+    const client = getActiveClient() || data.clients[0];
+    const apps = document.getElementById('aiAppsCard');
+    const row = (act, title, text) => `<button class="guide-row" type="button" data-start="${act}"><span class="guide-row-t">${escapeHtml(title)}<small>${escapeHtml(text)}</small></span>${GUIDE_ICON.go}</button>`;
+    return `<div class="start-next">
+      ${client ? row('share', `Share a page with ${client.name}`, 'A private link where they approve posts and see results') : ''}
+      ${row('post', 'Write a post', 'Turn rough notes into drafts')}
+      ${row('clear', 'Clear your day', 'Everything that needs your yes, one card at a time')}
+      ${apps && !apps.hidden ? row('apps', 'Connect Claude or ChatGPT', 'Let it add leads and message drafts for you') : ''}
+    </div>`;
+  }
+
+  // An empty workspace may just be the wrong account: say which one this is.
+  function renderWhoLine() {
+    const el = document.getElementById('whoLine');
+    if (!el) return;
+    const empty = !(data.leads.length || data.drafts.length || data.outbox.length || data.campaigns.length);
+    el.hidden = !OLD_COPY && !connecting && !(account.user && empty);
+    const state = OLD_COPY ? 'old' : connecting ? 'connecting' : account.user ? account.user.email : '';
+    if (el.hidden || el.dataset.state === state) return;
+    el.dataset.state = state;
+    if (OLD_COPY) {
+      el.innerHTML = '<strong>This is an old copy of Posterix.</strong> It cannot sign in or reach your other devices. <button type="button" id="whoLiveBtn">Open the real Posterix</button>';
+      document.getElementById('whoLiveBtn').addEventListener('click', openLiveApp);
+      return;
+    }
+    if (connecting) {
+      el.innerHTML = '<strong>Not connected to your account.</strong> You may not see your latest work, and changes stay on this device until Posterix connects. <button type="button" id="whoRetryBtn">Try now</button>';
+      document.getElementById('whoRetryBtn').addEventListener('click', () => connectAgain());
+      return;
+    }
+    el.innerHTML = `Signed in as <strong>${escapeHtml(account.user.email)}</strong>. Work missing? Check that your other device shows this same email. <button type="button" id="whoSwitchBtn">Use another account</button>`;
+    document.getElementById('whoSwitchBtn').addEventListener('click', signOut);
+  }
+
+  function renderStart() {
+    renderWhoLine();
+    const card = document.getElementById('startCard');
+    if (!card) return;
+    const st = startState();
+    const { show, step: now } = startShowing();
+    const fresh = show && !!now && !['leads', 'drafts', 'outbox', 'campaigns', 'accounts', 'clientMessages'].some((k) => (data[k] || []).length);
+    document.documentElement.classList.toggle('is-fresh', fresh);
+    document.documentElement.classList.toggle('is-starting', show && !!now);
+    card.hidden = !show;
+    if (!show) { card.innerHTML = startHtml = ''; return; }
+    const html = `<div class="start-side"><h3>${now ? 'Start here' : "You're set up"}</h3><p>${now ? 'Three short steps. Do the one that is open and the next one follows.' : 'Pick what to do next. All of it is in the menu too.'}</p>
+        <div class="start-bar" aria-hidden="true">${START_STEPS.map((x) => `<i class="${x.done() ? 'is-done' : ''}"></i>`).join('')}</div>
+        ${now ? `<button class="how-btn start-tour" type="button" data-how="today">${HOW_ICON}Show me around first</button>` : ''}
+        <button class="start-hide" type="button" data-start="hide">${now ? 'Hide this' : 'Close'}</button></div>
+      ${now ? `<ol class="start-steps">${START_STEPS.map((x, i) => {
+        const done = x.done();
+        const skipped = !done && st.skipped.includes(x.id);
+        return `<li class="start-step ${done ? 'is-done' : x === now ? 'is-now' : ''}" ${x === now ? 'aria-current="step"' : ''}><span class="start-num" aria-hidden="true">${done ? GUIDE_ICON.tick : i + 1}</span><span class="start-name">${x.name}${done ? `<small>${escapeHtml(x.note())}</small>` : skipped ? '<small>Skipped</small>' : ''}</span>${x === now ? `<div class="start-body">${startStepBody(x.id)}</div>` : ''}</li>`;
+      }).join('')}</ol>` : startDoneHtml()}`;
+    if (html === startHtml) return; // keeps what is being typed when a sync redraws Today
+    startHtml = html;
+    card.innerHTML = html;
+  }
+
+  function startAddClient(name) {
+    const now = new Date().toISOString();
+    const client = { id: uid(), name, clientType: '', platform: '', goal: '', tone: '', voiceProfile: '', createdAt: now, updatedAt: now };
+    data.clients.push(client);
+    selectedClientId = client.id;
+    if (!data.activeClientId) data.activeClientId = client.id;
+    saveData();
+    renderClients();
+  }
+
+  function startAddLead(form) {
+    const now = new Date().toISOString();
+    const val = (k) => String(form.get(k) || '').trim();
+    let list = data.leadLists[0];
+    if (!list) {
+      list = normalizeLeadList({ id: uid(), name: 'My first list', createdAt: now, updatedAt: now });
+      data.leadLists.push(list);
+    }
+    const lead = normalizeLead({ id: uid(), name: val('name'), platform: val('platform'), handle: val('handle'), dmDraft: val('dm'), stage: 'new', listId: list.id, createdAt: now, updatedAt: now });
+    data.leads.push(lead);
+    selectedListId = list.id;
+    selectedLeadId = lead.id;
+    startAddOne = false;
+    saveData();
+    renderOutreach();
+  }
+
+  // Opens the start card again, from Guide me.
+  function reopenStart() {
+    startState({ hidden: false, skipped: [], begun: true });
+    renderToday();
+    guideGo('today', '#startCard');
+  }
+
+  // --------------------------------------------------
+  // "How this works": each page has a guided practice copy of itself. It runs in a frame
+  // with made-up people and its own empty storage and network (see the first script in
+  // <head>, and tour.js), so nothing done there can reach this workspace.
+  // --------------------------------------------------
+  const TOURS_KEY = 'posterix_tours';
+  const HOW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.8v6.4l5-3.2z"/></svg>';
+  let practiceBox = null;
+
+  function toursSeen(page) {
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(TOURS_KEY)) || {}; } catch (_) { seen = {}; }
+    if (page) { seen[page] = true; try { localStorage.setItem(TOURS_KEY, JSON.stringify(seen)); } catch (_) { /* ignore */ } }
+    return seen;
+  }
+  function markToured() {
+    const seen = toursSeen();
+    document.querySelectorAll('.how-btn[data-how]').forEach((b) => b.classList.toggle('is-new', !seen[b.dataset.how]));
+  }
+
+  function openPractice(page) {
+    if (window.PosterixPractice) { window.PosterixPractice.open(page); return; }
+    if (practiceBox) return;
+    const back = document.activeElement;
+    const box = document.createElement('dialog');
+    box.className = 'practice';
+    box.setAttribute('aria-label', 'Practice copy of Posterix');
+    box.innerHTML = `<div class="practice-bar"><p><strong>Practice.</strong> Made-up people. <span class="is-long">Nothing you do here is saved or sent.</span></p><button class="practice-x" type="button">Close</button></div>
+      <iframe title="Practice copy of Posterix" sandbox="allow-scripts allow-same-origin allow-forms" src="./posterix.html?practice=${encodeURIComponent(page)}"></iframe>`;
+    document.body.appendChild(box);
+    const frame = box.querySelector('iframe');
+    let ready = false;
+    let last = page;
+    const slow = window.setTimeout(() => {
+      if (ready) return;
+      close();
+      showToast('The practice page did not open. Check your connection and try again.', 'error');
+    }, 15000);
+    function close(goTo) {
+      if (practiceBox !== box) return;
+      practiceBox = null;
+      window.clearTimeout(slow);
+      window.removeEventListener('message', heard);
+      if (box.open) box.close();
+      box.remove();
+      markToured();
+      if (goTo) {
+        if (initTabs.activate) initTabs.activate(goTo);
+      } else if (back && back.isConnected) back.focus({ preventScroll: true });
+    }
+    function heard(e) {
+      if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.posterix !== 'tour') return;
+      const at = document.querySelector('.tab[data-tab="' + CSS.escape(String(e.data.page)) + '"]') ? e.data.page : last;
+      last = at;
+      if (e.data.type === 'ready') { ready = true; frame.focus(); }
+      if (e.data.type === 'done') toursSeen(at);
+      if (e.data.type === 'exit') close();
+      if (e.data.type === 'use') close(at);
+    }
+    window.addEventListener('message', heard);
+    box.querySelector('.practice-x').addEventListener('click', () => close());
+    box.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    practiceBox = box;
+    if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+  }
+
+  function initPractice() {
+    const button = (page, more) => `<button class="how-btn ${more || ''}" type="button" data-how="${page}">${HOW_ICON}How this works</button>`;
+    document.querySelectorAll('.panel[data-panel] > .panel-header').forEach((head) => {
+      const title = head.querySelector('h2');
+      const row = document.createElement('div');
+      row.className = 'panel-title-row';
+      title.before(row);
+      row.append(title);
+      row.insertAdjacentHTML('beforeend', button(head.parentElement.dataset.panel));
+    });
+    // Phones hide the page title on Today, so its button sits on the greeting.
+    document.getElementById('greetSub').insertAdjacentHTML('afterend', button('today', 'how-today'));
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-how]');
+      if (b) openPractice(b.dataset.how);
+    });
+    markToured();
+  }
+
+  function initStart() {
+    const card = document.getElementById('startCard');
+    if (!card) return;
+    card.addEventListener('submit', (e) => {
+      const kind = e.target.getAttribute('data-start-form');
+      if (!kind) return;
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const name = String(form.get('name') || '').trim();
+      if (!name) { showToast('Type a name first.', 'error'); return; }
+      startState({ begun: true });
+      if (kind === 'client') startAddClient(name); else startAddLead(form);
+      showToast(`${name} added.`, 'success');
+      renderToday();
+      const next = card.querySelector('.start-body .btn-primary');
+      if (next) next.focus({ preventScroll: true });
+    });
+    card.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-start]');
+      if (!btn) return;
+      const act = btn.getAttribute('data-start');
+      if (act === 'hide') { startState({ hidden: true }); renderToday(); showToast('Hidden. Guide me brings it back.'); return; }
+      startState({ begun: true });
+      if (act === 'skip') {
+        const step = START_STEPS.find((x) => !x.done() && !startState().skipped.includes(x.id));
+        // No leads means nobody to message, so that step goes with it.
+        startState({ skipped: startState().skipped.concat(step.id === 'leads' ? ['leads', 'dm'] : step.id) });
+        renderToday();
+      } else if (act === 'one') {
+        startAddOne = !startAddOne;
+        renderStart();
+        if (startAddOne) document.getElementById('startLeadName').focus();
+      } else if (act === 'import') { initTabs.activate('outreach', { scroll: false }); openLeadImport(''); }
+      else if (act === 'outreach') initTabs.activate('outreach');
+      else if (act === 'dms') {
+        const next = startNextDm();
+        if (next) { selectedListId = next.list.id; listEditorDirtyId = ''; renderLeadLists(true); }
+        guideGo('outreach', '#dmQueue .dm-row');
+      } else if (act === 'share') guideGo('clients', '#shareClientBtn, #clientsList');
+      else if (act === 'post') guideGo('drafts', '#promptNotes');
+      else if (act === 'clear') openClearDay();
+      else if (act === 'apps') guideGo('accounts', '#aiAppsCard');
+    });
   }
 
   function renderAll() {
@@ -14901,9 +16087,7 @@ button.guide-row { cursor: pointer; }
           { label: light ? 'Dark mode' : 'Light mode', icon: iconOf('themeToggleBtn'), run: press('themeToggleBtn') },
           h.supported && { label: 'Touch feedback: ' + (h.on() ? 'on' : 'off'), hint: 'The small taps you feel under your finger', icon: PosterixUI.ICON.alert, run: () => { h.set(!h.on()); showToast(h.on() ? 'Touch feedback is on.' : 'Touch feedback is off.'); } },
           install && install.style.display !== 'none' && { label: 'Install app', icon: iconOf('installAppBtn'), run: press('installAppBtn') },
-          { label: 'Accounts and team', icon: iconOf('openAccountsBtn'), run: press('openAccountsBtn') },
-          { label: 'Import data', icon: iconOf('importBtn'), run: press('importBtn') },
-          { label: 'Export data', icon: iconOf('exportBtn'), run: press('exportBtn') }
+          { label: 'Accounts and team', icon: iconOf('openAccountsBtn'), run: press('openAccountsBtn') }
         ] });
       });
     }
@@ -15106,7 +16290,7 @@ button.guide-row { cursor: pointer; }
     'write-posts': { tab: 'drafts', sel: '#promptNotes', label: 'Build a prompt', how: 'Type rough notes, press Build prompt, copy it into any AI app, then paste the posts back under Paste results.', words: /\b(prompt|notes|write|writing|idea\w*|post|posts|tweet|caption)\b/i },
     'saved-drafts': { tab: 'drafts', sel: '#draftsList', label: 'Saved drafts', how: 'Keep, edit, skip, schedule or publish each draft here.', words: /\b(drafts?|publish\w*|schedul\w*)\b/i },
     'new-lead': { tab: 'outreach', sel: '#addLeadBtn', label: 'New lead', how: 'Press New lead, add their name and where to reach them, then save.', words: /\b(leads?|prospects?|person|contact)\b/i },
-    'upload-list': { tab: 'outreach', sel: '#listImportInput, #emptyAddLeadListBtn, #addLeadListBtn', label: 'Add a list of people', how: 'Make a list, then paste rows with a name and a handle or email. You can also upload the CSV file in this guide.', words: /\b(lists?|csv|spreadsheet|import|upload|file)\b/i },
+    'upload-list': { tab: 'outreach', sel: '#listImportInput, #leadImportBtn', label: 'Add a list of people', how: 'Press Import a sheet, then paste your rows or upload a CSV file. You check everything before it is saved.', words: /\b(lists?|csv|spreadsheet|import|upload|file)\b/i },
     'todays-dms': { tab: 'outreach', sel: '#dmQueue, #addLeadListBtn', label: "Today's DMs", how: "Today's opening messages are here. Copy one, send it yourself, then mark it sent.", words: /\b(dms?|openers?|queue)\b/i },
     'their-reply': { tab: 'outreach', sel: '#leadReplyInput, #addLeadBtn', label: 'Answer a reply', how: 'Open the lead, paste what they said, and get a suggested next message.', words: /\b(repl(y|ied|ies)|answered|said|responded)\b/i },
     'new-campaign': { tab: 'campaigns', sel: '#addCampaignBtn', label: 'New campaign', how: 'Press New campaign, choose clipping, UGC or paid ads, then fill in the brief and the pay.', words: /\b(campaigns?|clips?|clipping|ugc|ads?|brief)\b/i },
@@ -15278,8 +16462,8 @@ button.guide-row { cursor: pointer; }
         if (msg.status === 'sending') {
           return `<p>Did you send it? Once you say yes, I'll remind you if ${escapeHtml(name)} goes quiet.</p>${row(guideButton('sent', "Yes, it's sent"), guideButton('send', email ? 'Open it again' : 'Copy and open again', 'btn-ghost'))}`;
         }
-        if (email && gmailState.connected) return `${err}<p>It goes from ${escapeHtml(gmailState.email)}, and you confirm it first.</p>${row(guideButton('gmail', 'Send with Gmail'), guideButton('send', 'Use my mail app', 'btn-ghost'))}`;
-        if (email) return `${err}<p>This opens your mail app with everything filled in. Attach any file there, then press send.</p>${row(guideButton('send', 'Open the email'))}`;
+        if (email && gmailState.connected) return `${err}<p>It goes from ${escapeHtml(gmailState.email)}, and you confirm it first.</p>${row(guideButton('gmail', 'Send with Gmail'), guideButton('send', emailOpensGmail() ? 'Open it in Gmail myself' : 'Use my mail app', 'btn-ghost'))}`;
+        if (email) return `${err}<p>This opens ${emailOpensGmail() ? 'Gmail' : 'your mail app'} with everything filled in. Attach any file there, then press send.</p>${row(guideButton('send', 'Open the email'))}`;
         return `${err}<p>I'll copy the message and open ${escapeHtml(app)}. Paste it, add any photo or file there, and send it yourself.</p>${row(guideButton('send', channel === 'Other' ? 'Copy the message' : 'Copy and open ' + app))}`;
       }
       case 'wait':
@@ -15456,6 +16640,8 @@ button.guide-row { cursor: pointer; }
       ${guideArea('goal', '', guide.chat.some((c) => !c.goalId) ? 'Ask something else, or say what you need to do' : 'e.g. Book a call with Dana Okafor on Instagram. Or ask: what do I do on this screen?', 3).replace('<textarea', '<textarea aria-label="Say what you need to do, or ask a question"')}
       <div class="guide-actions">${guideButton('start', 'Guide me')}${guideButton('file', 'Upload a file', 'btn-ghost')}</div>
       ${kinds || `<div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>`}
+      <button class="guide-row" type="button" data-g="show"><span class="guide-row-t">Show me how this page works<small>Try it with made-up people first</small></span>${GUIDE_ICON.go}</button>
+      ${startFinished() ? '' : `<button class="guide-row" type="button" data-g="begin"><span class="guide-row-t">New here? Start with the basics<small>Add a client, bring in leads, send your first DM</small></span>${GUIDE_ICON.go}</button>`}
       ${aiState.checked && !aiState.configured ? '<p style="margin-top:14px">AI is off, so you get the built-in steps and ready-made messages.</p>' : ''}
       ${active.length ? `<h4>What you're working on</h4>${active.map(({ g, p }) => `
         <button class="guide-row" type="button" data-g="open" data-id="${escapeHtml(g.id)}"><span class="guide-pie ${p.waiting ? 'is-waiting' : ''}" style="--p:${Math.round(100 * Math.min(p.index, p.steps.length) / Math.max(1, p.steps.length))}" aria-hidden="true"></span>
@@ -15547,7 +16733,10 @@ button.guide-row { cursor: pointer; }
     if (initTabs.activate) initTabs.activate(tab);
     if (!selector) return;
     window.setTimeout(() => {
-      const el = [...document.querySelectorAll(selector)].find((x) => x.offsetParent !== null) || null;
+      const all = [...document.querySelectorAll(selector)];
+      const folded = all[0] && all[0].closest('details:not([open])');
+      if (folded && folded.offsetParent !== null) folded.open = true;
+      const el = all.find((x) => x.offsetParent !== null) || null;
       if (!el) return;
       el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       el.classList.add('guide-spot');
@@ -15651,34 +16840,15 @@ button.guide-row { cursor: pointer; }
 
   // Adds people from rows. Returns how many were new.
   function addGoalPeople(goal, text) {
-    const rows = parseLeadRows(text).filter((r) => r.handle || r.email);
+    const rows = planLeadImport(readLeadSheet(text), data.leads, data.outbox);
     if (!rows.length) { showToast('I need at least a name plus a handle or email on each row.', 'error'); return 0; }
-    const now = new Date().toISOString();
-    const known = new Map();
-    data.leads.forEach((l) => [l.email, l.handle].forEach((k) => { if (k) known.set(String(k).toLowerCase(), l); }));
-    const fresh = [];
-    let dupes = 0;
-    rows.forEach((row, i) => {
-      const keys = [row.email, row.handle].filter(Boolean).map((k) => k.toLowerCase());
-      if (keys.some((k) => known.has(k))) { dupes += 1; return; }
-      const stamp = new Date(Date.parse(now) + i).toISOString();
-      const lead = normalizeLead({ id: uid(), stage: 'new', ...row, name: row.name || row.handle || row.email, createdAt: stamp, updatedAt: stamp });
-      keys.forEach((k) => known.set(k, lead));
-      fresh.push(lead);
-    });
-    if (!fresh.length) { showToast('Everyone in that file is already in your pipeline.', 'error'); return 0; }
-    let list = data.leadLists.find((l) => l.id === goal.listId);
-    if (!list) {
-      list = normalizeLeadList({ id: uid(), name: 'List from ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), createdAt: now, updatedAt: now });
-      data.leadLists.push(list);
-    }
-    fresh.forEach((l) => { l.listId = list.id; });
-    data.leads.push(...fresh);
-    selectedListId = list.id;
-    touchGoal(goal, { listId: list.id });
+    if (!rows.some((r) => r.kind !== 'known')) { showToast('Everyone in that file is already in your pipeline.', 'error'); return 0; }
+    const done = saveLeadPlan(rows, goal.listId, 'List from ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+    if (done.list) touchGoal(goal, { listId: done.list.id });
     renderOutreach(); renderToday();
-    showToast(`Added ${fresh.length} ${fresh.length === 1 ? 'person' : 'people'}${dupes ? `, skipped ${dupes} already in your pipeline` : ''}.`, 'success');
-    return fresh.length;
+    const apart = done.added - done.queued;
+    showToast(`Added ${done.added} ${done.added === 1 ? 'person' : 'people'}${apart ? `, ${apart} of them outside the DM queue` : ''}${done.known ? `, skipped ${done.known} already in your pipeline` : ''}.`, 'success');
+    return done.added;
   }
 
   function addGoalDrafts(goal, posts) {
@@ -15702,7 +16872,7 @@ button.guide-row { cursor: pointer; }
     const isStats = table && Array.isArray(parseXExport(text)) && parseXExport(text).length > 0;
     const kind = isStats ? 'stats' : table ? 'list' : 'post';
     if (goal && goal.kind === 'stats' && !isStats) { showToast("That doesn't look like X's analytics file. It needs an Impressions column.", 'error'); return; }
-    if (kind === 'list' && !parseLeadRows(text).some((r) => r.handle || r.email)) { showToast('I need a column for names and one for handles or emails.', 'error'); return; }
+    if (kind === 'list' && !readLeadSheet(text).people.some((r) => r.handle || r.email)) { showToast('I need a column for names and one for handles or emails.', 'error'); return; }
     if (kind === 'post' && !text.trim()) { showToast('That file is empty.', 'error'); return; }
     if (!goal || goal.kind !== kind) goal = addGoal({ kind, title: { stats: 'Add my X numbers', list: 'Message my list', post: 'Post from my file' }[kind], steps: [] }, file.name);
     guide.goalId = goal.id;
@@ -15774,6 +16944,7 @@ button.guide-row { cursor: pointer; }
       await askGuide(text);
       return;
     }
+    if (act === 'show') { closeGuide(); openPractice(document.documentElement.dataset.tab || 'today'); return; }
     if (act === 'chat-go') { const p = GUIDE_PLACES[id]; if (p) guideGo(p.tab, p.sel); return; }
     if (act === 'chat-goal') { const c = guide.chat.find((x) => x.id === id); if (c && c.a) await startGuide(c.a.goal); return; }
     if (act === 'kind') { await startGuide(guide.pickKind, id); return; }
@@ -15783,6 +16954,7 @@ button.guide-row { cursor: pointer; }
       if (m) { markGoalReply(m); showToast('Good. The follow-up is off.', 'success'); redraw(); }
       return;
     }
+    if (act === 'begin') { if (guideEl('guidePanel').classList.contains('px-sheet')) PosterixUI.closeSheet(); reopenStart(); return; }
     if (act === 'needs-all') { guideGo('today', '#needsYou'); return; }
     if (act === 'need') {
       const n = needsYouItems().find((x) => x.key === id);
@@ -16079,6 +17251,7 @@ button.guide-row { cursor: pointer; }
   // Init
   // --------------------------------------------------
   function init() {
+    if (/[?&]practice=/.test(location.search) && !(window.PosterixPractice && window.PosterixPractice.ready)) return;
     try {
       loadData();
       initTabs();
@@ -16094,9 +17267,11 @@ button.guide-row { cursor: pointer; }
       initSender();
       initWorkspaces();
       initSyncUI();
+      initSyncMoments();
       initPWA();
       initSidebar();
       initNeedsYou();
+      initPractice();
       const seal = document.getElementById('cdSealMark');
       if (seal) seal.innerHTML = posterixMarkSvg();
       initTouchMenus();
@@ -16157,7 +17332,7 @@ button.guide-row { cursor: pointer; }
 </script>
   <script src="./results.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.PosterixPractice) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js').catch(function () { /* local file mode may block SW */ });
       });

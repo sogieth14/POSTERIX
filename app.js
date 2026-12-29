@@ -91,6 +91,7 @@
       website: str(l.website),
       signal: str(l.signal),
       detail: str(l.detail),
+      dmDraft: str(l.dmDraft),
       skippedAt: str(l.skippedAt),
       createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
       updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
@@ -325,6 +326,11 @@
         items = items.map(function (item, i) { return { item: item, i: i }; })
           .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
           .map(function (x) { return x.item; });
+      } else {
+        // Oldest first, so every device lists things in the same order.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(x.item.createdAt) - mergeTime(y.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
       }
       merged[name] = items;
     });
@@ -338,14 +344,14 @@
     return merged;
   }
 
-  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  // Same content, ignoring the order of items, per-device fields and timestamps of the whole workspace.
   function workspaceSignature(ws) {
     var w = ws || {};
     var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
     MERGE_COLLECTIONS.forEach(function (name) {
       out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
         return item && item.id + '@' + item.updatedAt;
-      });
+      }).sort();
     });
     out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
     return JSON.stringify(out);
@@ -2038,47 +2044,204 @@
   // --------------------------------------------------
   // BEGIN POSTERIX OUTREACH QUEUE (pure functions, checked by tests/outreach.test.mjs)
   var LEAD_CSV_COLUMNS = ['name', 'handle', 'platform', 'email', 'company', 'role', 'website', 'signal', 'detail'];
+  // Everything a sheet column can be read as. '' leaves the column out.
+  var LEAD_IMPORT_FIELDS = [
+    ['', 'Leave out'], ['name', 'Name'], ['company', 'Company'], ['handle', 'Handle or profile'], ['handle:X', 'X handle'], ['handle:Instagram', 'Instagram handle'],
+    ['handle:TikTok', 'TikTok handle'], ['handle:LinkedIn', 'LinkedIn profile'], ['socials', 'Other socials'], ['platform', 'Platform'], ['email', 'Email'],
+    ['dmDraft', 'DM text'], ['status', 'Status'], ['notes', 'Notes'], ['website', 'Website'], ['role', 'Role'], ['signal', 'Timing signal'], ['detail', 'Personal detail']
+  ];
 
-  function splitCsvLine(line, sep) {
-    var out = [];
-    var cur = '';
-    var quoted = false;
-    for (var i = 0; i < line.length; i += 1) {
-      var ch = line[i];
+  // Splits pasted cells or a CSV file into rows. Cells may hold line breaks.
+  function readTable(text) {
+    var s = String(text || '').replace(/^\uFEFF/, '');
+    var head = s.replace(/"(?:[^"]|"")*"/g, '').split(/\r?\n/).filter(function (l) { return /[\t,;]/.test(l); })[0] || '';
+    var sep = head.indexOf('\t') >= 0 ? '\t' : (head.split(';').length > head.split(',').length ? ';' : ',');
+    var rows = [], row = [], cell = '', quoted = false;
+    var endRow = function () {
+      row.push(cell.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = []; cell = '';
+    };
+    for (var i = 0; i < s.length; i += 1) {
+      var ch = s[i];
       if (quoted) {
-        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+        if (ch === '"' && s[i + 1] === '"') { cell += '"'; i += 1; }
         else if (ch === '"') quoted = false;
-        else cur += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === sep) { out.push(cur.trim()); cur = ''; }
-      else cur += ch;
+        else cell += ch;
+      } else if (ch === '"' && !cell.trim()) { quoted = true; cell = ''; }
+      else if (ch === sep) { row.push(cell.trim()); cell = ''; }
+      else if (ch === '\n') endRow();
+      else cell += ch;
     }
-    out.push(cur.trim());
+    endRow();
+    return rows;
+  }
+
+  // What a column heading most likely holds.
+  function leadColumnFor(heading) {
+    var h = String(heading || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    var squashed = h.replace(/ /g, '');
+    if (!h || /follow ?up|subject|source|listed|\bdate\b/.test(h)) return '';
+    if (/\bstatus\b/.test(h) || h === 'stage') return 'status';
+    if (/\be ?mail\b/.test(h)) return /^(public |contact |work |business )?e ?mail( address)?$/.test(h) ? 'email' : '';
+    if (/\b(dm|dms|message|opener|draft)\b/.test(h)) return 'dmDraft';
+    var network = h.match(/^(x|twitter|x twitter|instagram|ig|tiktok|linkedin)( (handle|username|profile|url|link|account))?$/);
+    if (network) return 'handle:' + ({ instagram: 'Instagram', ig: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn' }[network[1]] || 'X');
+    if (/\bsocials?\b/.test(h)) return 'socials';
+    if (/^(company|startup|brand|business|organi[sz]ation|project)( name)?$/.test(h)) return 'company';
+    if (LEAD_CSV_COLUMNS.indexOf(squashed) >= 0) return squashed;
+    return { fullname: 'name', firstname: 'name', contactname: 'name', leadname: 'name', username: 'handle', profile: 'handle', profilelink: 'handle', mail: 'email', title: 'role', jobtitle: 'role', site: 'website', url: 'website', channel: 'platform', network: 'platform', trigger: 'signal', raise: 'signal', funding: 'signal', hook: 'detail', whattheydo: 'detail', about: 'detail', description: 'detail', note: 'notes', notes: 'notes' }[squashed] || '';
+  }
+
+  var LEAD_BLANK = /^(none|not (found|checked|live|listed|available)|n\/?a|no|unknown|null|tbd|-+)\b/i;
+
+  function cleanLeadHandle(value) {
+    var v = String(value || '').trim();
+    if (!v || LEAD_BLANK.test(v)) return '';
+    var link = v.match(/(https?:\/\/)?((?:[\w-]+\.)+[a-z]{2,}\/[^\s,;)]+)/i);
+    if (link) return (link[1] || 'https://') + link[2];
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return v;
+    var at = v.match(/@[\w.-]+/);
+    if (at) return at[0].replace(/\.+$/, '');
+    return /\s/.test(v) ? '' : v;
+  }
+
+  // Finds "Instagram glowstudio, LinkedIn linkedin.com/company/glow" style mentions.
+  function placesInText(text) {
+    var out = [];
+    ['Instagram', 'TikTok', 'LinkedIn'].forEach(function (name) {
+      var m = String(text || '').match(new RegExp('\\b' + name + '\\b(?!\\.com)[: ]*([^,;\\s]*)', 'i'));
+      if (!m) return;
+      var word = /^(on|and|or|is|link|links|icon|icons|page|only|profile|account)$/i.test(m[1]) || !/^@?[\w./:-]+$/.test(m[1]) ? '' : cleanLeadHandle(m[1]);
+      // LinkedIn can still be searched by name; the others need a handle.
+      if (word || name === 'LinkedIn') out.push({ platform: name, handle: word });
+    });
     return out;
   }
 
-  // Turns pasted rows (CSV or tab-separated, from a sheet) into lead fields.
-  // A header row is used when it names known columns; otherwise columns are
-  // read in LEAD_CSV_COLUMNS order.
-  function parseLeadRows(text) {
-    var lines = String(text || '').split(/\r?\n/).filter(function (l) { return l.trim(); });
-    if (!lines.length) return [];
-    var sep = lines[0].indexOf('\t') >= 0 ? '\t' : ',';
-    var first = splitCsvLine(lines[0], sep).map(function (h) { return h.toLowerCase().replace(/[^a-z]/g, ''); });
-    var aliases = { fullname: 'name', firstname: 'name', username: 'handle', instagram: 'handle', twitter: 'handle', x: 'handle', emailaddress: 'email', mail: 'email', title: 'role', jobtitle: 'role', site: 'website', url: 'website', trigger: 'signal', hook: 'detail', note: 'detail', notes: 'detail' };
-    var mapped = first.map(function (h) { return LEAD_CSV_COLUMNS.indexOf(h) >= 0 ? h : (aliases[h] || ''); });
-    var hasHeader = mapped.filter(Boolean).length >= 2 || mapped[0] === 'name';
-    var columns = hasHeader ? mapped : LEAD_CSV_COLUMNS;
-    var rows = hasHeader ? lines.slice(1) : lines;
-    return rows.map(function (line) {
-      var cells = splitCsvLine(line, sep);
-      var lead = {};
-      columns.forEach(function (col, i) { if (col && cells[i]) lead[col] = cells[i]; });
-      if (!lead.email && lead.handle && /@[^\s@]+\.[^\s@]+$/.test(lead.handle) && lead.handle.indexOf('@') > 0) {
-        lead.email = lead.handle;
+  // Reads the sheet's own status wording. Anything unclear is never treated as unsent.
+  function leadStatusMeans(status) {
+    var s = String(status || '').toLowerCase().trim();
+    if (!s) return 'todo';
+    if (/\b(skip|skipped|unsubscribed|not interested)\b|\b(do not|don't) (contact|message|send|dm)\b/.test(s)) return 'skipped';
+    var dmSent = false, dmUnsent = false, sent = false, unsent = false;
+    s.split(/[.;\n]+/).forEach(function (sentence) {
+      var dm = false;
+      sentence.split(/,|\b(?:and|but)\b/).forEach(function (part) {
+        // "DM draft, not sent": the second half is still about the DM.
+        if (/\b(dms?|dmed|messaged?)\b|dm'd/.test(part)) dm = true;
+        else if (/\b(e-?mail(ed)?|follow-?ups?)\b/.test(part)) dm = false;
+        if (/\b(not|never|to be|isn't|wasn't|haven't)( yet| been)* (sent|contacted|messaged|emailed|dmed)\b|\bunsent\b/.test(part)) { if (dm) dmUnsent = true; else unsent = true; }
+        else if (/\b(sent|contacted|messaged|emailed|bounced|followed up|dmed)\b|dm'd/.test(part)) { sent = true; if (dm) dmSent = true; }
+      });
+    });
+    if (/^(won|signed|client)\b/.test(s)) return 'won';
+    if (/^(lost|closed)\b/.test(s)) return 'lost';
+    if (/^(replied|reply received|in conversation|responded)\b/.test(s)) return 'replied';
+    if (dmSent) return 'contacted';
+    if (dmUnsent) return 'todo';
+    if (sent) return 'contacted';
+    if (unsent) return 'todo';
+    return /^(draft|drafted|new|to ?do|to paste|to send|to contact|pending|queued|ready|lead)\b/.test(s) ? 'todo' : 'unclear';
+  }
+
+  // Turns pasted cells or a CSV file into people. A heading row is used when it
+  // names known columns; otherwise columns are read in LEAD_CSV_COLUMNS order.
+  // `chosen` replaces the guessed columns.
+  function readLeadSheet(text, chosen) {
+    var table = readTable(text);
+    // Skip a lone title line above the headings.
+    while (table.length > 1 && table[0].filter(Boolean).length === 1 && table[1].filter(Boolean).length > 2) table.shift();
+    if (!table.length) return { headings: null, columns: [], people: [] };
+    var guess = table[0].map(leadColumnFor);
+    var hasHeadings = guess.filter(Boolean).length >= 2 || guess[0] === 'name';
+    if (hasHeadings) ['email', 'dmDraft', 'status', 'name', 'company'].forEach(function (f) { // only the first of each counts
+      guess.forEach(function (g, i) { if (g === f && guess.indexOf(f) < i) guess[i] = ''; });
+    });
+    var columns = chosen || (hasHeadings ? guess : LEAD_CSV_COLUMNS);
+    var people = (hasHeadings ? table.slice(1) : table).map(function (cells) {
+      var lead = {}, places = [], socials = '';
+      columns.forEach(function (col, i) {
+        var v = cells[i];
+        if (!col || !v) return;
+        if (col === 'socials') socials += v + ', ';
+        else if (col.indexOf('handle') === 0) {
+          var h = cleanLeadHandle(v);
+          if (h) places.push({ platform: col.slice(7), handle: h });
+        } else if (col === 'email') {
+          var mail = v.match(/[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}/i);
+          if (mail) lead.email = mail[0];
+        } else if (col === 'notes' && lead.notes) lead.notes += '\n' + v;
+        else if ((col === 'website' || col === 'platform' || col === 'name') && LEAD_BLANK.test(v)) return;
+        else if (!lead[col]) lead[col] = v;
+      });
+      places = places.concat(placesInText(socials));
+      // A note like "DM on Instagram" decides between several profiles.
+      var hint = String(lead.notes || '').match(/\bdm (?:goes |them |sent )?(?:on|to|via) (x|instagram|tiktok|linkedin)\b/i);
+      var want = String(lead.platform || (hint && hint[1]) || '').toLowerCase();
+      var place = places.filter(function (p) { return want && p.platform.toLowerCase() === want; })[0] || places[0];
+      if (place) {
+        if (place.handle) lead.handle = place.handle;
+        if (!lead.platform && place.platform) lead.platform = place.platform;
       }
+      if (!lead.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.handle || '')) lead.email = lead.handle;
       return lead;
-    }).filter(function (lead) { return lead.name || lead.handle || lead.email; });
+    }).filter(function (l) { return l.name || l.company || l.handle || l.email; });
+    return { headings: hasHeadings ? table[0] : null, columns: columns, people: people };
+  }
+
+  function leadKeys(l, byCompany) {
+    var keys = [];
+    var handle = String(l.handle || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/^(x|twitter|instagram|tiktok)\.com\//, '').replace(/^@/, '').replace(/[/?#]+$/, '');
+    if (l.email) keys.push('e:' + String(l.email).toLowerCase());
+    if (handle.indexOf('@') > 0) keys.push('e:' + handle);
+    else if (handle) keys.push('h:' + handle);
+    if (byCompany) keys.push('n:' + String(l.name || '').toLowerCase().trim());
+    return keys;
+  }
+
+  // Sorts every row before anything is saved:
+  //   send      goes into the daily DM queue
+  //   contacted the sheet says it was already sent, or its status is unclear
+  //   nowhere   no profile to send a DM to
+  //   nodm      the sheet has a DM column and this row's is empty
+  //   skipped   the sheet says to skip them
+  //   known     already in Posterix (or twice in the sheet)
+  function planLeadImport(sheet, leads, outbox) {
+    var hasDmColumn = sheet.columns.indexOf('dmDraft') >= 0;
+    var seen = {};
+    var messaged = {};
+    (outbox || []).forEach(function (m) { if (m && m.leadId) messaged[m.leadId] = true; });
+    (leads || []).forEach(function (l) { leadKeys(l, true).forEach(function (k) { if (!seen[k]) seen[k] = l; }); });
+    return sheet.people.map(function (p) {
+      var person = Object.assign({}, p);
+      var status = person.status || '';
+      delete person.status;
+      var companyOnly = !person.name;
+      person.name = person.name || person.company || person.handle || person.email;
+      if (status) person.notes = [person.notes, 'Sheet status: ' + status].filter(Boolean).join('\n');
+      var means = leadStatusMeans(status);
+      person.stage = { contacted: 'warm', unclear: 'warm', replied: 'replied', won: 'won', lost: 'lost' }[means] || 'new';
+      var reachable = !!(person.handle || person.platform === 'LinkedIn' || (!hasDmColumn && person.email));
+      var kind = means === 'skipped' ? 'skipped' : means !== 'todo' ? 'contacted' : hasDmColumn && !person.dmDraft ? 'nodm' : !reachable ? 'nowhere' : 'send';
+      var keys = leadKeys(person, companyOnly);
+      var match = keys.map(function (k) { return seen[k]; }).filter(Boolean)[0];
+      var row = { person: person, status: status, unclear: means === 'unclear', kind: kind, canSend: reachable && (!!person.dmDraft || !hasDmColumn), send: kind === 'send' };
+      if (match) {
+        row.kind = 'known'; row.send = false; row.canSend = false;
+        if (match.id) {
+          row.leadId = match.id;
+          var fill = {};
+          ['dmDraft', 'email', 'company', 'role', 'website', 'signal', 'detail', 'notes'].forEach(function (f) { if (!match[f] && person[f]) fill[f] = person[f]; });
+          if (!match.handle && person.handle) { fill.handle = person.handle; fill.platform = person.platform || match.platform || ''; }
+          // The sheet can move someone out of the queue, never back into it.
+          if (match.stage === 'new' && person.stage !== 'new') fill.stage = person.stage;
+          else if (match.stage === 'new' && kind === 'send' && !match.listId && !match.skippedAt && !messaged[match.id]) row.joinList = true;
+          row.fill = fill;
+        }
+      } else keys.forEach(function (k) { seen[k] = row; });
+      return row;
+    });
   }
 
   // The people to contact today from one list: never contacted, still New,
@@ -2107,6 +2270,7 @@
     if (/^https?:\/\//i.test(handle)) return handle;
     var bare = handle.replace(/^@/, '');
     var platform = String(l.platform || '').toLowerCase();
+    if (!bare && l.name && platform.indexOf('linkedin') >= 0) return 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(l.name);
     if (!bare) return /^https?:\/\//i.test(l.website || '') ? l.website : '';
     if (platform.indexOf('instagram') >= 0) return 'https://www.instagram.com/' + encodeURIComponent(bare) + '/';
     if (platform.indexOf('tiktok') >= 0) return 'https://www.tiktok.com/@' + encodeURIComponent(bare);
@@ -2152,6 +2316,7 @@
   }
 
   function listOpenerFor(list, lead) {
+    if (lead.dmDraft) return lead.dmDraft; // already written for this person
     const firstSentence = (text) => String(text || '').trim().replace(/\s+/g, ' ');
     const values = {
       signal: firstSentence(lead.signal || list.signal),
@@ -2315,7 +2480,7 @@
     const list = selectedList();
     const input = document.getElementById('listImportInput');
     if (!list || !input) return;
-    const rows = parseLeadRows(input.value);
+    const rows = readLeadSheet(input.value).people;
     if (!rows.length) { showToast('Paste rows with at least a name, handle or email.', 'error'); return; }
     const seen = new Set(data.leads.map((l) => (l.email || l.handle || '').toLowerCase()).filter(Boolean));
     let added = 0;
@@ -4037,8 +4202,16 @@
     const recipient = String(item.recipient || '');
     if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
     if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-    if (isEmailChannel(channel)) return getEmailLinks(item).mailto;
+    if (isEmailChannel(channel)) return getEmailLinks(item)[emailOpensGmail() ? 'gmail' : 'mailto'];
     return '';
+  }
+
+  // On a computer, email opens as a Gmail draft in the browser: a mailto link goes
+  // to whatever the system picked (Outlook on Windows). Phones and tablets keep
+  // the mail app, because Gmail's website there can drop the filled-in draft.
+  function emailOpensGmail() {
+    const ua = navigator.userAgent || '';
+    return !(/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
   }
 
   // Links that open a ready-to-send email (to, subject and body filled in).
@@ -4162,8 +4335,10 @@
     const destination = getOutboxDestination(item);
     if (isEmailChannel(item.channel)) {
       if (destination) {
-        openMailApp(destination);
-        showToast('Opening your mail app with the email filled in. Send it there, then come back and mark it sent.', 'success');
+        const gmail = emailOpensGmail();
+        if (gmail) window.open(destination, '_blank', 'noopener');
+        else openMailApp(destination);
+        showToast(`Opening ${gmail ? 'Gmail' : 'your mail app'} with the email filled in. Send it there, then come back and mark it sent.`, 'success');
       } else {
         showToast('This email has no valid address. Edit it and add one.', 'error');
       }
@@ -4352,9 +4527,9 @@
     if (email && item.status !== 'sent') {
       const links = getEmailLinks(item);
       openLink = links.mailto
-        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
-          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+        ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Open in Gmail</a>`
           + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+          + `<a class="btn btn-ghost btn-sm" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Mail app</a>`
         : '';
     } else if (destination && item.status !== 'sent') {
       openLink = `<a class="btn btn-ghost btn-sm" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;

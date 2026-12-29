@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/", "destination": "/posterix.html" }
+    { "source": "/", "destination": "/posterix.html" },
+    { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth-resource" },
+    { "source": "/.well-known/oauth-protected-resource/:path*", "destination": "/api/oauth-resource" },
+    { "source": "/.well-known/oauth-authorization-server", "destination": "/api/oauth-server" }
   ],
   "crons": [
     { "path": "/api/prepare/cron", "schedule": "0 4 * * *" }

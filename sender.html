@@ -259,6 +259,12 @@
         }[status] || { label: 'Approved', className: 'status-approved' };
       }
 
+      // Same rule as posterix.html: Gmail in the browser on a computer, the mail app on phones and tablets.
+      function emailOpensGmail() {
+        const ua = navigator.userAgent || '';
+        return !(/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+      }
+
       function destinationFor(item) {
         const channel = String(item.channel || '');
         const recipient = String(item.recipient || '').trim();
@@ -270,6 +276,9 @@
         if (/email/i.test(channel)) {
           const m = recipient.match(/[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+/);
           if (!m) return '';
+          if (emailOpensGmail()) {
+            return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(m[0]) + '&su=' + encodeURIComponent(item.subject || '') + '&body=' + encodeURIComponent(item.message || '');
+          }
           const q = [];
           if (item.subject) q.push('subject=' + encodeURIComponent(item.subject));
           if (item.message) q.push('body=' + encodeURIComponent(item.message));
@@ -320,7 +329,7 @@
             const accountLabel = account.handle ? (account.platform || 'Account') + ' · ' + account.handle : (item.accountId ? 'Selected account' : 'No account selected');
             const meta = statusMeta(item.status);
             const destination = destinationFor(item);
-            const openLabel = /linkedin/i.test(item.channel || '') ? 'Open LinkedIn' : (/email/i.test(item.channel || '') ? 'Open email app' : 'Open destination');
+            const openLabel = /linkedin/i.test(item.channel || '') ? 'Open LinkedIn' : (/email/i.test(item.channel || '') ? (emailOpensGmail() ? 'Open in Gmail' : 'Open email app') : 'Open destination');
             const openAction = destination
               ? (destination.indexOf('mailto:') === 0
                 ? `<a class="btn btn-secondary btn-sm" href="${esc(destination)}">${openLabel}</a>`

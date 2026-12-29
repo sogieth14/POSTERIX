@@ -1,0 +1,51 @@
+/* "How this works": the guided practice copy (see tour.js). Only loaded inside practice. */
+.tour { position: fixed; inset: 0; z-index: 9800; pointer-events: none; font-family: var(--font); }
+.tour-hole {
+  position: absolute; left: 0; top: 0; border-radius: 20px; box-shadow: 0 0 0 200vmax rgba(10, 6, 9, 0.66);
+  outline: 2px solid rgba(255, 255, 255, 0.92); outline-offset: 0;
+}
+.tour-hole::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 3px solid #c8de72; opacity: 0; }
+.tour.is-try .tour-hole { outline-color: #c8de72; }
+.tour.is-try .tour-hole::after { animation: tourPulse 1.8s var(--ease) infinite; }
+.tour.is-end .tour-hole { outline: 0; }
+.tour.is-free .tour-hole, .tour.is-free .tour-card { display: none; }
+@keyframes tourPulse { 0% { opacity: 0.9; transform: none; } 80%, 100% { opacity: 0; transform: scale(1.03, 1.12); } }
+.tour-card {
+  position: absolute; left: 0; top: 0; width: min(360px, calc(100vw - 24px)); padding: 18px 20px 16px; border-radius: 22px; pointer-events: auto;
+  color: var(--ink); background: var(--surface-solid, var(--panel-bg)); border: 1px solid var(--panel-line, var(--line)); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.7);
+  transition: transform 380ms var(--ease), opacity 180ms ease;
+}
+.tour-card:focus { outline: none; }
+.tour-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tour-bar { display: flex; flex: 1; gap: 4px; }
+.tour-bar i { flex: 1; max-width: 26px; height: 4px; border-radius: 9px; background: var(--line-strong); }
+.tour-bar i.is-on { background: #9cb83a; }
+.tour-n { font-size: 12px; font-weight: 700; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tour-card h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; }
+.tour-card p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-muted); }
+.tour-card .tour-do { margin-top: 10px; font-weight: 700; color: var(--ink); }
+.tour-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.tour-btn {
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill); font: inherit; font-size: 15px; font-weight: 750; cursor: pointer;
+  color: #fff; background: var(--brand-gradient); transition: transform var(--t-press) var(--ease);
+}
+.tour-btn:active { transform: scale(0.96); }
+.tour-btn.is-plain { color: var(--ink); background: var(--panel-hover); }
+.tour-btn.is-text { padding: 0 10px; color: var(--ink-muted); background: none; }
+.tour-btn:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 2px; }
+.tour-acts .is-end { margin-left: auto; }
+.tour-card.is-last .tour-btn { flex: 1 1 100%; }
+.tour-card.is-nudged { animation: tourNudge 300ms var(--ease); }
+@keyframes tourNudge { 30% { translate: 0 -7px; } 70% { translate: 0 3px; } }
+.tour-hand {
+  position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -6px 0 0 -8px; opacity: 0; color: #fff; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+.tour-hand svg { width: 100%; height: 100%; }
+@media (max-width: 700px) {
+  .tour-card { width: calc(100vw - 20px); padding: 16px 18px 14px; }
+  .tour-card h3 { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-card { transition: none; }
+  .tour.is-try .tour-hole::after, .tour-card.is-nudged { animation: none; }
+}
