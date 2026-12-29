@@ -4791,10 +4791,22 @@ dialog.ask.is-leaving { pointer-events: none; }
   .pk-scrim, .px-sheet-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* BEGIN CLIENT LINK */
+.top-client { flex: none; min-height: 44px; gap: 8px; white-space: nowrap; }
+.top-client .icon { width: 17px; height: 17px; }
+@media (min-width: 1100px) and (max-width: 1439.98px) { .client-switcher-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 1259.98px) { .top-client { width: 44px; padding: 0; justify-content: center; } .top-client span { display: none; } }   /* keeps the bar on one line */
+@media (max-width: 1099.98px) { .top-client { display: none; } }   /* in the More menu there */
 .client-link { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--line); }
 .client-link[hidden] { display: none; }
 .client-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .client-link-row .input { flex: 1 1 260px; min-width: 0; text-overflow: ellipsis; }
+.outreach-show .seg-btn { min-height: 44px; }
+.outreach-lists { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); }
+.outreach-lists label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; cursor: pointer; }
+.outreach-lists label.is-taken { cursor: default; color: var(--ink-muted); }
+.outreach-lists legend { padding: 0; }
+.outreach-lists input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.outreach-lists small { display: block; font-size: 12px; color: var(--ink-muted); }
 .client-detail-actions { flex-wrap: wrap; }
 .client-detail-actions a.btn { text-decoration: none; }
 .client-link-meta { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
@@ -5069,6 +5081,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
             <option value="">No client selected</option>
           </select>
         </div>
+        <button class="btn btn-secondary top-client" id="clientPageBtn" type="button" aria-label="Client page" title="Client page" aria-haspopup="menu" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.3 6"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg>
+          <span>Client page</span>
+        </button>
         <div class="top-actions" role="group" aria-label="App actions">
           <button class="btn btn-secondary top-action theme-toggle" id="themeToggleBtn" type="button" aria-label="Switch to light mode" title="Light or dark">
             <svg class="icon theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
@@ -5932,6 +5948,13 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
                     <p>A private page where this client approves posts, comments, sends you requests and files, and sees a calendar and their results. No account needed.</p>
                   </div>
                   <div id="clientLinkBody"></div>
+                </div>
+                <div class="editor-section mt-24" id="clientOutreachPanel" hidden>
+                  <div class="editor-section-head">
+                    <h4>Outreach on their page</h4>
+                    <p>Show this client the outreach you do for them. It stays off until you turn it on.</p>
+                  </div>
+                  <div id="clientOutreachBody"></div>
                 </div>
                 <div class="editor-section mt-24">
                   <div class="editor-section-head">
@@ -15472,6 +15495,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   // apart from the draft, so a teammate editing a draft can't lose an answer.
   // --------------------------------------------------
   let clientLinks = { ready: false, ok: false, key: '', links: {}, brand: { name: '', logo: '' } };
+  let outreachBusy = '';   // the client whose outreach choice is being saved
   let clientLinkBusy = false;
   let clientLinkConfirm = '';      // 'reset:<clientId>' or 'revoke:<clientId>' waiting for a second tap
   let clientLinkPanelFor = '';     // client whose results form is on screen
@@ -15729,11 +15753,11 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   const clientRoute = (action) => '/api/client/' + action + '?key=' + encodeURIComponent(settings.workspaceKey);
 
   async function refreshClientLinks() {
-    if (!syncEnabled()) { clientLinks = { ready: true, ok: false, key: '', links: {}, brand: { name: '', logo: '' } }; renderClientLink(); return; }
+    if (!syncEnabled()) { clientLinks = { ready: true, ok: false, key: '', links: {}, outreach: {}, brand: { name: '', logo: '' } }; renderClientLink(); return; }
     const key = settings.workspaceKey;
     if (clientLinks.key !== key) {
       // Another workspace: forget the last one's links, brand and half-typed name.
-      clientLinks = { ready: false, ok: false, key, links: {}, brand: { name: '', logo: '' } };
+      clientLinks = { ready: false, ok: false, key, links: {}, outreach: {}, brand: { name: '', logo: '' } };
       agencyLogoDraft = null;
       delete document.getElementById('agencyNameInput').dataset.dirty;
     }
@@ -15741,7 +15765,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (key !== settings.workspaceKey) return;
     const changed = JSON.stringify(Object.keys(clientLinks.links)) !== JSON.stringify(Object.keys(r.payload.links || {}));
     clientLinks = r.ok
-      ? { ready: true, ok: true, key, links: r.payload.links || {}, brand: r.payload.brand || { name: '', logo: '' } }
+      ? { ready: true, ok: true, key, links: r.payload.links || {}, outreach: r.payload.outreach || {}, brand: r.payload.brand || { name: '', logo: '' } }
       : { ...clientLinks, ready: true, ok: false };
     if (r.ok) fillAgency();
     renderClientLink();
@@ -15757,6 +15781,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (!client) { clientLinkPanelFor = ''; return; }
     if (clientLinkPanelFor !== client.id) { clientLinkPanelFor = client.id; clientLinkConfirm = ''; resetResultForm(); }
     renderResultList();
+    renderClientOutreach(client);
     const share = document.getElementById('shareClientBtn');
     share.textContent = clientLinkIsOn(client.id) ? 'Copy client link' : 'Share client page';
     share.disabled = clientLinkBusy;
@@ -15774,7 +15799,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     } else if (!clientLinks.ok) {
       html = '<p class="client-link-meta">The link could not be checked. Look at your connection, then try again.</p><button class="btn btn-secondary btn-sm" type="button" data-link-act="retry">Try again</button>';
     } else if (!link) {
-      html = `<p class="client-link-meta">They only see posts you send them, posts already published, their own accounts' results, and approved reports. Your outreach, competitors, other clients and unsent drafts stay private.</p>
+      html = `<p class="client-link-meta">They only see posts you send them, posts already published, their own accounts' results, and approved reports. Competitors, other clients and unsent drafts stay private, and so does your outreach unless you turn it on below.</p>
         <button class="btn btn-primary" type="button" data-link-act="create" ${off}>Create link</button>`;
     } else {
       const waiting = data.approvals.filter((a) => {
@@ -15796,6 +15821,65 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
             <button class="btn btn-ghost btn-sm" type="button" data-link-act="revoke">Turn off</button></div>`;
     }
     if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  }
+
+  // ----- the outreach switch: off, totals only, or the outreach itself -----
+  const OUTREACH_SHOW = {
+    off: ['Off', 'Nothing about outreach is on their page.'],
+    totals: ['Totals only', 'They see how many people were contacted, messages sent, replies and wins. No names and no messages.'],
+    full: ['The outreach itself', 'They see the totals, who was contacted with their company and stage, and the messages you sent. Emails, handles, notes, replies and unsent messages are never shown.']
+  };
+  const outreachChoice = (clientId) => (clientLinks.outreach || {})[clientId] || { show: 'off', lists: [] };
+
+  function renderClientOutreach(client) {
+    const panel = document.getElementById('clientOutreachPanel');
+    const body = document.getElementById('clientOutreachBody');
+    panel.hidden = !syncEnabled() || !clientLinks.ok;
+    if (panel.hidden) return;
+    const now = outreachChoice(client.id);
+    const busy = outreachBusy === client.id;
+    const lists = (data.leadLists || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const owner = (listId) => data.clients.find((c) => c.id !== client.id && outreachChoice(c.id).lists.includes(listId));
+    let html = `<div aria-busy="${busy}"><div class="seg outreach-show" role="group" aria-label="Outreach on ${escapeHtml(client.name)}'s page">${Object.keys(OUTREACH_SHOW).map((k) => `<button class="seg-btn" type="button" data-show="${k}" aria-pressed="${now.show === k}" ${busy ? 'disabled' : ''}>${OUTREACH_SHOW[k][0]}</button>`).join('')}</div>
+      <p class="client-link-meta">${OUTREACH_SHOW[now.show][1]}</p>`;
+    if (now.show !== 'off') {
+      const chosen = lists.filter((l) => now.lists.includes(l.id));
+      html += !lists.length
+        ? '<p class="client-link-meta">You have no lead lists yet. Make one in Outreach for this client, then tick it here.</p>'
+        : `<fieldset class="outreach-lists"><legend class="client-link-meta">${chosen.length ? 'Lists that are for ' + escapeHtml(client.name) + '. Everyone you move into a ticked list counts, with the messages already sent to them.' : 'Tick the lists that are for ' + escapeHtml(client.name) + '. Nothing shows until you do.'}</legend>${lists.map((l) => {
+          const other = owner(l.id);
+          const n = data.leads.filter((x) => x.listId === l.id).length;
+          return `<label class="${other ? 'is-taken' : ''}"><input type="checkbox" value="${escapeHtml(l.id)}" ${now.lists.includes(l.id) ? 'checked' : ''} ${other || busy ? 'disabled' : ''}><span>${escapeHtml(l.name)}<small>${other ? 'For ' + escapeHtml(other.name) : n + (n === 1 ? ' person' : ' people')}</small></span></label>`;
+        }).join('')}</fieldset>`;
+    }
+    html += '</div>';
+    if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  }
+
+  async function saveClientOutreach(client, show, lists) {
+    if (outreachBusy) return;
+    const before = outreachChoice(client.id);
+    const redraw = () => { delete document.getElementById('clientOutreachBody').dataset.html; renderClientLink(); };
+    if (show === 'full' && before.show !== 'full') {
+      const yes = await PosterixUI.ask({ title: 'Show the outreach itself to ' + client.name + '?', text: 'Anyone with their link will see the names and companies of the people you contacted, and the messages you sent them. You can switch it off at any time.', yes: 'Show it', no: 'Not now' });
+      if (!yes || outreachBusy) return;
+    }
+    outreachBusy = client.id;
+    redraw();
+    // The server checks the lists exist, so make sure new ones have arrived.
+    if (show !== 'off') await syncNow(true);
+    const key = settings.workspaceKey;
+    const r = await apiJson(clientRoute('outreach'), { body: { clientId: client.id, show, lists } });
+    outreachBusy = '';
+    if (key !== settings.workspaceKey) return;
+    if (r.ok) {
+      clientLinks.outreach = { ...clientLinks.outreach, [client.id]: r.payload.outreach };
+      if (show !== before.show) showToast(show === 'off' ? 'Outreach is off their page.' : 'Outreach is on: ' + OUTREACH_SHOW[show][0].toLowerCase() + '.', 'success');
+      else if (r.payload.outreach.lists.length !== lists.length) showToast('That list has not synced yet. Wait a moment and try again.', 'error');
+    } else {
+      showToast((r.payload.error || 'That did not save.') + (before.show !== 'off' ? ' Their page still shows what it did before.' : ''), 'error');
+    }
+    redraw();
   }
 
   async function onClientLinkAction(act) {
@@ -15832,6 +15916,51 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (!syncEnabled()) showToast('Turn sync on in Accounts first. The client page is served from your workspace online.', 'error');
     else await onClientLinkAction('create');
     document.getElementById('clientLinkBody').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  // ----- the top bar: the active client's page, from any screen -----
+  function openClientInClients(client) {
+    data.activeClientId = data.activeClientId || client.id;
+    selectedClientId = client.id;
+    if (initTabs.activate) initTabs.activate('clients');
+    renderClients();
+    if (PosterixUI.usesSheets()) PosterixUI.sheet(document.querySelector('.client-detail-card'));
+    document.getElementById('clientLinkBody').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+  async function shareActiveClientPage(client) {
+    if (clientLinkIsOn(client.id)) { copyText(clientLinks.links[client.id].url, 'Link copied. Send it to ' + client.name + '.'); return; }
+    if (!syncEnabled()) { showToast('Turn sync on in Accounts first. The client page is served from your workspace online.', 'error'); return; }
+    if (clientLinkBusy) return;
+    clientLinkBusy = true;
+    // The server checks the client exists, so make sure a new one has arrived.
+    await syncNow(true);
+    const r = await apiJson(clientRoute('create'), { body: { clientId: client.id } });
+    clientLinkBusy = false;
+    if (r.ok) clientLinks.links[client.id] = r.payload.link;
+    renderClientLink();
+    if (!r.ok) { showToast(r.payload.error || 'That did not work. Try again.', 'error'); return; }
+    // Browsers only allow copying right after a tap, so the new link asks for one.
+    const copy = await PosterixUI.ask({ title: client.name + "'s page is ready", text: 'Anyone with the link can open it. They see posts you send them, posts already published, their results and approved reports. ' + (outreachChoice(client.id).show === 'off' ? 'Your outreach, other' : 'The outreach you turned on for them shows too. Other') + ' clients and unsent drafts stay private.', yes: 'Copy link', no: 'Not now' });
+    if (copy) copyText(r.payload.link.url, 'Link copied. Send it to ' + client.name + '.');
+  }
+  function clientPageActions(client) {
+    const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const on = clientLinkIsOn(client.id), seen = on && clientLinks.links[client.id].lastSeenAt;
+    return [
+      { label: on ? 'Copy link for ' + client.name : 'Share a page with ' + client.name, hint: !on ? 'A private link where they approve posts and see results' : seen ? 'They last opened it ' + agoText(Date.now() - Date.parse(seen)) : 'They have not opened it yet', icon: icon('<path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.3 6"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.3-1.3"/>'), run: () => shareActiveClientPage(client) },
+      { label: 'See what ' + client.name + ' sees', hint: 'Opens their page. You can look but not answer for them', icon: icon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), run: () => window.open('client.html#preview=' + encodeURIComponent(client.id), '_blank', 'noopener') }
+    ];
+  }
+  function openClientPageMenu(anchor) {
+    const client = getActiveClient();
+    if (client) {
+      PosterixUI.menu({ anchor, title: client.name + "'s page", items: [...clientPageActions(client), { label: 'Link settings', hint: 'Replace it, turn it off or add results', icon: document.querySelector('.tab[data-tab="clients"] svg').outerHTML, run: () => openClientInClients(client) }] });
+      return;
+    }
+    const icon = document.querySelector('.tab[data-tab="clients"] svg').outerHTML;
+    PosterixUI.menu({ anchor, title: 'Whose page?', items: data.clients.length
+      ? data.clients.map((c) => ({ label: c.name || 'Untitled client', icon, run: () => { const s = document.getElementById('globalClientSelect'); s.value = c.id; s.dispatchEvent(new Event('change', { bubbles: true })); openClientPageMenu(anchor); } }))
+      : [{ label: 'Add your first client', hint: 'Then you can share a private page with them', icon, run: () => { if (initTabs.activate) initTabs.activate('clients'); addClient(); } }] });
   }
 
   // ----- results typed in or pasted -----
@@ -15977,7 +16106,16 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     document.addEventListener('input', (e) => { const id = e.target.dataset && e.target.dataset.clientReply; if (id) clientReplyTyped[id] = e.target.value; });
     document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.clientReply) e.target.parentElement.querySelector('[data-inbox="reply"]').click(); });
     on('shareClientBtn', 'click', shareClientPage);
+    on('clientPageBtn', 'click', (e) => openClientPageMenu(e.currentTarget));
     on('clientLinkBody', 'click', (e) => { const b = e.target.closest('[data-link-act]'); if (b) onClientLinkAction(b.dataset.linkAct); });
+    on('clientOutreachBody', 'click', (e) => {
+      const b = e.target.closest('[data-show]'), client = getSelectedClient();
+      if (b && client && b.dataset.show !== outreachChoice(client.id).show) saveClientOutreach(client, b.dataset.show, outreachChoice(client.id).lists);
+    });
+    on('clientOutreachBody', 'change', () => {
+      const client = getSelectedClient();
+      if (client) saveClientOutreach(client, outreachChoice(client.id).show, Array.from(document.querySelectorAll('#clientOutreachBody input:checked'), (i) => i.value));
+    });
     on('clientLinkBody', 'focusin', (e) => { if (e.target.id === 'clientLinkUrl') e.target.select(); });
     on('addResultRowBtn', 'click', () => { const row = addResultRow(); if (row) row.querySelector('input').focus(); });
     on('resultRows', 'click', (e) => { const b = e.target.closest('[data-r="remove"]'); if (b) b.closest('.result-row').remove(); });
@@ -16083,7 +16221,9 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         const light = document.documentElement.getAttribute('data-theme') === 'light';
         const install = document.getElementById('installAppBtn');
         const h = PosterixUI.haptics;
+        const client = getActiveClient();
         PosterixUI.menu({ anchor: more, title: 'More', items: [
+          ...(client ? clientPageActions(client) : [{ label: 'Client page', hint: 'Share a private page with a client', icon: iconOf('clientPageBtn'), run: () => openClientPageMenu(more) }]),
           { label: light ? 'Dark mode' : 'Light mode', icon: iconOf('themeToggleBtn'), run: press('themeToggleBtn') },
           h.supported && { label: 'Touch feedback: ' + (h.on() ? 'on' : 'off'), hint: 'The small taps you feel under your finger', icon: PosterixUI.ICON.alert, run: () => { h.set(!h.on()); showToast(h.on() ? 'Touch feedback is on.' : 'Touch feedback is off.'); } },
           install && install.style.display !== 'none' && { label: 'Install app', icon: iconOf('installAppBtn'), run: press('installAppBtn') },
