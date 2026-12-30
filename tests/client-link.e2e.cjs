@@ -24,7 +24,15 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   const now = '2026-12-21T09:00:00.000Z';
   const seed = {
     clients: [{ id: 'c1', name: 'Marlow Coffee', voiceProfile: 'SECRET-VOICE', createdAt: now, updatedAt: now }, { id: 'c2', name: 'SECRET-CLIENT', createdAt: now, updatedAt: now }],
-    leads: [{ id: 'l1', name: 'SECRET-LEAD', createdAt: now, updatedAt: now }],
+    leads: [
+      { id: 'l1', name: 'SECRET-LEAD', createdAt: now, updatedAt: now },
+      { id: 'l2', listId: 'g1', name: 'Ada Bell', company: 'Bell Bikes', platform: 'Instagram', handle: 'SECRET-HANDLE', email: 'secret@mail.test', notes: 'SECRET-NOTE', dmDraft: 'SECRET-DM', stage: 'replied', createdAt: now, updatedAt: now },
+      { id: 'l3', listId: 'g1', name: 'Cal Dow', company: 'Dow Interiors', platform: 'LinkedIn', stage: 'warm', createdAt: now, updatedAt: now },
+      { id: 'l4', listId: 'g1', name: 'SECRET-NEW', stage: 'new', createdAt: now, updatedAt: now },
+      { id: 'l5', listId: 'g2', name: 'SECRET-AGENCY-LEAD', stage: 'replied', createdAt: now, updatedAt: now }
+    ],
+    leadLists: [{ id: 'g1', name: 'Wholesale shops', createdAt: now, updatedAt: now }, { id: 'g2', name: 'Our own prospects', createdAt: now, updatedAt: now }],
+    outbox: [['o1', 'l2', 'sent', 'Hi Ada, would your riders like a proper coffee while they wait for a repair?'], ['o2', 'l2', 'draft', 'SECRET-UNSENT-DM'], ['o3', 'l3', 'sent', 'Hi Cal, we roast for three studios on your street. Can I drop a bag in?'], ['o4', 'l5', 'sent', 'SECRET-AGENCY-DM']].map(([id, leadId, status, message]) => ({ id, leadId, status, message, channel: 'Instagram DM', recipient: 'SECRET-HANDLE', sentAt: status === 'sent' ? new Date(Date.now() - 2 * 864e5).toISOString() : '', repliedAt: id === 'o1' ? new Date(Date.now() - 864e5).toISOString() : '', createdAt: now, updatedAt: now })),
     drafts: [
       post(1, 'c1', 'We roast on Tuesdays, so the bag you open on Friday is three days old.\n\nThat is the whole trick.', '2026-12-23'),
       post(2, 'c1', 'Three things we stopped doing this year:\n\n1. Flavoured beans\n2. Plastic lids\n3. Opening before the ovens are warm', '2026-12-27'),
@@ -250,7 +258,129 @@ const log = (ok, name, detail) => { if (!ok) failed += 1; console.log((ok ? 'PAS
   await phone.waitForFunction(() => document.getElementById('closedTitle').textContent === 'This link is not active');
   log(true, 'Turning the link off closes the page');
 
+  // From the top bar, on any screen
+  await app.evaluate(() => { const el = document.getElementById('globalClientSelect'); el.value = ''; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await tab('today');
+  await app.click('#clientPageBtn');
+  log(/Marlow Coffee/.test(await app.innerText('.mn-list')), 'With no active client the top bar asks whose page');
+  await app.click('.mn-item:has-text("Marlow Coffee")');
+  await app.waitForSelector('.mn-item:has-text("Share a page with Marlow Coffee")');
+  await app.waitForTimeout(400);
+  await shot(app, 'app-top-menu');
+  await app.click('.mn-item:has-text("Share a page")');
+  await app.waitForSelector('dialog.ask');
+  await app.waitForTimeout(500);
+  await shot(app, 'app-top-ready');
+  await app.click('.ask-yes');
+  await app.waitForTimeout(400);
+  const topUrl = await app.evaluate(() => navigator.clipboard.readText());
+  await phone.goto('about:blank');
+  await phone.goto(topUrl);
+  await phone.waitForFunction(() => !document.getElementById('page').hidden);
+  log(topUrl !== url2, 'The top bar makes a link, copies it, and the client can open it');
+  await app.click('#clientPageBtn');
+  const [look] = await Promise.all([app.context().waitForEvent('page'), app.click('.mn-item:has-text("See what Marlow Coffee sees")')]);
+  await look.waitForSelector('#previewBar:visible');
+  log(/this is what Marlow Coffee sees/.test(await look.textContent('#previewBar')), 'The top bar opens what the client sees');
+  await look.close();
+  await app.click('#clientPageBtn');
+  await app.click('.mn-item:has-text("Link settings")');
+  await app.waitForSelector('#clientLinkUrl:visible');
+  log(await app.inputValue('#clientLinkUrl') === topUrl, 'Link settings opens the same link in Clients');
+
+  // Outreach on the client's page: off, totals only, or the outreach itself
+  const clientSees = async (settled) => {
+    await phone.goto('about:blank');
+    await phone.goto(topUrl);
+    await phone.waitForFunction(() => !document.getElementById('page').hidden);
+    await phone.click('[data-tab="results"]:visible');
+    await phone.waitForTimeout(settled || 300);
+    return phone.innerText('body');
+  };
+  const pickShow = (show) => app.click(`#clientOutreachBody [data-show="${show}"]`);
+  const settle = () => app.waitForFunction(() => !document.querySelector('#clientOutreachBody [aria-busy="true"]'));
+  await app.waitForSelector('#clientOutreachBody [data-show="off"][aria-pressed="true"]');
+  log(!/Outreach|Ada Bell/.test(await clientSees()), 'Outreach starts off');
+  await pickShow('totals');
+  await settle();
+  log(/Tick/.test(await app.innerText('#clientOutreachBody')) && !/Outreach/.test(await clientSees()), 'With no list ticked nothing shows, and the app says so');
+  await app.check('#clientOutreachBody input[value="g1"]');
+  await settle();
+  let sees = await clientSees();
+  log(/People contacted\s*2/i.test(sees.replace(/\n/g, ' ')) && !/Ada|Hi Cal|Bell Bikes/.test(sees), 'Totals only shows numbers and no names', sees);
+  await phone.locator('#outreachCard').scrollIntoViewIfNeeded();
+  await shot(phone, 'client-outreach-totals');
+  await pickShow('full');
+  await app.waitForSelector('dialog.ask');
+  await app.waitForTimeout(400);
+  await shot(app, 'app-outreach-ask');
+  await app.click('.ask-no');
+  await app.waitForTimeout(300);
+  log(await app.getAttribute('#clientOutreachBody [data-show="totals"]', 'aria-pressed') === 'true' && !/Ada/.test(await clientSees()), 'Saying no keeps names off the page');
+  await pickShow('full');
+  await app.click('.ask-yes');
+  await app.waitForSelector('#clientOutreachBody [data-show="full"][aria-pressed="true"]');
+  await settle();
+  await app.locator('#clientOutreachBody').scrollIntoViewIfNeeded();
+  await shot(app, 'app-outreach');
+  sees = await clientSees();
+  log(/Ada Bell/.test(sees) && /Bell Bikes/.test(sees) && /Replied/.test(sees), 'The outreach itself shows who was contacted', sees);
+  await phone.click('.person summary');
+  log(await phone.isVisible('text=proper coffee while they wait'), 'Opening a person shows the message sent', await phone.$eval('#outreachCard', (e) => e.outerHTML.slice(0, 1500)));
+  const all = await D();
+  await fetch(`${BASE}/api/data?key=${KEY}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { ...all, leads: all.leads.map((l) => (l.id === 'l3' ? { ...l, stage: 'won', updatedAt: new Date().toISOString() } : l)) } }) });
+  await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await phone.waitForSelector('text=Said yes >> nth=1');
+  log(await phone.isVisible('text=proper coffee while they wait'), 'A person stays open when the page brings in something new');
+  log(!/SECRET|secret@/.test(await phone.evaluate(() => document.documentElement.innerHTML)), 'Nothing private is on the page with outreach on');
+  await phone.locator('#outreachCard').scrollIntoViewIfNeeded();
+  await shot(phone, 'client-outreach-full');
+  await phone.setViewportSize({ width: 1280, height: 900 });
+  await phone.waitForTimeout(300);
+  await phone.locator('#outreachCard').scrollIntoViewIfNeeded();
+  await shot(phone, 'client-outreach-wide');
+  await phone.setViewportSize({ width: 390, height: 844 });
+  log(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The outreach card fits a phone');
+  await app.reload();
+  await app.waitForTimeout(800);
+  await tab('clients');
+  await app.click('.client-card[data-client-id="c1"]');
+  await app.waitForSelector('#clientOutreachBody [data-show="full"][aria-pressed="true"]');
+  log(await app.isChecked('#clientOutreachBody input[value="g1"]') && !(await app.isChecked('#clientOutreachBody input[value="g2"]')), 'The choice is still there after a reload');
+  await app.click('.client-card[data-client-id="c2"]');
+  await app.waitForSelector('#clientOutreachBody [data-show="off"][aria-pressed="true"]');
+  await pickShow('totals');
+  await settle();
+  log(await app.isDisabled('#clientOutreachBody input[value="g1"]') && /Marlow Coffee/.test(await app.innerText('#clientOutreachBody')), 'A list that belongs to another client cannot be ticked');
+  await pickShow('off');
+  await settle();
+  await app.click('.client-card[data-client-id="c1"]');
+  await app.waitForSelector('#clientOutreachBody [data-show="full"][aria-pressed="true"]');
+  await app.route('**/api/client/outreach*', (x) => x.abort());
+  await pickShow('off');
+  await settle();
+  log(await app.getAttribute('#clientOutreachBody [data-show="full"]', 'aria-pressed') === 'true', 'If saving fails, the switch shows what is really on');
+  await app.unroute('**/api/client/outreach*');
+  await pickShow('off');
+  await settle();
+  sees = await clientSees();
+  log(!/Outreach|Ada Bell/.test(sees), 'Switching it off takes it off the page');
+
   // App at phone size
+  await app.setViewportSize({ width: 390, height: 844 });
+  await app.waitForTimeout(600);   // the sidebar slides away first
+  await tab('today');
+  await app.waitForTimeout(500);
+  await app.click('#headMoreBtn');
+  await app.waitForSelector('.mn-item:has-text("See what Marlow Coffee sees")');
+  await app.waitForTimeout(500);
+  await shot(app, 'app-top-phone');
+  await app.click('.mn-item:has-text("Copy link for Marlow Coffee")');
+  await app.waitForTimeout(500);
+  log(!(await app.isVisible('#clientPageBtn')) && (await app.evaluate(() => navigator.clipboard.readText())) === topUrl, 'On a phone the same actions are under More');
+  // Off again, so sharing from the client sheet has to make the link.
+  await fetch(`${BASE}/api/client/revoke?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: 'c1' }) });
+  await tab('clients').catch(() => app.evaluate(() => document.querySelector('.tab[data-tab="clients"]').click()));
   await app.setViewportSize({ width: 390, height: 844 });
   await app.waitForTimeout(400);
   await app.click('.client-card[data-client-id="c1"]');

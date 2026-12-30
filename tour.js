@@ -139,6 +139,7 @@
     else if (path === '/api/client/links') reply = { ok: true, links: {}, brand: { name: '', logo: '' } };
     else if (path === '/api/client/create') reply = { ok: true, link: { url: 'https://posterix.example/client/practice', lastSeenAt: '' } };
     else if (path === '/api/client/revoke') reply = { ok: true };
+    else if (path === '/api/client/outreach') reply = { ok: true, outreach: { show: body.show, lists: body.lists || [] } };
     else if (path === '/api/results/get' || path === '/api/results/refresh') {
       reply = results(query.get('client') || body.clientId, Number(query.get('days') || body.days) || 30);
     }

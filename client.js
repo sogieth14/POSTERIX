@@ -22,6 +22,7 @@
   let reopenedId = '';    // an answered post the client pulled back to change
   const typed = {};       // half-written text by field, kept when the page redraws
   const opened = new Set(); // comment boxes the client opened
+  const people = new Set(); // people opened in the outreach list, kept when the page redraws
   const cal = { month: '', day: '' };
   const results = { days: 30, metric: 'growth', account: 0, line: 'followers' };
   const wish = { when: '', day: '', month: '', picking: false };
@@ -296,7 +297,7 @@
 
   function banner() {
     const n = view.waiting.length;
-    const nothing = !n && !view.answered.length && !view.published.length && !view.accounts.length && !view.results.length && !view.reports.length;
+    const nothing = !n && !view.answered.length && !view.published.length && !view.accounts.length && !view.results.length && !view.reports.length && !view.outreach;
     const title = reopenedId ? 'Change your answer' : n ? (n === 1 ? 'One post is' : n + ' posts are') + ' waiting for your yes' : nothing ? 'Welcome to your page' : 'You are all caught up';
     const sub = reopenedId ? 'Pick again, and ' + agencyName() + ' will get your new answer.'
       : n ? (n === 1 ? 'Read it' : 'Read each one') + ', then approve it or say what to change.'
@@ -562,6 +563,27 @@
   }
   const typedBody = (r) => [typedTable(r), r.note ? el('p', { class: 'prose', text: r.note }) : null];
 
+  const STAGES = { contacted: ['Contacted', ''], replied: ['Replied', ' is-yes'], won: ['Said yes', ' is-yes'], lost: ['Not a fit', ''] };
+  const outreachNumbers = (t) => [['People contacted', t.people], ['Messages sent', t.sent], ['Replied', t.replied], ['Said yes', t.won]];
+  function outreachCard() {
+    if (!view.outreach) return null;
+    const t = view.outreach.totals, shown = view.outreach.people || [];
+    return el('section', { class: 'card outreach', id: 'outreachCard' },
+      el('div', { class: 'card-head' }, el('div', {}, el('h2', { text: 'Outreach for you' }),
+        el('p', { class: 'quiet small', text: t.sentRecent || t.repliedRecent ? 'Last 30 days: ' + plural(t.sentRecent, 'message') + ' sent, ' + plural(t.repliedRecent, 'reply', 'replies') + '.' : 'People ' + agencyName() + ' contacted on your behalf.' }))),
+      el('dl', { class: 'stats' }, outreachNumbers(t).map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: brief(v) })))),
+      shown.map((p) => {
+        const id = p.name + '|' + p.company + '|' + p.platform;
+        const name = p.name || p.company || 'Name not given';
+        const under = [p.name ? p.company : '', p.platform, p.at ? shortDay(p.at) : ''].filter(Boolean).join(', ');
+        const top = [el('span', { class: 'person-name' }, el('b', { text: name }), under ? el('small', { text: under }) : null), el('span', { class: 'pill' + STAGES[p.state][1], text: STAGES[p.state][0] })];
+        return p.messages.length
+          ? el('details', { class: 'person', open: people.has(id), ontoggle: (e) => people[e.target.open ? 'add' : 'delete'](id) }, el('summary', {}, top), el('div', {}, p.messages.map((m) => [el('p', { class: 'quiet small', text: 'Sent ' + shortDay(m.at) }), el('p', { class: 'prose', text: m.text })])))
+          : el('div', { class: 'person is-plain' }, top);
+      }),
+      shown.length && shown.length < t.people ? el('p', { class: 'quiet small person-more', text: 'The latest ' + shown.length + ' of ' + number(t.people) + ' people.' }) : null);
+  }
+
   function resultsView() {
     const days = results.days, t = totals(days);
     const has = view.accounts.length;
@@ -594,10 +616,11 @@
       requestAnimationFrame(() => { if (chart.isConnected) drawChart(chart, r.lines[results.line], results.line, a.platform); });
     }
     if (!has && side.length) body.push(el('div', { class: side.length > 1 ? 'grid' : '' }, side));
+    if (view.outreach) body.push(outreachCard());
     if (!body.length) body.push(el('p', { class: 'card empty', text: 'Followers, interactions and views for each of your accounts will show here once ' + agencyName() + ' adds them.' }));
     return [titleBar('Results', has ? 'Every account, side by side.' : 'How your accounts are doing.',
       has ? segment('Period', [[7, '7 days'], [30, '30 days'], [90, '90 days']], days, (d) => { results.days = d; render(); }) : null,
-      has || view.results.length || view.reports.length ? el('button', { class: 'btn btn-yes btn-small', type: 'button', id: 'reportBtn', onclick: () => openReport() }, icon('down'), 'Download report') : null), ...body];
+      has || view.results.length || view.reports.length || view.outreach ? el('button', { class: 'btn btn-yes btn-small', type: 'button', id: 'reportBtn', onclick: () => openReport() }, icon('down'), 'Download report') : null), ...body];
   }
 
   // ---------- the report to keep ----------
@@ -632,6 +655,7 @@
         words.map((r) => [el('h2', { text: chosen ? 'What happened' : 'What happened, ' + period(r) }), el('p', { class: 'prose', text: r.text })]),
         live ? [el('h2', { text: 'Account by account' }), bars('followers', days, false), accountsTable(days), partialNote(days)] : null,
         typedOnes.map((r) => [el('h2', { text: 'Numbers, ' + period(r) }), typedBody(r)]),
+        !chosen && view.outreach ? [el('h2', { text: 'Outreach for you, so far' }), el('div', { class: 'report-kpis' }, outreachNumbers(view.outreach.totals).map(([k, v]) => el('div', {}, el('span', { text: k }), el('b', { text: brief(v) }))))] : null,
         posts.length ? [el('h2', { text: 'Posts that went out' }), el('ul', { class: 'rows' }, posts.map((p) => el('li', { class: 'row' }, dayBox(p.at), el('div', {}, el('p', { class: 'row-text', text: p.content }), el('p', { class: 'row-status', text: platform(p.platform) + (postStats(p) ? ', ' + postStats(p) : '') })))))] : null,
         el('p', { class: 'report-foot', text: 'Made on ' + fmt(today(), { day: 'numeric', month: 'long', year: 'numeric' }) + '. Posterix from Subaru Labs.' })));
     dialog.showModal();

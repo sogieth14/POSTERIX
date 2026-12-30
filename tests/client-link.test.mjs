@@ -98,7 +98,7 @@ await test('the client sees their own shared things and nothing private', async 
   assert.deepEqual(r.json.published[0].stats, { likes: 3 });
   assert.equal(r.json.results.length, 1);
   assert.deepEqual(r.json.reports.map((x) => x.text), ['A good week']);
-  assert.deepEqual(Object.keys(r.json).sort(), ['accounts', 'agency', 'answered', 'client', 'ok', 'published', 'reports', 'requests', 'results', 'uploads', 'waiting']);
+  assert.deepEqual(Object.keys(r.json).sort(), ['accounts', 'agency', 'answered', 'client', 'ok', 'outreach', 'published', 'reports', 'requests', 'results', 'uploads', 'waiting']);
 });
 
 await test('links that are not web addresses are dropped', () => {
@@ -230,10 +230,12 @@ await test('without file storage only photos are taken, and there is a daily lim
 
 await test('with file storage on, the client gets a one-file upload address and the team a short-lived one', async () => {
   const asked = [];
+  const sentBy = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (url, o) => {
     const ask = JSON.parse(o.body);
     asked.push(ask);
+    sentBy.push(new Headers(o.headers).get('authorization'));
     return new Response(JSON.stringify({ delegationToken: Buffer.from(JSON.stringify({ storeId: 'store1', ...ask })).toString('base64url') + '.sig', clientSigningToken: 'k', validUntil: Date.now() + 3600000 }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -255,6 +257,31 @@ await test('with file storage on, the client gets a one-file upload address and 
     // A client can't fill the shared free space.
     assert.equal((await up({ name: 'b.mp4', size: 190 * 1024 * 1024 })).status, 200);
     assert.equal((await up({ name: 'c.mp4', size: 190 * 1024 * 1024 })).status, 400);
+
+    // Connected the way Vercel's dashboard does it: a store id and Vercel's own short-lived pass, no fixed token.
+    const id = ok.json.file.id;
+    const openFile = (e) => handleApi(new Request(BASE + '/api/client/file?key=' + KEY + '&id=' + id), store, e);
+    const byId = { BLOB_STORE_ID: 'store_abc' };
+    const pass = ['h', Buffer.from(JSON.stringify({ exp: Date.now() / 1000 + 3600 })).toString('base64url'), 's'].join('.');
+    process.env.VERCEL_OIDC_TOKEN = pass;
+    try {
+      assert.equal((await view(token, { env: byId })).json.uploads.kinds, 'all');
+      assert.equal((await openFile(byId)).status, 302);
+      assert.equal(sentBy.at(-1), 'Bearer ' + pass);
+    } finally { delete process.env.VERCEL_OIDC_TOKEN; }
+
+    // The month's free downloads and uploads both stop before Vercel would close the store.
+    const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    mem.set('clientfiles:out', JSON.stringify({ [day(2)]: 8100 * 1024 * 1024 }));
+    assert.equal((await openFile(env)).status, 429);
+    assert.equal((await openFile({ ...env, POSTERIX_FILES_LIMIT_MB: '5000' })).status, 302, 'a paid plan has no monthly stop');
+    mem.set('clientfiles:out', JSON.stringify({ [day(35)]: 8100 * 1024 * 1024 }));
+    assert.equal((await openFile(env)).status, 302, 'last month no longer counts');
+    const sent = (n, daysAgo) => Array.from({ length: n }, (_, i) => ({ id: 'f' + i, key: 'k', clientId: 'x', size: 1, until: new Date(Date.now() + (60 - daysAgo) * 864e5).toISOString() }));
+    mem.set('clientfiles:blob', JSON.stringify(sent(900, 3)));
+    assert.equal((await up({ name: 'd.mp4', size: 10 })).status, 400);
+    mem.set('clientfiles:blob', JSON.stringify(sent(900, 40)));
+    assert.equal((await up({ name: 'd.mp4', size: 10 })).status, 200);
   } finally { globalThis.fetch = real; }
 });
 
@@ -339,7 +366,7 @@ await test('with logins on, only members manage links, while the client needs no
   const owner = await signIn('owner@agency.test');
   const stranger = await signIn('stranger@else.test');
   assert.equal((await call('/api/workspaces/claim', { body: { key: KEY, name: 'North', kind: 'team' }, cookie: owner, ...on })).status, 200);
-  for (const action of ['links', 'preview', 'file', 'create', 'revoke', 'brand']) {
+  for (const action of ['links', 'preview', 'file', 'create', 'revoke', 'brand', 'outreach']) {
     const body = ['links', 'preview', 'file'].includes(action) ? undefined : { clientId: 'c1' };
     assert.equal((await team(action, body, on)).status, 401, action);
     assert.equal((await team(action, body, { ...on, cookie: stranger })).status, 403, action);
@@ -349,6 +376,144 @@ await test('with logins on, only members manage links, while the client needs no
   assert.equal((await answer(token, { approvalId: 'p1', state: 'approved' }, on)).status, 200);
   assert.equal((await answer(token, { approvalId: 'p1', state: 'approved' }, { ...on, origin: 'https://evil.test' })).status, 403);
   assert.equal((await call('/api/data?key=' + KEY, on)).status, 401, 'a client link never opens the workspace itself');
+});
+
+// ---------- outreach on the client's page ----------
+const OUT_KEY = 'team-secret-outreach';
+const NOW = Date.now();
+const ago = (days) => new Date(NOW - days * 864e5).toISOString();
+const dm = (id, leadId, status, message, more) => ({ id, leadId, status, message, channel: 'X DM', recipient: 'PRIVATE-HANDLE', accountId: '', subject: 'PRIVATE-SUBJECT', sentAt: status === 'sent' ? ago(2) : '', repliedAt: '', bouncedAt: '', ...at, ...more });
+const outreachWorkspace = () => ({
+  ...workspace(),
+  leadLists: [
+    { id: 'g1', name: 'PRIVATE-LIST', signal: 'PRIVATE-SIGNAL', offer: 'PRIVATE-OFFER', opener: 'PRIVATE-OPENER', ...at },
+    { id: 'g2', name: 'PRIVATE-AGENCY-LIST', ...at },
+    { id: 'g3', name: 'PRIVATE-OTHER-LIST', ...at }
+  ],
+  leads: [
+    { id: 'l1', listId: 'g1', name: 'Ada Bell', company: 'Bell Bikes', role: 'Founder', platform: 'X (Twitter)', handle: 'PRIVATE-HANDLE', email: 'PRIVATE@mail.test', website: 'PRIVATE-SITE', signal: 'PRIVATE-SIG', detail: 'PRIVATE-DETAIL', notes: 'PRIVATE-NOTE', dmDraft: 'PRIVATE-DMDRAFT', stage: 'replied', ...at },
+    { id: 'l2', listId: 'g1', name: 'Cal Dow', company: '', platform: 'LinkedIn', stage: 'warm', ...at },
+    { id: 'l3', listId: 'g1', name: 'PRIVATE-NOT-CONTACTED', stage: 'new', dmDraft: 'PRIVATE-READY', ...at },
+    { id: 'l4', listId: 'g1', name: 'PRIVATE.PERSON@mail.test', platform: 'Email', stage: 'won', ...at },
+    { id: 'l5', listId: 'g1', name: 'PRIVATE-BOUNCED', stage: 'new', ...at },
+    { id: 'l6', listId: 'g2', name: 'PRIVATE-AGENCY-LEAD', stage: 'replied', ...at },
+    { id: 'l7', listId: 'g3', name: 'PRIVATE-OTHER-CLIENTS-LEAD', stage: 'won', ...at },
+    { id: 'l8', listId: '', name: 'PRIVATE-NO-LIST', stage: 'won', ...at }
+  ],
+  outbox: [
+    dm('o1', 'l1', 'sent', 'Hi Ada, loved the shop.', { repliedAt: ago(1), sentAt: ago(40), sentFrom: 'PRIVATE-FROM', gmailThreadId: 'PRIVATE-THREAD' }),
+    dm('o2', 'l1', 'sent', 'Following up, Ada.', { followUpOf: 'o1' }),
+    dm('o3', 'l1', 'draft', 'PRIVATE-UNSENT-DM'),
+    dm('o4', 'l1', 'approved', 'PRIVATE-APPROVED-DM'),
+    dm('o5', 'l1', 'failed', 'PRIVATE-FAILED-DM'),
+    dm('o6', 'l1', 'sending', 'PRIVATE-SENDING-DM'),
+    dm('o7', 'l4', 'sent', 'Hello there.', { channel: 'Email' }),
+    dm('o8', 'l5', 'sent', 'PRIVATE-BOUNCED-DM', { bouncedAt: T }),
+    dm('o9', 'l6', 'sent', 'PRIVATE-AGENCY-DM'),
+    dm('o10', 'l7', 'sent', 'PRIVATE-OTHER-DM'),
+    dm('o11', 'l8', 'sent', 'PRIVATE-NOLIST-DM'),
+    dm('o12', '', 'sent', 'PRIVATE-NOBODY-DM', { clientId: 'c1' }),
+    dm('o13', 'gone', 'sent', 'PRIVATE-DELETED-LEAD-DM')
+  ]
+});
+const FULL = { show: 'full', lists: ['g1'] };
+const TOTALS = { people: 3, sent: 3, replied: 2, won: 1, sentRecent: 2, repliedRecent: 1 };
+
+await test('Outreach is off until someone turns it on', () => {
+  const ws = outreachWorkspace();
+  [undefined, null, {}, { show: 'off', lists: ['g1'] }, { show: 'FULL', lists: ['g1'] }, { show: true, lists: ['g1'] }, { lists: ['g1'] }].forEach((o) => {
+    const v = clientView(ws, 'c1', o);
+    assert.equal(v.outreach, null);
+    assert.ok(!/PRIVATE|Ada|Bell/.test(JSON.stringify(v)));
+  });
+});
+await test('Outreach with no list chosen shows nothing', () => {
+  [[], ['deleted-list'], ['']].forEach((lists) => assert.equal(clientView(outreachWorkspace(), 'c1', { show: 'full', lists }).outreach, null));
+});
+await test('Totals only: numbers, and not one name or message', () => {
+  const v = clientView(outreachWorkspace(), 'c1', { show: 'totals', lists: ['g1'] });
+  assert.deepEqual(v.outreach, { totals: TOTALS });
+  assert.ok(!/Ada|Bell|Cal|Hello|loved|PRIVATE/.test(JSON.stringify(v)));
+});
+await test('The outreach itself: people contacted and messages sent, nothing private', () => {
+  const v = clientView(outreachWorkspace(), 'c1', FULL);
+  assert.deepEqual(v.outreach.totals, TOTALS);
+  assert.deepEqual(v.outreach.people.map((p) => [p.name, p.company, p.platform, p.state]), [
+    ['Ada Bell', 'Bell Bikes', 'X (Twitter)', 'replied'], ['', '', 'Email', 'won'], ['Cal Dow', '', 'LinkedIn', 'contacted']
+  ]);
+  assert.deepEqual(v.outreach.people[0].messages.map((m) => m.text), ['Hi Ada, loved the shop.', 'Following up, Ada.']);
+  assert.deepEqual(Object.keys(v.outreach.people[0]).sort(), ['at', 'company', 'messages', 'name', 'platform', 'state']);
+  assert.deepEqual(Object.keys(v.outreach.people[0].messages[0]).sort(), ['at', 'text']);
+  assert.ok(!/PRIVATE/.test(JSON.stringify(v)), JSON.stringify(v).match(/.{30}PRIVATE.{20}/));
+});
+await test('A long list is cut to the latest people, and the totals still count everyone', () => {
+  const ws = outreachWorkspace();
+  ws.leads = Array.from({ length: 150 }, (_, i) => ({ id: 'n' + i, listId: 'g1', name: 'P' + i, stage: 'warm', ...at }));
+  ws.outbox = ws.leads.map((l, i) => dm('m' + i, l.id, 'sent', 'Hi', { sentAt: ago(i / 10) }));
+  const o = clientView(ws, 'c1', FULL).outreach;
+  assert.equal(o.people.length, 100);
+  assert.equal(o.people[0].name, 'P0');
+  assert.equal(o.totals.people, 150);
+});
+
+await call('/api/data?key=' + OUT_KEY, { method: 'PUT', body: { data: outreachWorkspace() } });
+const setOutreach = (body, key = OUT_KEY, o = {}) => call('/api/client/outreach?key=' + key, { body, ...o });
+const linkOf = async (clientId) => (await call('/api/client/create?key=' + OUT_KEY, { body: { clientId } })).json.link.url.split('#')[1];
+const see = async (token) => (await call('/api/client/view', { body: { token } })).json;
+const c1 = await linkOf('c1');
+const c2 = await linkOf('c2');
+
+await test('A new link shows no outreach', async () => {
+  assert.equal((await see(c1)).outreach, null);
+  assert.deepEqual((await call('/api/client/links?key=' + OUT_KEY)).json.outreach, {});
+});
+await test('The team switches it, and the open page follows straight away', async () => {
+  const r = await setOutreach({ clientId: 'c1', show: 'totals', lists: ['g1', 'made-up'] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.outreach, { show: 'totals', lists: ['g1'] });
+  assert.deepEqual((await see(c1)).outreach, { totals: TOTALS });
+  await setOutreach({ clientId: 'c1', show: 'full', lists: ['g1'] });
+  assert.equal((await see(c1)).outreach.people.length, 3);
+  assert.equal((await call('/api/client/preview?clientId=c1&key=' + OUT_KEY)).json.outreach.people.length, 3);
+  assert.deepEqual((await call('/api/client/links?key=' + OUT_KEY)).json.outreach, { c1: { show: 'full', lists: ['g1'] } });
+  await setOutreach({ clientId: 'c1', show: 'off', lists: ['g1'] });
+  assert.ok(!/Ada|loved/.test(JSON.stringify(await see(c1))));
+});
+await test("Another client's page never changes", async () => {
+  await setOutreach({ clientId: 'c1', show: 'full', lists: ['g1'] });
+  assert.equal((await see(c2)).outreach, null);
+});
+await test('A list belongs to one client only', async () => {
+  const r = await setOutreach({ clientId: 'c2', show: 'full', lists: ['g1'] });
+  assert.equal(r.status, 409);
+  assert.equal((await see(c2)).outreach, null);
+  assert.equal((await setOutreach({ clientId: 'c2', show: 'full', lists: ['g3'] })).status, 200);
+  assert.ok(!/AGENCY|Ada|loved/.test(JSON.stringify(await see(c2))));
+});
+await test('Changing the link or the agency name keeps the choice', async () => {
+  await call('/api/client/brand?key=' + OUT_KEY, { body: { name: 'Studio', logo: '' } });
+  assert.equal((await see(c1)).outreach.people.length, 3);
+});
+await test('Answering as the client returns the page with the current choice', async () => {
+  const r = await call('/api/client/send', { body: { token: c1, kind: 'request', text: 'Hello', by: 'Sam' } });
+  assert.equal(r.json.outreach.people.length, 3);
+});
+await test('Bad outreach requests are refused', async () => {
+  assert.equal((await setOutreach({ clientId: 'nobody', show: 'full', lists: ['g1'] })).status, 404);
+  assert.equal((await setOutreach({ clientId: 'c1', show: 'everything', lists: ['g1'] })).status, 400);
+  assert.equal((await setOutreach({ clientId: 'c1', show: 'full' })).status, 400);
+  assert.equal((await call('/api/client/outreach?key=' + OUT_KEY)).status, 405);
+  assert.equal((await setOutreach({ clientId: 'c1', show: 'full', lists: ['g1'], token: c1 }, '')).status >= 400, true);
+  assert.equal((await setOutreach({ clientId: 'c1', show: 'off', lists: [] }, OUT_KEY, { env: LOGINS })).status, 401);
+  assert.equal((await see(c1)).outreach.people.length, 3);
+});
+await test('Team changes to links wait their turn, so none is lost', async () => {
+  locks.length = 0;
+  await setOutreach({ clientId: 'c1', show: 'off', lists: ['g1'] });
+  assert.ok(locks.includes('clientlinks:' + OUT_KEY));
+  locks.length = 0;
+  await call('/api/client/brand?key=' + OUT_KEY, { body: { name: 'Studio', logo: '' } });
+  assert.ok(locks.includes('clientlinks:' + OUT_KEY));
 });
 
 console.log('\n' + passed + ' tests passed');
