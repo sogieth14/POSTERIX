@@ -3,6 +3,11 @@
 // ---------- signup (both forms), with a morphing button ----------
 (() => {
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  // The waitlist's own Vercel project has /api/subscribe. Copies with no server of their own
+  // (GitHub Pages, or /waitlist/ inside the app) send signups to the live app instead.
+  const SIGNUP_URL = /github\.io$/.test(location.hostname) || location.pathname.startsWith("/waitlist")
+    ? "https://posterix.vercel.app/api/waitlist"
+    : "/api/subscribe";
   const params = new URLSearchParams(location.search);
   const ref = params.get("ref") || params.get("utm_source") || "";
   const forms = [...document.querySelectorAll("[data-signup]")];
@@ -19,12 +24,12 @@
     note.classList.remove("error");
     note.textContent = already
       ? "We’ll email you as soon as your spot opens. "
-      : "Check your inbox for a welcome note (or promotions/spam). ";
+      : "You’re on the list. We’ll email you when early access opens. ";
     const share = document.createElement("button");
     share.type = "button";
     share.textContent = "Share Posterix with a friend";
     share.addEventListener("click", async () => {
-      const url = location.origin + "/?ref=friend";
+      const url = location.origin + location.pathname + "?ref=friend";
       try {
         if (navigator.share) { await navigator.share({ title: "Posterix", text: "The workspace for social media managers and outreach. Join the waitlist:", url }); return; }
         await navigator.clipboard.writeText(url);
@@ -56,7 +61,7 @@
       if (!EMAIL_RE.test(email)) return fail("Enter a full email address, like you@youragency.com.");
       btn.classList.add("busy"); btn.disabled = true;
       try {
-        const res = await fetch("/api/subscribe", {
+        const res = await fetch(SIGNUP_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, company: form.querySelector(".hp").value, source: ref }),
