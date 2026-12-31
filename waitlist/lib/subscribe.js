@@ -95,7 +95,7 @@ async function handleSubscribe({ body, ip, env }) {
   if (!env.WAITLIST_FROM) return { status: 200, body: { ok: true, already: false } }; // no domain yet: list only
 
   // 2. Welcome email.
-  const siteUrl = (env.SITE_URL || "").replace(/\/$/, "") || "https://getposterix.vercel.app";
+  const siteUrl = (env.SITE_URL || "").replace(/\/$/, "") || "https://posterix.subarusmm.xyz/waitlist";
   const mail = welcomeEmail({ siteUrl, replyTo: env.WAITLIST_REPLY_TO });
   const sent = await resend(env, "/emails", {
     from: env.WAITLIST_FROM,
