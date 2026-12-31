@@ -267,10 +267,10 @@
     const off = !view.ai;
     let inner;
     if (off) inner = '<p class="rs-sub">AI is not switched on for this server yet. It needs a free Gemini key (AI-SETUP.md has the steps). Everything else on this page works without it.</p>';
-    else if (!has && rivals) inner = '<p class="rs-sub">Once a competitor has some numbers, the AI can explain what they do better and how to catch up.</p>';
-    else if (!read && rivals) inner = '<p class="rs-sub">The AI compares every number and post on this page, says what each competitor does better and how, then suggests how to catch up.</p>';
-    else if (!has) inner = '<p class="rs-sub">Once there are some numbers here, the AI can explain what is moving and what to do next.</p>';
-    else if (!read) inner = '<p class="rs-sub">The AI reads every number on this page, explains what is going up or down and the likely reason, then suggests what to do next.</p>';
+    else if (!has && rivals) inner = '<p class="rs-sub">Once a competitor has some numbers, Posty can explain what they do better and how to catch up.</p>';
+    else if (!read && rivals) inner = '<p class="rs-sub">Posty compares every number and post on this page, says what each competitor does better and how, then suggests how to catch up.</p>';
+    else if (!has) inner = '<p class="rs-sub">Once there are some numbers here, Posty can explain what is moving and what to do next.</p>';
+    else if (!read) inner = '<p class="rs-sub">Posty reads every number on this page, explains what is going up or down and the likely reason, then suggests what to do next.</p>';
     else {
       inner = `<p class="rs-lede">${esc(read.headline)}</p>
         ${read.findings.map((f) => `<div class="rs-finding"><p><strong>${esc(f.what)}</strong></p>${f.why ? `<p>${f.confidence === 'likely' ? 'Likely reason' : 'Possible reason'}: ${esc(f.why)}</p>` : ''}${proof(read.facts, f.facts)}</div>`).join('')}
@@ -282,7 +282,7 @@
       <form class="rs-ask" data-rs-form="ask"><input class="input" id="rsQuestion" name="question" maxlength="400" autocomplete="off" aria-label="Ask about these results" placeholder="Ask about these results" value="${esc(ui.question)}"><button class="btn btn-secondary" type="submit" ${ui.asking ? 'disabled' : ''}>${ui.asking ? 'Thinking...' : 'Ask'}</button></form>
       ${ui.answer ? `<div class="rs-answer" role="status"><p class="rs-q">${esc(ui.answer.question)}</p><p>${esc(ui.answer.answer)}</p>${ui.answer.unchecked ? '<p class="rs-note">Some numbers in this answer are not in your results. Check them before you use them.</p>' : ''}${proof(ui.answer.facts, ui.answer.facts.map((f) => f.id))}</div>` : `<div class="rs-ideas">${ideas.map((q) => `<button type="button" class="rs-idea" data-rs-idea="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}`;
     return `<section class="card rs-ai" aria-labelledby="rsAiTitle">
-      <div class="rs-head"><div><h3 id="rsAiTitle">${rivals ? 'What they do better' : 'What it means'}</h3>${read ? `<p class="rs-sub">Written by AI ${esc(ago(read.at))}. Reasons are its best guess.</p>` : ''}</div>${off || !has ? '' : `<button class="btn ${read ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button" data-rs="read" ${ui.reading ? 'disabled' : ''}>${reading ? 'Reading...' : read ? 'Read again' : rivals ? 'Compare us' : 'Explain this'}</button>`}</div>
+      <div class="rs-head"><div><h3 id="rsAiTitle">${rivals ? 'What they do better' : 'What it means'}</h3>${read ? `<p class="rs-sub">Written by Posty, the AI in Posterix, ${esc(ago(read.at))}. Reasons are a best guess.</p>` : ''}</div>${off || !has ? '' : `<button class="btn ${read ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button" data-rs="read" ${ui.reading ? 'disabled' : ''}>${reading ? 'Posty is reading...' : read ? 'Read again' : rivals ? 'Compare us' : 'Explain this'}</button>`}</div>
       ${inner}${ask}
       ${rivals ? '' : `<p class="rs-note">${view.topics ? `Also checks news about ${esc(view.topics)}${view.news.length ? ` (${plural(view.news.length, 'headline')} from <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener">the GDELT Project</a>)` : (view.newsFailed ? ' (the news service did not answer; it will be tried again)' : ' (no headlines in the last 14 days)')}.` : 'It can also check whether news explains a jump.'} <button class="rs-link" type="button" data-rs="topics">${view.topics ? 'Change' : 'Add news topics'}</button></p>`}
     </section>`;
@@ -347,7 +347,7 @@
     const list = brands();
     const m = matchups('perPost').filter((x) => x.comparable);
     const ahead = m.filter((x) => x.all[0].kind !== 'own').map((x) => NAMES[x.platform]);
-    const text = !list.length ? 'Set this client against its competitors and ask the AI what they do better.'
+    const text = !list.length ? 'Set this client against its competitors and ask Posty what they do better.'
       : !m.length ? `Watching ${list.map((b) => b.name).join(', ')}.`
         : ahead.length ? `A competitor gets more from each post on ${ahead.join(', ')}.` : 'You get more from each post wherever the numbers can be compared.';
     return `<section class="card rs-rivals" aria-labelledby="rsRivalsTitle">
@@ -493,7 +493,7 @@
           : p === 'twitter' && !rival ? 'X charges to read numbers, so upload the free file from X analytics, or type them in.'
             : p === 'coinmarketcap' ? 'CoinMarketCap has no way for apps to read a page\'s followers, so you type these in from its page.'
               : p === 'youtube' ? 'YouTube fills in on its own once the server has a free YouTube key. Until then, type numbers in.'
-                : rival ? NAMES[p] + ' does not share other people\'s numbers for free, so you type in what you can see on their page. You can also save their best posts for the AI to study.'
+                : rival ? NAMES[p] + ' does not share other people\'s numbers for free, so you type in what you can see on their page. You can also save their best posts for Posty to study.'
                   : 'Connect ' + NAMES[p] + ' in Accounts to have it read for you where that is supported. Otherwise, type numbers in.';
     };
     d.querySelectorAll('select').forEach((s) => s.addEventListener('change', hint));
@@ -520,7 +520,7 @@
   function savePostDialog(id) {
     const p = view.profiles.find((x) => x.id === id);
     const today = new Date().toISOString().slice(0, 10);
-    openDialog('Save a post by ' + (p.name || at(p)), 'Pick one that did well. The AI uses it to work out what they do differently.',
+    openDialog('Save a post by ' + (p.name || at(p)), 'Pick one that did well. Posty uses it to work out what they do differently.',
       `<div class="field"><label for="rsPostText">What it says</label><textarea class="input" id="rsPostText" name="text" rows="4" maxlength="2000" required></textarea></div>
        <div class="rs-two"><div class="field"><label for="rsPostCount">Likes, comments, shares</label><input class="input" id="rsPostCount" name="interactions" inputmode="numeric" autocomplete="off"></div>
        <div class="field"><label for="rsPostDate">Posted on</label><input class="input" id="rsPostDate" type="date" name="date" max="${today}" value="${today}" required></div></div>
