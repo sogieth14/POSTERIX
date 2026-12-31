@@ -489,3 +489,44 @@ html.still .zoom, html.still .portal, html.still .cue { display: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
   html { scroll-behavior: auto; }
 }
+
+/* Meet Posty: the helper inside Posterix explains the product in plain words. */
+.posty { max-width: 1280px; margin: 0 auto; padding: clamp(80px, 11vw, 140px) clamp(20px, 4vw, 40px) 0; display: grid; grid-template-columns: minmax(200px, 0.8fr) 1.4fr; gap: clamp(24px, 5vw, 72px); align-items: center; }
+.posty-art { display: grid; place-items: center; position: relative; }
+.posty-art::before { content: ""; position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgba(163, 21, 79, 0.22), transparent); }
+.posty-art img { position: relative; width: min(100%, 300px); height: auto; transform-origin: 50% 90%; animation: posty-hi 1.4s cubic-bezier(.3, 1.4, .5, 1) both; animation-play-state: paused; }
+.posty.seen .posty-art img { animation-play-state: running; }
+@keyframes posty-hi { 0% { transform: translateY(24px) scale(.92); opacity: 0; } 60% { transform: translateY(-6px) rotate(-2deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.posty-words h2 { font-size: clamp(2rem, 4.2vw, 3.4rem); max-width: 15ch; text-wrap: balance; }
+.bubble { position: relative; margin-top: 26px; padding: 22px 24px; border-radius: var(--r-xl); background: var(--tile); border: 1px solid var(--line); box-shadow: var(--shadow); max-width: 58ch; }
+.bubble::before { content: ""; position: absolute; left: -9px; top: 34px; width: 18px; height: 18px; background: var(--tile); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.bubble p { font-size: clamp(1.02rem, 1.4vw, 1.15rem); line-height: 1.6; }
+.bubble p + p { margin-top: 12px; color: var(--muted); }
+.posty-does { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.posty-does li { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px 9px 11px; border-radius: 999px; background: var(--tile); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.posty-does svg { width: 18px; height: 18px; fill: none; stroke: var(--mag-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.posty-does li.you { background: var(--lime-bg); border-color: transparent; color: var(--lime-ink); }
+.posty-does li.you svg { stroke: var(--lime-ink); }
+
+/* Posty peeks over the top of the live demo. */
+.demo { position: relative; }
+.demo-peek { position: absolute; z-index: 3; left: 44%; top: 0; margin-left: calc(clamp(96px, 11vw, 150px) / -2); width: clamp(96px, 11vw, 150px); height: auto; transform: translateY(-82%); pointer-events: none; }
+
+/* Each step of how it works gets the pose that matches it. */
+.steps li img { display: block; height: 96px; width: auto; margin: -6px 0 18px; }
+.steps li::before { position: absolute; top: 18px; right: 18px; margin: 0; }
+.steps li { position: relative; }
+
+.close-card img.close-posty { width: auto; height: clamp(120px, 14vw, 160px); margin-bottom: 14px; transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+.close-card img.close-posty.cheer { transform: translateY(-6px) scale(1.06); }
+
+@media (max-width: 760px) {
+  .posty { grid-template-columns: 1fr; text-align: left; gap: 4px; padding-top: 72px; }
+  .posty-art { justify-items: start; }
+  .posty-art::before { width: 160px; left: -10px; }
+  .posty-art img { width: 112px; }
+  .bubble::before { left: 46px; top: -9px; transform: rotate(135deg); }
+  .demo-peek { width: 92px; left: auto; right: 18px; margin-left: 0; }
+  .steps li img { height: 80px; }
+}
+@media (prefers-reduced-motion: reduce) { .posty-art img { animation: none; } }
