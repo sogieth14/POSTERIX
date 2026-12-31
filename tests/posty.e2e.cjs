@@ -50,6 +50,51 @@ async function open(browser, opts, { ai, data, theme }) {
   return { ctx, page, errors, asked, shot };
 }
 
+// Posty is alive: the arm waves, every pose draws, and people who ask for less motion get the still.
+async function moving(browser) {
+  const P = 'moving: ';
+  const t = await open(browser, { viewport: { width: 1440, height: 900 } }, { ai: true, data: seed(), theme: 'light' });
+  await t.page.locator('#guideFab').click();
+  const posty = '#guidePosty .posty';
+  await t.page.waitForSelector(posty + '.is-moving canvas', { timeout: 8000 }).catch(() => {});
+  log(await t.page.locator(posty + '.is-moving canvas').count() === 1, P + 'Posty in the chat is moving');
+  const seen = await t.page.evaluate(async (sel) => {
+    const c = document.querySelector(sel + ' canvas'); const frames = new Set(); let filled = 0;
+    for (let i = 0; i < 6; i += 1) {
+      await new Promise((ok) => setTimeout(ok, 150));
+      const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let sum = 0; filled = 0; for (let k = 3; k < px.length; k += 4) { if (px[k] > 200) filled += 1; sum = (sum * 31 + px[k - 3] + px[k]) % 1e9; }
+      frames.add(sum); filled /= c.width * c.height;
+    }
+    return { frames: frames.size, filled };
+  }, posty);
+  log(seen.frames >= 4 && seen.filled > 0.1, P + 'each frame is different and Posty is in it', JSON.stringify(seen));
+  // Every pose, straight from the rig
+  const acted = await t.page.evaluate(async () => {
+    const PR = window.PostyRig; const out = {};
+    for (const pose of PR.poses) {
+      const c = document.createElement('canvas'); c.width = 460; c.height = 460;
+      await PR.draw(c.getContext('2d'), pose, 1.2, { x: 230, y: 440, height: 300 });
+      const px = c.getContext('2d').getImageData(0, 0, 460, 460).data; let n = 0; for (let k = 3; k < px.length; k += 4) if (px[k] > 200) n += 1;
+      out[pose] = n;
+    }
+    const arms = Array.from({ length: 40 }, (_, i) => PR.act('wave', 0.4 + i * 0.05).arm);
+    out.swing = Math.max(...arms) - Math.min(...arms);
+    out.blinks = Array.from({ length: 600 }, (_, i) => PR.act('wave', i * 0.02).blink).some((b) => b > 0.95);
+    return out;
+  });
+  const { swing, blinks, ...drawn } = acted;
+  log(Object.keys(drawn).length === 8 && Object.values(drawn).every((n) => n > 12000), P + 'all eight poses draw', JSON.stringify(drawn));
+  log(swing > 25 && blinks, P + 'the arm really waves and the eyes blink', JSON.stringify({ swing, blinks }));
+  log(!t.errors.length, P + 'no page errors', t.errors.join(' | '));
+  await t.ctx.close();
+  const calm = await open(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, { ai: true, data: seed(), theme: 'light' });
+  await calm.page.locator('#guideFab').click();
+  await calm.page.waitForTimeout(600);
+  log(await calm.page.locator('.posty canvas').count() === 0 && await calm.page.locator(posty + ' img').isVisible(), P + 'with less motion asked for, Posty stays a still picture');
+  await calm.ctx.close();
+}
+
 async function run(browser, label, opts, theme) {
   const P = label + ': ';
   const t = await open(browser, opts, { ai: true, data: seed(), theme });
@@ -116,6 +161,7 @@ async function run(browser, label, opts, theme) {
   try {
     await run(browser, 'desktop', { viewport: { width: 1440, height: 900 } }, 'light');
     await run(browser, 'phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 'ash');
+    await moving(browser);
     const t = await open(browser, { viewport: { width: 1440, height: 900 } }, { ai: false, theme: 'ash' });
     log(await t.page.locator('#postyMorning').isHidden(), 'Empty: no morning card without people');
     await t.page.evaluate(() => document.querySelector('[data-tab="outbox"]').click());
