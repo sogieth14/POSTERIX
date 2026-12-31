@@ -87,7 +87,8 @@
     }
     return shut;
   }
-  function act(pose, t) {
+  // once: Posty waves on arrival and then only blinks and breathes
+  function act(pose, t, once) {
     const breath = Math.sin(t * TAU / 3.4);
     // ear flicks, now and then
     const k = Math.floor(t / 4.3);
@@ -101,7 +102,7 @@
       // A proper wave on arrival, then a smaller one every so often
       const n = Math.floor(Math.max(0, t - 1) / 8.5);
       const s = n < 1 && t < 5 ? t : (t - 1) - n * 8.5;
-      const big = n < 1 ? 1 : 0.7;
+      const big = n < 1 ? 1 : once ? 0 : 0.7;
       const e = swell(s, 0.25, 0.3, 1.75, 0.45) * big;
       const beat = Math.sin((s - 0.25) * TAU * 1.9);
       p.arm = e * (4 + beat * 15) + ring(s, 2.6, 1.8, 4) * 4 * big;
@@ -388,7 +389,7 @@
     let kit;
     try { kit = await load(pose); } catch (e) { delete el._posty; return; }
     if (!el.isConnected || still.matches) { delete el._posty; return; }
-    const d = { el, pose, kit, canvas: document.createElement('canvas'), t0: performance.now(), small: /posty-(xs|s)\b/.test(el.className), lx: 0, ly: 0, poke: -9 };
+    const d = { el, pose, kit, canvas: document.createElement('canvas'), t0: performance.now(), small: /posty-(xs|s)\b/.test(el.className), once: el.classList.contains('is-once'), lx: 0, ly: 0, poke: -9 };
     d.canvas.className = 'posty-canvas'; d.ctx = d.canvas.getContext('2d');
     el._posty = d; el.append(d.canvas); live.add(d);
     // Poke Posty and Posty hops
@@ -406,7 +407,7 @@
     const px = d.small ? 0 : Math.round(Math.max(W, H) * PAD);
     const cw = Math.round((W + px * 2) * dpr); const ch = Math.round((H + px * 2) * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; canvas.style.cssText = `width:${W + px * 2}px;height:${H + px * 2}px;left:${-px}px;top:${-px}px`; }
-    const t = (now - d.t0) / 1000; const p = act(d.pose, t);
+    const t = (now - d.t0) / 1000; const p = act(d.pose, t, d.once);
     // Look at what the person is doing
     const near = now < watch.until && d.pose !== 'thinking' && d.pose !== 'sleeping';
     let gx = p.lookX; let gy = p.lookY;

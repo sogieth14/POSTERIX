@@ -23,7 +23,9 @@ const seed = () => ({
     { ...base('l3', 2), name: 'Jon Reyes', handle: 'jonreyes', platform: 'LinkedIn', stage: 'new', listId: 'L', role: 'Head of marketing', company: 'Reyes Roastery' },
     { ...base('l4', 9), name: 'Ada Obi', handle: '@adascafe', platform: 'Instagram', stage: 'warm', listId: 'L', company: "Ada's Cafe" }
   ],
-  outbox: [{ ...base('m1', 1), channel: 'Instagram DM', recipient: '@adascafe', leadId: 'l4', status: 'sent', sentAt: ago(1), followUpDays: 3, message: 'Hi Ada' }],
+  outbox: [{ ...base('m1', 1), channel: 'Instagram DM', recipient: '@adascafe', leadId: 'l4', status: 'sent', sentAt: ago(1), followUpDays: 3, message: 'Hi Ada' },
+    // An earlier reply, so the next one gets the small cheer: the very first gets the big one (see start.e2e.cjs).
+    { ...base('m0', 30), channel: 'Instagram DM', recipient: '@earlier', leadId: '', status: 'sent', sentAt: ago(30), repliedAt: ago(29), message: 'Hi' }],
   approvals: [{ ...base('a1', 5), clientId: 'c1', draftId: 'd2', state: 'waiting', content: 'Slow mornings.', sentAt: ago(5) }],
   accounts: [], campaigns: [], campaignItems: [], goals: [], reports: [], clientMessages: []
 });
@@ -108,7 +110,7 @@ async function run(browser, label, opts, theme) {
   await page.waitForFunction(() => /Every message is written/.test(document.getElementById('postyMorning').innerText));
   const data = () => page.evaluate(() => window.Posterix.getData());
   let d = await data();
-  log(d.leads.filter((l) => l.dmDraft).length === 3 && /hungry/.test(d.leads.find((l) => l.id === 'l1').dmDraft) && d.outbox.length === 1, P + 'writes the missing DMs, keeps the written one, sends nothing');
+  log(d.leads.filter((l) => l.dmDraft).length === 3 && /hungry/.test(d.leads.find((l) => l.id === 'l1').dmDraft) && d.outbox.length === 2, P + 'writes the missing DMs, keeps the written one, sends nothing');
   log(await page.locator('#toast .posty').getAttribute('data-pose') === 'thumbs', P + 'thumbs up when done');
 
   t.asked.length = 0;

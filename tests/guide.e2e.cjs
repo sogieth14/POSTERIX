@@ -27,6 +27,7 @@ async function open(browser, opts, ai, theme) {
   await page.goto(BASE + '/posterix.html');
   if (ai) await page.waitForFunction(() => document.body.classList.contains('ai-on'), null, { timeout: 15000 });
   await page.waitForTimeout(1200);
+  await page.click('[data-setup="away"]'); // an empty workspace opens on setup, without the Ask Posty button
   const g = (act) => page.click(`#guidePanel [data-g="${act}"]:visible`);
   const text = () => page.locator('#guideBody').innerText();
   const store = () => page.evaluate(() => JSON.parse(localStorage.getItem('posterix_data')));
