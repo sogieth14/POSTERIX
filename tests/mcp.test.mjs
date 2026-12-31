@@ -2,6 +2,7 @@
 // Checks connecting an AI app (OAuth) and the tools it can use (MCP).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { handleApi } from '../lib/api.js';
 import { redirectApp } from '../lib/oauth.js';
 
@@ -176,6 +177,8 @@ await test('older apps: initialize, list tools, call one', async () => {
   const t = claude.tokens.access_token;
   const init = await rpc(t, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'x', version: '1' } });
   assert.equal(init.json.result.protocolVersion, '2025-11-25');
+  const { icons } = init.json.result.serverInfo;
+  assert.ok(icons.length && icons.every((i) => i.src.startsWith(BASE + '/') && existsSync(new URL('..' + new URL(i.src).pathname, import.meta.url))));
   assert.equal((await rpc(t, 'initialize', { protocolVersion: '2099-01-01' })).json.result.protocolVersion, '2025-11-25');
   assert.equal((await call('/api/mcp', { body: { jsonrpc: '2.0', method: 'notifications/initialized' }, headers: { authorization: 'Bearer ' + t } })).status, 202);
   const tools = (await rpc(t, 'tools/list', {}, { 'mcp-protocol-version': '2025-11-25' })).json.result.tools;
@@ -193,6 +196,7 @@ await test('newer apps: no handshake, checked headers', async () => {
   const d = await rpc(t, 'server/discover', { _meta }, h('server/discover'));
   assert.equal(d.json.result.resultType, 'complete');
   assert.ok(d.json.result.supportedVersions.includes('2026-07-28') && d.json.result.ttlMs > 0);
+  assert.ok(d.json.result._meta['io.modelcontextprotocol/serverInfo'].icons.length);
   const ok = await rpc(t, 'tools/call', { name: 'list_clients', arguments: {}, _meta }, h('tools/call', 'list_clients'));
   assert.equal(ok.json.result.resultType, 'complete');
   const bad = await rpc(t, 'tools/call', { name: 'list_clients', _meta }, h('tools/call', 'list_leads'));
