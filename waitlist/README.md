@@ -16,7 +16,23 @@ waitlist/
   test/subscribe.test.js           npm test
 ```
 
-## Go live at getposterix.vercel.app (about 10 minutes, free)
+## Where it lives (Dec 31)
+
+The live app serves this folder at **https://posterix.subarusmm.xyz/waitlist/**, and the app
+itself is at https://posterix.subarusmm.xyz. Signups there go to the app's `/api/waitlist` (same
+logic as `lib/subscribe.js`), saved in the app's Upstash Redis set `waitlist:emails`, and to Resend
+contacts if `RESEND_API_KEY` is set on the app project.
+
+The old GitHub Pages link (sogieth14.github.io/POSTERIX/waitlist/) still works. Once
+posterix.subarusmm.xyz answers, it forwards visitors there by itself. Until then it posts signups to
+https://posterix.vercel.app/api/waitlist.
+
+Domain setup: Vercel → posterix project → Settings → Domains → add `posterix.subarusmm.xyz`, then in
+Cloudflare (subarusmm.xyz) add the CNAME `posterix` → the value Vercel shows, Proxy status DNS only.
+
+The steps below are for running the waitlist as its own separate Vercel project instead (optional).
+
+## Optional: its own Vercel project (about 10 minutes, free)
 
 ### 1. Make the Vercel project
 1. Open vercel.com/new while signed in to the same Vercel team as the main app (frex6).

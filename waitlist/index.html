@@ -2,6 +2,18 @@
 <html lang="en" data-theme="ash">
 <head>
 <meta charset="utf-8">
+<script>
+  // The waitlist's home is posterix.subarusmm.xyz/waitlist/.
+  // "/waitlist" without the slash would load the app's files, so add it.
+  if (/\/waitlist$/.test(location.pathname)) location.replace(location.pathname + "/" + location.search + location.hash);
+  // The old GitHub Pages link moves people to the new address, but only once that address answers,
+  // so the old link keeps working on its own until the domain is set up.
+  if (/github\.io$/.test(location.hostname) && window.fetch) {
+    fetch("https://posterix.subarusmm.xyz/api/health", { cache: "no-store" })
+      .then(function (r) { if (r.ok) location.replace("https://posterix.subarusmm.xyz/waitlist/" + location.search + location.hash); })
+      .catch(function () {});
+  }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Posterix: the workspace for social media managers</title>
 <meta name="description" content="Find clients, win them, run their content and prove it worked. Posterix is one workspace for social media managers, agencies, clippers and cold outreach. Join the waitlist.">
@@ -26,8 +38,8 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Posterix: find clients, win them, run their content and prove it worked">
 <meta property="og:description" content="One workspace for social media managers, agencies, clippers and cold outreach. Join the waitlist for early access.">
-<meta property="og:url" content="https://getposterix.vercel.app/">
-<meta property="og:image" content="https://getposterix.vercel.app/assets/og.png">
+<meta property="og:url" content="https://posterix.subarusmm.xyz/waitlist/">
+<meta property="og:image" content="https://posterix.subarusmm.xyz/waitlist/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -307,6 +319,6 @@
   <a href="#join" class="dock-join" aria-label="Join the waitlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Join</span></a>
 </nav>
 
-<script src="app.js?v=2" defer></script>
+<script src="app.js?v=3" defer></script>
 </body>
 </html>

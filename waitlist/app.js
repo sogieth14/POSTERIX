@@ -3,11 +3,11 @@
 // ---------- signup (both forms), with a morphing button ----------
 (() => {
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  // The waitlist's own Vercel project has /api/subscribe. Copies with no server of their own
-  // (GitHub Pages, or /waitlist/ inside the app) send signups to the live app instead.
-  const SIGNUP_URL = /github\.io$/.test(location.hostname) || location.pathname.startsWith("/waitlist")
+  // Inside the app (posterix.subarusmm.xyz/waitlist/) signups go to the app's /api/waitlist.
+  // GitHub Pages has no server, so it posts to the live app. A standalone copy uses /api/subscribe.
+  const SIGNUP_URL = /github\.io$/.test(location.hostname)
     ? "https://posterix.vercel.app/api/waitlist"
-    : "/api/subscribe";
+    : location.pathname.startsWith("/waitlist") ? "/api/waitlist" : "/api/subscribe";
   const params = new URLSearchParams(location.search);
   const ref = params.get("ref") || params.get("utm_source") || "";
   const forms = [...document.querySelectorAll("[data-signup]")];
