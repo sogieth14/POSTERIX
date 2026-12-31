@@ -1,4 +1,4 @@
-const CACHE_NAME = 'posterix-v37';
+const CACHE_NAME = 'posterix-v38';
 const ASSETS = [
   './',
   './posterix.html',
@@ -25,7 +25,15 @@ const ASSETS = [
   './posty/sleeping.webp',
   './posty/phone.webp',
   './posty/thumbs.webp',
-  './posty/megaphone.webp'
+  './posty/megaphone.webp',
+  './posty/rig.js',
+  './posty/parts/wave.webp',
+  './posty/parts/peek.webp',
+  './posty/parts/thinking.webp',
+  './posty/parts/cheer.webp',
+  './posty/parts/phone.webp',
+  './posty/parts/thumbs.webp',
+  './posty/parts/megaphone.webp'
 ];
 
 self.addEventListener('install', (event) => {

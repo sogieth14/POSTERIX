@@ -4860,19 +4860,16 @@ dialog.ask.is-leaving { pointer-events: none; }
 .posty-s { width: 34px; height: 34px; }
 .posty-xs > img, .posty-s > img { width: 92%; height: 92%; margin: 8% auto 0; }
 .posty-l { width: 116px; height: 116px; }
-.posty.is-live[data-pose="wave"] { animation: postyTilt 900ms var(--ease) 300ms 2; }
-.posty.is-live[data-pose="thinking"] { animation: postyThink 1.8s ease-in-out infinite; }
-.posty.is-live[data-pose="cheer"] { animation: postyHop 520ms var(--ease) 3; }
-.posty.is-live[data-pose="thumbs"], .posty.is-live[data-pose="megaphone"] { animation: postyHop 520ms var(--ease) 1; }
-.posty.is-live[data-pose="sleeping"] { animation: postyBreathe 4s ease-in-out infinite; }
-@keyframes postyTilt { 0%, 100% { transform: none; } 30% { transform: rotate(-7deg); } 70% { transform: rotate(6deg); } }
-@keyframes postyThink { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg) translateY(-1px); } }
-@keyframes postyHop { 0%, 100% { transform: scale(1.04, 0.95); } 45% { transform: translateY(-9px) scale(0.98, 1.03); } }
-@keyframes postyBreathe { 0%, 100% { transform: none; } 50% { transform: scale(1.02, 0.965); } }
+/* Posty's movement is in posty/rig.js. This empty animation tells it that a live Posty has appeared;
+   with "reduce motion" on it never runs, so the still picture stays. */
+.posty.is-live { animation: postyLive 1ms; }
+@keyframes postyLive { from { outline-offset: 0; } to { outline-offset: 0; } }
+.posty-canvas { position: absolute; pointer-events: none; }
+.posty.is-moving > img { visibility: hidden; }
 .empty-state .posty, .needs-empty .posty { margin-bottom: 8px; }
 /* the picture ends at the paws, which hang over the top edge of the card */
 .posty-peek { position: absolute; z-index: 1; right: 28px; bottom: calc(100% - 7px); width: 118px; height: 73px; overflow: hidden; pointer-events: none; }
-.posty-peek .posty { display: block; width: 100%; height: 100%; animation: postyPeek 620ms var(--ease) 250ms both; }
+.posty-peek .posty { display: block; width: 100%; height: 100%; animation: postyPeek 620ms var(--ease) 250ms both, postyLive 1ms; }
 .posty-peek.is-busy { width: 84px; height: 92px; bottom: calc(100% - 2px); }
 @keyframes postyPeek { from { transform: translateY(100%); } to { transform: none; } }
 .toast.has-posty::before { display: none; }
@@ -4917,7 +4914,7 @@ html.guide-open .guide-fab, html.px-sheet-open .guide-fab { opacity: 0; pointer-
 .guide .card-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .guide .card-header h3 { margin: 0; font-size: var(--fs-22); line-height: 1.2; overflow-wrap: anywhere; }
 .guide-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.guide-head .posty { width: 58px; height: 76px; }
+.guide-head .posty { width: 84px; height: 108px; }
 .guide-back { position: relative; z-index: 6; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; margin: -8px 0 0 -6px; padding: 6px; border: 0; background: none; font: inherit; font-size: var(--fs-13); font-weight: 700; color: var(--ink-muted); cursor: pointer; }
 .guide-back svg { width: 15px; height: 15px; }
 .guide-back[hidden] { display: none; }
@@ -13965,7 +13962,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const line = left ? `${written ? `${written} ${written === 1 ? 'has' : 'have'} a message written for them. ` : ''}${left === 1 ? 'One still has' : left + ' still have'} your list's standard opener.` : n === 1 ? 'The message is written.' : 'Every message is written.';
     const busy = morning.writing > 0;
     const html = `
-      ${busy ? `<span class="posty-peek is-busy">${posty('thinking', 'is-live')}</span>` : `<span class="posty-peek">${posty('peek')}</span>`}
+      ${busy ? `<span class="posty-peek is-busy">${posty('thinking', 'is-live')}</span>` : `<span class="posty-peek">${posty('peek', 'is-live')}</span>`}
       <div class="morning-head"><h3 id="morningTitle">${n === 1 ? 'Posty has 1 person ready for you' : `Posty has ${n} people ready for you`}</h3>
         <p>${fresh && fresh < n ? `${fresh} ${fresh === 1 ? 'is' : 'are'} new since yesterday. ` : ''}${line} You read each one and send it yourself.</p></div>
       <ul class="morning-people">${people.slice(0, 3).map(({ lead, list }) => {
@@ -17790,6 +17787,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   };
 })();
 </script>
+  <script src="./posty/rig.js"></script>
   <script src="./results.js"></script>
   <script>
     if ('serviceWorker' in navigator && !window.PosterixPractice) {
