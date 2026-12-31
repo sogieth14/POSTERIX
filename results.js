@@ -132,8 +132,8 @@
   }
 
   // ---------- drawing ----------
-  function empty(title, text, button) {
-    return `<div class="card"><div class="card-body"><div class="empty-state"><p class="empty-title">${esc(title)}</p><p>${esc(text)}</p>${button || ''}</div></div></div>`;
+  function empty(title, text, button, asleep) {
+    return `<div class="card"><div class="card-body"><div class="empty-state">${asleep ? window.Posterix.posty('sleeping', 'posty-l is-live') : ''}<p class="empty-title">${esc(title)}</p><p>${esc(text)}</p>${button || ''}</div></div></div>`;
   }
   function render() {
     const client = app.client();
@@ -144,7 +144,7 @@
     if (!client) {
       const list = app.clients();
       body.innerHTML = empty(list.length ? 'Whose results?' : 'Add a client first', list.length ? 'Pick a client to see their accounts side by side.' : 'Results are kept per client, so each one has its own page.',
-        list.length ? `<div class="rs-pickrow">${list.map((c) => `<button class="btn btn-secondary btn-sm" type="button" data-rs-client="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>` : '<button class="btn btn-primary btn-sm mt-16" type="button" data-rs="clients">Go to Clients</button>');
+        list.length ? `<div class="rs-pickrow">${list.map((c) => `<button class="btn btn-secondary btn-sm" type="button" data-rs-client="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>` : '<button class="btn btn-primary btn-sm mt-16" type="button" data-rs="clients">Go to Clients</button>', !list.length);
       return;
     }
     if (!app.canSync()) {
@@ -159,7 +159,7 @@
       return;
     }
     if (!view.profiles.length) {
-      body.innerHTML = empty('No accounts here yet', 'Add each account ' + client.name + ' runs, such as X, LinkedIn, Facebook or CoinMarketCap. Bluesky and connected accounts fill in on their own. The others take a minute a week to type in.', '<button class="btn btn-primary btn-sm mt-16" type="button" data-rs="add">Add the first account</button>');
+      body.innerHTML = empty('No accounts here yet', 'Results show up once ' + client.name + ' has an account here. Add each one they run, such as X, LinkedIn, Facebook or CoinMarketCap. Bluesky and connected accounts fill in on their own. The others take a minute a week to type in.', '<button class="btn btn-primary btn-sm mt-16" type="button" data-rs="add">Add the first account</button>', true);
       return;
     }
 

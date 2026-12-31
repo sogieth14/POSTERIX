@@ -28,7 +28,8 @@ async function run(browser, label, opts) {
     const now = new Date().toISOString();
     const s = JSON.parse(localStorage.getItem('posterix_settings') || '{}');
     localStorage.setItem('posterix_settings', JSON.stringify({ ...s, syncEnabled: false }));
-    localStorage.setItem('posterix_data', JSON.stringify({ clients: [{ id: 'mine', name: 'My real client', createdAt: now, updatedAt: now }], promptNotes: 'half a thought' }));
+    localStorage.setItem('posterix_data', JSON.stringify({ clients: [{ id: 'mine', name: 'My real client', createdAt: now, updatedAt: now }], promptNotes: 'half a thought',
+      onboarding: [{ id: 'setup', hidden: true, startedAt: now, createdAt: now, updatedAt: now }] })); // Posty's setup put away
   });
   await page.reload();
   await page.waitForTimeout(700);

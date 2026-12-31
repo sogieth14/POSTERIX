@@ -4271,6 +4271,12 @@ html.sb-rail .sb-user-open { flex: none; padding: 0; }
 .auth-panel-kicker { margin: 0 0 14px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.75); }
 .auth-panel-text { margin: 0; max-width: 34ch; font-size: 14px; line-height: 1.55; color: rgba(255,255,255,0.78); }
 .auth-copy-b { opacity: 0; pointer-events: none; }
+.auth-posty { position: absolute; z-index: 1; left: 48px; right: 20px; bottom: 0; display: flex; align-items: flex-end; gap: 6px; }
+.is-signup .auth-posty { left: 120px; }
+.auth-posty-say { position: relative; flex: 0 1 230px; margin-bottom: 118px; padding: 13px 16px; border-radius: 16px; background: #fff; color: #2a0a19; font-size: 14.5px; font-weight: 650; line-height: 1.42; }
+.auth-posty-say::after { content: ""; position: absolute; right: -6px; bottom: 18px; width: 14px; height: 14px; background: #fff; transform: rotate(45deg); }
+.auth-posty .posty { width: 156px; height: 200px; margin-bottom: 26px; }
+@media (max-height: 700px) and (min-width: 821px) { .auth-posty .posty { width: 110px; height: 140px; } .auth-posty-say { margin-bottom: 70px; } }
 .is-signup .auth-copy-a { opacity: 0; pointer-events: none; }
 .is-signup .auth-copy-b { opacity: 1; pointer-events: auto; }
 .is-signup .auth-panel-copy { padding-left: 120px; }
@@ -4316,19 +4322,23 @@ html.sb-rail .sb-user-open { flex: none; padding: 0; }
 @media (max-width: 760px) {
   .auth-gate { padding: 10px !important; align-content: start; }
   .auth-shell { height: auto; min-height: calc(100dvh - 60px); border-radius: 26px; display: flex; flex-direction: column; }
-  .auth-liquid, .is-signup .auth-liquid { position: relative; left: 0; width: 100%; height: 250px; flex: none; }
+  .auth-liquid, .is-signup .auth-liquid { position: relative; left: 0; width: 100%; height: 296px; flex: none; }
   .auth-wave { display: none; }
   .auth-liquid-fill { border-radius: 0 0 50% 50% / 0 0 34px 34px; }
   .orb-a { width: 150px; height: 150px; left: auto; right: -30px; bottom: -40px; }
   .orb-b { width: 60px; height: 60px; left: -18px; bottom: 30px; }
   .orb-c { display: none; }
   .auth-panel-copy, .is-signup .auth-panel-copy { padding: 26px 24px; }
-  .auth-panel-copy h2 { margin-top: 34px; font-size: 32px; }
+  .auth-panel-copy h2 { margin: 22px 0 0; font-size: 30px; }
+  .auth-panel-kicker { display: none; }
   .auth-panel-text { display: none; }
   .auth-card, .is-signup .auth-card { position: relative !important; left: 0; width: 100%; padding: 26px 22px 28px !important; flex: 1; justify-content: flex-start; }
   .auth-card h1 { font-size: 26px !important; }
   .auth-gate.sweep-right .auth-liquid, .auth-gate.sweep-left .auth-liquid { animation: liquidDrop 760ms cubic-bezier(0.65, 0, 0.35, 1) both; }
-  @keyframes liquidDrop { 0% { height: 250px; } 50% { height: 100%; } 100% { height: 250px; } }
+  @keyframes liquidDrop { 0% { height: 296px; } 50% { height: 100%; } 100% { height: 296px; } }
+  .auth-posty, .is-signup .auth-posty { left: 22px; right: 14px; bottom: 14px; gap: 10px; }
+  .auth-posty-say { flex: 1 1 0; min-width: 0; margin-bottom: 44px; padding: 11px 14px; font-size: 14px; }
+  .auth-posty .posty { flex: none; width: 118px; height: 150px; margin-bottom: 0; }
   .auth-topbar { top: 22px; right: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4768,12 +4778,12 @@ dialog.ask.is-leaving { pointer-events: none; }
   .greet-stat-label { font-size: 11px; color: rgba(255, 255, 255, 0.86); white-space: nowrap; }
 
   /* over the hero the header is part of it; it turns to glass as soon as you scroll */
-  html[data-tab="today"] .app-header:not(.is-scrolled) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  html[data-tab="today"] .app-header:not(.is-scrolled) .sb-open, html[data-tab="today"] .app-header:not(.is-scrolled) .head-more, html[data-tab="today"] .app-header:not(.is-scrolled) .pk-trigger { color: #fff; background: rgba(255, 255, 255, 0.15); border-color: transparent; }
-  html[data-tab="today"] .app-header:not(.is-scrolled) .pk-chev { color: #fff; background: rgba(255, 255, 255, 0.16); }
-  html[data-tab="today"] .app-header:not(.is-scrolled) .pk-av { background: rgba(255, 255, 255, 0.92); color: #8a1143; }
-  html[data-tab="today"] .app-header:not(.is-scrolled) .brand { opacity: 0; }
-  html[data-tab="today"] .app-header:not(.is-scrolled) .sb-open-dot { background: #c8de72; border-color: #a3154f; }
+  html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .sb-open, html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .head-more, html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .pk-trigger { color: #fff; background: rgba(255, 255, 255, 0.15); border-color: transparent; }
+  html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .pk-chev { color: #fff; background: rgba(255, 255, 255, 0.16); }
+  html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .pk-av { background: rgba(255, 255, 255, 0.92); color: #8a1143; }
+  html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .brand { opacity: 0; }
+  html[data-tab="today"]:not(.is-starting) .app-header:not(.is-scrolled) .sb-open-dot { background: #c8de72; border-color: #a3154f; }
 }
 @media (max-width: 390px) {
   .tab { font-size: 11px; }
@@ -5046,51 +5056,126 @@ dialog.practice[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); 
 /* ==========================================================
    START HERE: the first run, one step at a time
    ========================================================== */
-.start { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2fr); border-radius: 26px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
-.start[hidden] { display: none; }
-.start-side { display: flex; flex-direction: column; gap: 10px; padding: 28px 26px; color: #fff; background: radial-gradient(90% 60% at 90% 10%, #c22c68 0%, transparent 70%), linear-gradient(165deg, #a3154f 0%, #6e0c35 100%); }
-.start-side h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: #fff; }
-.start-side p { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
-.start-bar { display: flex; gap: 6px; margin-top: auto; padding-top: 20px; }
-.start-bar i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.24); }
-.start-bar i.is-done { background: #c8de72; }
-.start-tour { align-self: flex-start; color: #fff; background: rgba(0, 0, 0, 0.18); border-color: rgba(255, 255, 255, 0.3); }
-.start-tour svg { color: #fff; }
-.start-hide { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, 0.86); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.start-steps { margin: 0; padding: 10px 26px; list-style: none; }
-.start-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding: 16px 0; }
-.start-step + .start-step { border-top: 1px solid var(--line); }
-.start-num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--ink-muted); font-size: 14px; font-weight: 750; }
-.start-step.is-now .start-num { background: var(--accent); border-color: var(--accent); color: #fff; }
-.start-step.is-done .start-num { background: #9cb83a; border-color: #9cb83a; color: #16190a; }
-.start-num svg { width: 15px; height: 15px; }
-.start-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; font-size: 16px; font-weight: 700; color: var(--ink); }
-.start-name small { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
-.start-step:not(.is-now) .start-name { color: var(--ink-muted); }
-.start-body { grid-column: 2; padding: 4px 0 6px; }
-.start-body > p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--ink-muted); max-width: 58ch; }
-.start-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.start-row .input { flex: 1 1 220px; min-width: 0; }
-.start-form { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong); }
-.start-form .form-grid { gap: 12px; }
-.start-next { display: grid; padding: 12px 26px; }
-.start-next .guide-row { min-height: 60px; }
-@media (max-width: 900px) {
-  .start { grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
-  .start-side { padding: 20px; }
-  .start-side h3 { font-size: 24px; }
-  .start-bar { padding-top: 8px; }
-  .start-steps, .start-next { padding: 6px 18px; }
-  .start-step { grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; }
-  .start-num { width: 30px; height: 30px; }
-  .start-body { grid-column: 1 / -1; padding-top: 10px; }
-  .start-row .btn { flex: 1 1 auto; justify-content: center; }
-}
-/* Nothing in the workspace yet: only the first step matters. */
+/* SETUP WITH POSTY: six short screens at the top of Today */
+.setup { border-radius: 26px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.setup[hidden], .setup [hidden] { display: none !important; }
+.setup-top { display: flex; align-items: flex-start; gap: 28px; padding: 26px 30px 0; }
+.setup-bar { --n: 6; --at: 1; position: relative; flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 30px 0 0; list-style: none; }
+.setup-stop { min-width: 0; font-size: 12.5px; font-weight: 650; color: var(--ink-muted); text-align: center; }
+.setup-stop i { display: block; height: 6px; margin: 0 2px 9px; border-radius: 99px; background: var(--line-strong); transition: background-color 320ms ease; }
+.setup-stop.is-done i { background: #9cb83a; }
+.setup-stop.is-now i { background: var(--accent); }
+.setup-stop.is-now { color: var(--ink); font-weight: 750; }
+.setup-stop small { display: block; font-size: 11.5px; font-weight: 500; }
+.setup-stop button { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.setup-stop button span { text-decoration: underline; text-underline-offset: 3px; }
+.setup-stop button small { display: inline-block; margin-left: 5px; text-decoration: none; }
+.setup-face { position: absolute; top: 0; left: calc((var(--at) + 0.5) * 100% / var(--n)); width: 28px; height: 28px; margin-left: -14px; transition: left 620ms var(--ease); }
+.setup-face .posty { width: 28px; height: 28px; }
+.setup-face.is-nod .posty { animation: setupNod 700ms ease 180ms both; }
+@keyframes setupNod { 0%, 100% { transform: none; } 25% { transform: translateY(3px) rotate(9deg); } 50% { transform: translateY(-2px) rotate(-3deg); } 75% { transform: translateY(2px) rotate(6deg); } }
+.setup-away { flex: none; min-height: 34px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.setup-stage { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 40px; padding: 28px 30px 30px; }
+.setup-side { align-self: start; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 18px; padding: 24px 20px 0; border-radius: 20px; background: linear-gradient(180deg, rgba(127, 176, 208, 0.2), rgba(127, 176, 208, 0.07)); }
+.setup-posty { display: flex; justify-content: center; align-items: flex-end; flex: 1; min-height: 236px; padding-bottom: 22px; }
+.setup-posty .posty { width: 200px; height: 214px; }
+.setup-posty .posty[data-pose="sleeping"] { width: 220px; height: 160px; }
+.setup-bubble { position: relative; align-self: stretch; padding: 14px 16px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 24px -18px rgba(0, 0, 0, 0.5); font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.setup-bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; margin-left: -7px; background: inherit; box-shadow: 1px 1px 0 var(--line); transform: rotate(45deg); }
+.setup-bubble.is-new { animation: setupSay 260ms var(--ease) 240ms both; }
+@keyframes setupSay { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.setup-side.is-bare { align-self: start; padding-bottom: 24px; }
+.setup-side.is-bare .setup-posty, .setup-side.is-bare .setup-bubble::after { display: none; }
+.setup-main { min-width: 0; padding: 14px 0 0; }
+.setup-main h3 { margin: 0 0 18px; font-size: 28px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.12; color: var(--ink); outline: none; overflow-wrap: anywhere; }
+.setup-work > p { margin: 0 0 16px; font-size: 15px; line-height: 1.55; color: var(--ink-muted); max-width: 56ch; }
+.setup-stage.is-in .setup-main { animation: setupIn 320ms var(--ease) both; }
+@keyframes setupIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.setup-choices { display: grid; gap: 10px; }
+.setup-choice { display: flex; align-items: center; gap: 16px; min-height: 74px; padding: 12px 18px; border: 1.5px solid var(--line-strong); border-radius: 16px; background: var(--surface); font: inherit; color: var(--ink); text-align: left; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
+.setup-choice:hover { border-color: var(--accent); }
+.setup-choice:active { transform: scale(0.99); }
+.setup-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.setup-choice strong { display: block; font-size: 16px; font-weight: 750; }
+.setup-choice small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--ink-muted); }
+.setup-choice-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: var(--accent-2); background: var(--accent-2-soft); }
+:root[data-theme="light"] .setup-choice-icon { color: #2f5f7e; }
+.setup-choice-icon svg { width: 21px; height: 21px; }
+.setup-team { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; animation: setupSay 260ms var(--ease) both; }
+.setup-form { display: grid; gap: 14px; }
+.setup-form .form-grid { gap: 14px; margin: 0; }
+.setup-form .field-hint, .setup-work .field-hint { margin: 0; }
+.setup-work > .setup-row + .field-hint { margin-top: 12px; }
+.setup-more { margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--line-strong); }
+.setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.setup-form > .need-ai { justify-self: start; }
+.setup-text { min-height: 150px; }
+.setup-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); max-width: 62ch; }
+.setup-lines + .setup-note { margin-top: 20px; }
+.setup-point .input { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.setup-quote { margin: 0 0 18px; padding: 2px 0; font-size: 14.5px; line-height: 1.55; color: var(--ink-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.setup-lines { display: grid; gap: 12px; padding: 6px 0; }
+.setup-lines i { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--line) 25%, var(--line-strong) 50%, var(--line) 75%); background-size: 200% 100%; animation: setupLine 1.5s linear infinite; }
+.setup-lines i:nth-child(2) { width: 86%; }
+.setup-lines i:nth-child(3) { width: 58%; }
+@keyframes setupLine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.setup-dm { position: relative; margin-top: 76px; padding: 18px; border: 1px solid var(--line-strong); border-radius: 18px; background: var(--surface); }
+.setup-dm:not(:has(.posty-peek)) { margin-top: 0; }
+.setup-who strong { display: block; font-size: 16px; }
+.setup-who small { font-size: 13px; color: var(--ink-muted); }
+.setup-night { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; padding: 16px 18px; border: 1.5px solid var(--line-strong); border-radius: 16px; }
+.setup-night > div { flex: 1; min-width: 0; }
+.setup-night strong { display: block; font-size: 15.5px; }
+.setup-night small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.setup-next { margin-top: 18px; }
+.setup-ways { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 20px; }
+.setup-ways:empty { display: none; }
+.setup-way { min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.setup-way:hover, .setup-away:hover { color: var(--ink); }
+.setup-way:focus-visible, .setup-away:focus-visible, .setup-choice:focus-visible, .setup-stop button:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 3px; border-radius: 8px; }
+.setup-back { position: sticky; top: var(--under-header, 96px); z-index: 40; display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 8px 10px 8px 12px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 14px 30px -20px rgba(0, 0, 0, 0.6); font-size: 14px; font-weight: 650; color: var(--ink); }
+.setup-back[hidden], html[data-tab="today"] .setup-back { display: none; }
+.setup-back .posty { width: 30px; height: 30px; }
+.setup-back span:nth-child(2) { flex: 1; min-width: 0; }
+.moment { position: fixed; z-index: 95; right: 24px; bottom: 92px; display: flex; align-items: flex-end; gap: 18px; width: min(430px, calc(100vw - 32px)); padding: 20px; border-radius: 24px; color: var(--ink); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 30px 70px -30px rgba(0, 0, 0, 0.7); animation: setupSay 320ms var(--ease) both; }
+.moment > .posty { width: 124px; height: 150px; }
+.moment > div { flex: 1; min-width: 0; display: grid; gap: 14px; }
+.moment strong { font-size: 18px; line-height: 1.3; letter-spacing: -0.015em; }
+/* While setup is open, Today is only setup. */
 html.is-fresh .kpi-row, html.is-fresh #tab-today .console-grid, html.is-fresh .today-meta { display: none; }
-@media (min-width: 621px) { html.is-starting #tab-today .greet { display: none; } }
-html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .greet-actions, html.is-starting #tab-today .greet-stats { display: none; }
-@media (max-width: 620px) { .who-line { order: 0; } #tab-today .console > .start { order: 1; } html.is-starting .start-side { order: 2; padding: 0 18px 14px; background: none; } html.is-starting .start-side > :not(.start-hide) { display: none; } html.is-starting .start-hide { min-height: 44px; color: var(--ink-muted); } }
+html.is-starting #tab-today .greet, html.is-starting .kpi-row, html.is-starting #tab-today .console-grid, html.is-starting #tab-today .panel-header { display: none; }
+html.is-starting[data-tab="today"] .guide-fab { display: none; }
+@media (max-width: 900px) {
+  .setup { border-radius: 22px; }
+  .setup-top { flex-wrap: wrap-reverse; gap: 4px 16px; padding: 12px 16px 0; }
+  .setup-bar { flex: 1 0 100%; }
+  .setup-away { min-height: 44px; margin-left: auto; }
+  .setup-stage { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px; }
+  .setup-side { flex-direction: row-reverse; align-items: center; gap: 16px; padding: 12px 14px 0; }
+  .setup-side.is-bare { padding-bottom: 12px; }
+  .setup-bubble { flex: 1; align-self: center; margin-bottom: 12px; }
+  .setup-side.is-bare .setup-bubble { margin-bottom: 0; }
+  .setup-bubble::after { left: -7px; bottom: 50%; margin: 0 0 -7px; box-shadow: -1px 1px 0 var(--line); }
+  .setup-posty { flex: none; min-height: 0; padding-bottom: 8px; }
+  .setup-posty .posty { width: 104px; height: 124px; }
+  .setup-posty .posty[data-pose="sleeping"] { width: 124px; height: 92px; }
+  .setup-main { padding: 0; }
+  .setup-main h3 { margin-bottom: 14px; font-size: 24px; }
+  .setup-way { min-height: 44px; }
+  .moment { left: 16px; right: 16px; bottom: calc(100px + var(--safe-b)); width: auto; }
+}
+@media (max-width: 620px) {
+  .who-line { order: 0; }
+  #tab-today .console > .setup { order: 1; }
+  .setup-stop span { display: none; }
+  .setup-stop.is-now span { display: block; white-space: nowrap; margin: 0 -40px; }
+  .setup-stop.is-now:last-child span { margin: 0 0 0 -60px; text-align: right; }
+  .setup-stop button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 32px; }
+  .setup-row .btn { flex: 1 1 auto; justify-content: center; }
+  .moment { align-items: center; padding: 16px; }
+  .moment > .posty { width: 96px; height: 118px; }
+}
+@media (prefers-reduced-motion: reduce) { .setup *, .moment { animation: none !important; transition: none !important; } }
 .fold { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -5101,7 +5186,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 .fold-body { padding: 6px 16px 16px; }
 .sniper-grid.is-queue-first { display: block; }
 .is-queue-first .fold { margin-top: 20px; }
-.outreach-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cd-done:has(.cd-done-posty .posty) .cd-seal { display: none; }
+.cd-done-posty .posty { width: 150px; height: 190px; }
+.empty-other { margin-top: 14px !important; font-size: 13.5px; }
+.empty-other button { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 </style>
 <link rel="stylesheet" href="./results.css">
 </head>
@@ -5209,6 +5297,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     </nav>
 
     <main class="tab-panels">
+      <div class="setup-back" id="setupBack" hidden><span data-posty="wave" data-size="s"></span><span id="setupBackText"></span><button class="btn btn-primary btn-sm" id="setupBackBtn" type="button">Back to setup</button></div>
       <!-- TODAY -->
       <section class="panel active" id="tab-today" data-panel="today">
         <div class="panel-header">
@@ -5230,7 +5319,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 
         <!-- Console: headline numbers, then charts, then the to-do panels -->
         <div class="console">
-          <section class="start" id="startCard" aria-label="Start here" hidden></section>
+          <section class="setup" id="startCard" aria-label="Setup with Posty" hidden></section>
           <section class="greet" aria-labelledby="greetTitle">
             <div class="greet-mark" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="pxHeroClip"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath><linearGradient id="pxHeroBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f6cfde"/></linearGradient></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="url(#pxHeroBody)"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#eaa3bf" clip-path="url(#pxHeroClip)"/><circle cx="62" cy="30" r="4" fill="#6b8420"/></svg></div>
             <div class="greet-copy">
@@ -5520,13 +5609,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
           <div class="card-body">
             <div id="leadListEmpty" class="empty-state">
               <span data-posty="sleeping"></span>
-              <p class="empty-title">Who do you want to reach?</p>
-              <p>Bring in a sheet of people, or add them one at a time.</p>
-              <div class="outreach-empty-actions mt-16">
-                <button class="btn btn-primary btn-sm" id="emptyImportBtn" type="button">Import a sheet</button>
-                <button class="btn btn-secondary btn-sm" id="emptyAddOneBtn" type="button">Add one person</button>
-                <button class="btn btn-ghost btn-sm" id="emptyAddLeadListBtn" type="button">Start an empty list</button>
-              </div>
+              <p class="empty-title">Nobody to message yet</p>
+              <p>Bring in a sheet and I'll write the first DMs.</p>
+              <button class="btn btn-primary btn-sm mt-16" id="emptyImportBtn" type="button">Import a sheet</button>
+              <p class="empty-other">No sheet? <button type="button" id="emptyAddOneBtn">Add one person</button> or <button type="button" id="emptyAddLeadListBtn">start an empty list</button>.</p>
             </div>
             <div id="leadListEditor" class="sniper-grid is-queue-first" style="display:none;">
               <div class="sniper-queue">
@@ -5926,6 +6012,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
                     <label for="clientNameInput">Client name <span class="req">*</span></label>
                     <input class="input" id="clientNameInput" type="text" placeholder="e.g. Personal brand, Acme Co, Jane Doe">
                   </div>
+                  <div class="form-grid mt-16">
+                    <div class="field"><label for="clientHandleInput">Handle</label><input class="input" id="clientHandleInput" type="text" maxlength="80" autocapitalize="none" placeholder="@name"></div>
+                    <div class="field"><label for="clientAboutInput">What they do</label><input class="input" id="clientAboutInput" type="text" maxlength="160" placeholder="e.g. A small coffee shop in Leeds"></div>
+                  </div>
                 </div>
 
                 <details class="fold mt-16" id="clientMore">
@@ -5988,6 +6078,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
                     <p>Paste 5–10 past posts (or writing samples). This helps drafts sound like this client.</p>
                   </div>
                   <div class="field">
+                    <label for="clientSummaryInput">They sound</label>
+                    <input class="input" id="clientSummaryInput" type="text" maxlength="120" placeholder="e.g. warm, short and a little funny">
+                  </div>
+                  <div class="field mt-16">
                     <label for="clientVoiceInput">Past posts / voice notes</label>
                     <textarea class="textarea textarea-tall" id="clientVoiceInput" rows="14" placeholder="Paste 5–10 posts here. You can also add quick notes like:&#10;- Words they use a lot&#10;- Things to avoid&#10;- How they usually end posts (question, CTA, etc.)"></textarea>
                     <p class="field-hint">Tip: more real examples = better voice matching. You can start with 5 and add more later.</p>
@@ -6541,6 +6635,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         <svg class="cd-ring" viewBox="0 0 120 120"><circle class="cd-ring-track" cx="60" cy="60" r="56"/><circle class="cd-ring-fill" cx="60" cy="60" r="56" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
         <div class="cd-seal-mark" id="cdSealMark"></div>
       </div>
+      <div class="cd-done-posty" id="cdDonePosty"></div>
       <h2>Your day is clear</h2>
       <p id="cdDoneSub">Nothing is waiting on you.</p>
       <div class="cd-done-actions" id="cdDoneActions"></div>
@@ -6578,6 +6673,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
           <p class="auth-panel-kicker">Start your first workspace</p>
           <p class="auth-panel-text">Free while Posterix is in early access. Bring your clients, invite your team and plan the week together.</p>
         </div>
+        <div class="auth-posty"><span class="auth-posty-say" id="authPostySay"></span><span id="authPosty"></span></div>
       </div>
       <div class="auth-card">
         <h1 id="authTitle">Sign in</h1>
@@ -7610,6 +7706,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       clientResults: [],
       clientMessages: [],
       goals: [],
+      onboarding: [],
       promptNotes: '',
       promptNotesUpdatedAt: '',
       deleted: {},
@@ -7638,6 +7735,21 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       createdAt: typeof l.createdAt === 'string' ? l.createdAt : new Date().toISOString(),
       updatedAt: typeof l.updatedAt === 'string' ? l.updatedAt : new Date().toISOString()
     };
+  }
+
+  // Setup with Posty: one 'setup' item with the answers, 'first:<name>' for things that
+  // happened once, and 'count:<name>:<device>' for simple counts. See ONBOARDING.md.
+  function normalizeOnboarding(x) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const out = { id: x.id, createdAt: str(x.createdAt), updatedAt: str(x.updatedAt) };
+    if (x.id.indexOf('first:') === 0) out.at = str(x.at);
+    else if (x.id.indexOf('count:') === 0) out.n = Number(x.n) || 0;
+    else Object.assign(out, {
+      startedAt: str(x.startedAt), doneAt: str(x.doneAt), clientId: str(x.clientId), draftId: str(x.draftId), hidden: !!x.hidden, asked: !!x.asked,
+      path: ['accounts', 'outreach', 'both'].includes(x.path) ? x.path : '', team: ['solo', 'team'].includes(x.team) ? x.team : '',
+      skipped: (Array.isArray(x.skipped) ? x.skipped : []).filter((v) => typeof v === 'string')
+    });
+    return out;
   }
 
   function normalizeData(raw) {
@@ -7670,6 +7782,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     data.leadLists = (Array.isArray(data.leadLists) ? data.leadLists : []).filter((l) => l && typeof l === 'object').map(normalizeLeadList);
     data.campaigns = (Array.isArray(data.campaigns) ? data.campaigns : []).filter((c) => c && typeof c === 'object').map(normalizeCampaign);
     data.campaignItems = (Array.isArray(data.campaignItems) ? data.campaignItems : []).filter((it) => it && typeof it === 'object').map(normalizeCampaignItem);
+    data.onboarding = (Array.isArray(data.onboarding) ? data.onboarding : []).filter((x) => x && typeof x === 'object' && typeof x.id === 'string').map(normalizeOnboarding);
     if (typeof data.promptNotes !== 'string') data.promptNotes = '';
     if (typeof data.promptNotesUpdatedAt !== 'string') data.promptNotesUpdatedAt = '';
     const deleted = {};
@@ -7693,6 +7806,9 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         goal: typeof c.goal === 'string' ? c.goal : '',
         tone: typeof c.tone === 'string' ? c.tone : '',
         voiceProfile: typeof c.voiceProfile === 'string' ? c.voiceProfile : '',
+        handle: typeof c.handle === 'string' ? c.handle : '',
+        about: typeof c.about === 'string' ? c.about : '', // what they do, in a few words
+        voiceSummary: typeof c.voiceSummary === 'string' ? c.voiceSummary : '', // "They sound ..."
         createdAt: typeof c.createdAt === 'string' ? c.createdAt : new Date().toISOString(),
         updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date().toISOString()
       }));
@@ -7841,7 +7957,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   // people and devices are combined instead of one copy replacing the other.
   // The newest version of each item wins (by updatedAt). Deleted items are
   // remembered in `deleted` (id -> deletedAt) so they do not come back.
-  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats', 'reports', 'approvals', 'clientResults', 'clientMessages', 'goals'];
+  var MERGE_COLLECTIONS = ['clients', 'leads', 'drafts', 'accounts', 'outbox', 'templates', 'campaigns', 'campaignItems', 'leadLists', 'postStats', 'reports', 'approvals', 'clientResults', 'clientMessages', 'goals', 'onboarding'];
   var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
   function mergeTime(value) {
@@ -8552,7 +8668,8 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         <div class="empty-state">
           ${posty('sleeping', 'posty-l is-live')}
           <p class="empty-title">No clients yet</p>
-          <p>Press New client and give them a name.</p>
+          <p>Add one and I'll learn how they sound.</p>
+          <button class="btn btn-primary btn-sm mt-16" type="button" data-wake="client">Add a client</button>
         </div>`;
       return;
     }
@@ -8588,6 +8705,10 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 
     staggerChildren(container, 40);
   }
+
+  const CLIENT_LINES = [['clientHandleInput', 'handle'], ['clientAboutInput', 'about'], ['clientSummaryInput', 'voiceSummary']];
+  // How a client sounds, for the AI: the line Posty wrote or they typed, then the tone they picked.
+  const clientTone = (c) => [c.voiceSummary, c.tone].filter(Boolean).join('. ');
 
   function renderClientEditor() {
     const empty = document.getElementById('clientEditorEmpty');
@@ -8632,6 +8753,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (goalInput) goalInput.value = client.goal || '';
     if (toneInput) toneInput.value = client.tone || '';
     if (voiceInput) voiceInput.value = client.voiceProfile || '';
+    CLIENT_LINES.forEach(([id, key]) => { document.getElementById(id).value = client[key] || ''; });
     if (saveMeta) saveMeta.textContent = relativeSavedLabel(client.updatedAt);
     if (setActiveBtn) {
       setActiveBtn.textContent = client.id === data.activeClientId ? 'Active client' : 'Set as active';
@@ -8707,6 +8829,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     client.goal = goal;
     client.tone = tone;
     client.voiceProfile = voiceProfile;
+    CLIENT_LINES.forEach(([id, key]) => { client[key] = document.getElementById(id).value.trim(); });
     client.updatedAt = new Date().toISOString();
     clientEditorDirtyId = '';
     saveData();
@@ -8767,7 +8890,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (saveBtn) saveBtn.addEventListener('click', saveSelectedClient);
     if (deleteBtn) deleteBtn.addEventListener('click', deleteSelectedClient);
     if (setActiveBtn) setActiveBtn.addEventListener('click', setSelectedClientAsActive);
-    ['clientNameInput', 'clientTypeInput', 'clientPlatformInput', 'clientGoalInput', 'clientToneInput', 'clientVoiceInput'].forEach((fieldId) => {
+    ['clientNameInput', 'clientTypeInput', 'clientPlatformInput', 'clientGoalInput', 'clientToneInput', 'clientVoiceInput', ...CLIENT_LINES.map((x) => x[0])].forEach((fieldId) => {
       const field = document.getElementById(fieldId);
       if (!field) return;
       const markDirty = () => { if (selectedClientId) clientEditorDirtyId = selectedClientId; };
@@ -10237,7 +10360,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const s = leadImport;
     const sheet = readLeadSheet(text, chosen);
     if (!chosen && !sheet.people.some((p) => p.handle || p.email || p.dmDraft || p.platform || p.website)) {
-      showToast('I need a heading row, with a column for names and one for handles or emails.', 'error');
+      showToast("I couldn't read that sheet. Check it has a heading row with names, and handles or emails.", 'error', 'concerned');
       return;
     }
     const first = s.step === 'source';
@@ -10338,6 +10461,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     showToast(done.added
       ? `Added ${done.added} ${done.added === 1 ? 'person' : 'people'}. ${done.queued} ${done.queued === 1 ? 'DM is' : 'DMs are'} in your queue${done.queued ? `, up to ${done.list.dailyTarget} a day` : ''}.`
       : `Nobody new to add. ${done.updated} already here ${done.updated === 1 ? 'was' : 'were'} updated.`, 'success');
+    if (setupMemory().importing && done.queued) { initTabs.activate('today'); return; }
     (done.queued ? document.querySelector('.sniper-queue') : document.querySelector('.sniper-card')).scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }
 
@@ -10422,6 +10546,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     lead.stage = 'warm';
     lead.updatedAt = now;
     saveData();
+    noteDmSent(lead);
     renderOutreach();
     renderDmQueue(true);
     renderOutbox();
@@ -10495,6 +10620,8 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       }
     }
     document.body.classList.toggle('ai-on', aiState.configured);
+    renderStart();
+    renderDraftsList();
     renderMorning();
     scheduleGuide();
   }
@@ -10675,12 +10802,13 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     let prompt = '';
     prompt += `You are writing social media posts for ${clientName}.\n\n`;
 
-    if (active && (active.clientType || active.platform || active.goal || active.tone)) {
+    if (active && (active.about || active.clientType || active.platform || active.goal || clientTone(active))) {
       prompt += `## Client context\n`;
+      if (active.about) prompt += `- What they do: ${active.about}\n`;
       if (active.clientType) prompt += `- Client type: ${active.clientType}\n`;
       if (active.platform) prompt += `- Platform: ${active.platform}\n`;
       if (active.goal) prompt += `- Goal: ${active.goal}\n`;
-      if (active.tone) prompt += `- Tone: ${active.tone}\n`;
+      if (clientTone(active)) prompt += `- Tone: ${clientTone(active)}\n`;
       prompt += `\n`;
     }
 
@@ -10822,6 +10950,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     draft.status = status;
     draft.updatedAt = new Date().toISOString();
     saveData();
+    if (status === 'keep' && setupItem()) setupMark('post-kept');
     renderDraftsList();
   }
 
@@ -10885,6 +11014,35 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     return client ? client.name : 'Unknown client';
   }
 
+  // Empty pages: Posty sleeps until the one button wakes him to work.
+  let draftWaking = false;
+  async function wakeForDraft() {
+    const client = getActiveClient() || data.clients[0];
+    if (!client || draftWaking) return;
+    if (!aiState.configured) { showToast("I can't write right now. Add your notes here and use the prompt instead.", '', 'concerned'); guideGo('drafts', '#promptNotes'); return; }
+    draftWaking = true;
+    renderDraftsList();
+    const key = settings.workspaceKey;
+    const text = splitDraftsFromText(await setupAi('posts', { client: client.name, clientType: client.about || client.clientType, platform: client.platform, goal: client.goal, tone: clientTone(client), voice: client.voiceProfile, notes: data.promptNotes, count: '1' }))[0];
+    draftWaking = false;
+    if (key !== settings.workspaceKey) return;
+    if (text) {
+      const now = new Date().toISOString();
+      data.drafts = [{ id: uid(), clientId: client.id, content: text, status: 'review', scheduledDate: '', preparedBy: 'ai', posts: [], publishedAt: '', xStats: null, createdAt: now, updatedAt: now }, ...data.drafts];
+      saveData();
+      showToast('Here is a first draft. Check it before you use it.', 'success', 'thumbs');
+    } else showToast("I couldn't write that just now. Try again in a minute.", 'error', 'concerned');
+    renderDraftsList();
+  }
+  function wireWakeButtons() {
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-wake]');
+      if (!b) return;
+      if (b.dataset.wake === 'draft') wakeForDraft();
+      if (b.dataset.wake === 'client') { if (initTabs.activate) initTabs.activate('clients'); addClient(); }
+    });
+  }
+
   function renderDraftsList() {
     const container = document.getElementById('draftsList');
     if (container) keepReplyFocus(container, drawDraftsList);
@@ -10901,14 +11059,14 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     }
 
     if (drafts.length === 0) {
-      const msg = filter === 'all'
-        ? 'No drafts yet. Build a prompt, generate posts, then paste them here.'
-        : 'No drafts match this filter.';
+      const client = getActiveClient() || data.clients[0];
+      const none = data.drafts.length === 0;
       container.innerHTML = `
         <div class="empty-state">
-          ${posty('sleeping', 'posty-l is-live')}
-          <p class="empty-title">Nothing here</p>
-          <p>${escapeHtml(msg)}</p>
+          ${none ? posty(draftWaking ? 'writing' : 'sleeping', 'posty-l is-live') : ''}
+          <p class="empty-title">${none ? 'No drafts yet' : 'Nothing here'}</p>
+          <p>${!none ? 'No drafts match this filter.' : draftWaking ? `Writing a post for ${escapeHtml(client ? client.name : 'you')}...` : client ? `Want me to write a post for ${escapeHtml(client.name)}?` : "Add a client and I'll write their first post."}</p>
+          ${none && !draftWaking ? `<button class="btn btn-primary btn-sm mt-16" type="button" data-wake="${client ? 'draft' : 'client'}">${client ? 'Write a post' : 'Add a client'}</button>` : ''}
         </div>`;
       return;
     }
@@ -11172,10 +11330,24 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (none) none.hidden = account.google || account.email;
     if (sub && new URLSearchParams(location.search).get('join')) sub.textContent = 'Sign in to join your team\u2019s workspace.';
     setAuthStatus(message || '', tone);
+    authPostySays();
     gate.classList.add('is-open');
     document.documentElement.style.overflow = 'hidden';
     const first = account.google ? google : document.getElementById('authEmailInput');
     if (first) window.setTimeout(() => { try { first.focus(); } catch (e) { /* ignore */ } }, 60);
+  }
+
+  // Posty introduces himself once here and says what happens next.
+  function authPostySays() {
+    const gate = document.getElementById('authGate');
+    const say = document.getElementById('authPostySay');
+    if (!say) return;
+    const joining = new URLSearchParams(location.search).get('join');
+    say.textContent = joining ? "Hi, I'm Posty. Sign in and I'll take you to your team's workspace."
+      : gate.classList.contains('is-signup') ? "Hi, I'm Posty. Sign up and I'll set up your first client with you."
+        : "Hi, I'm Posty. New here? Sign in and I'll set up your first client with you.";
+    const art = document.getElementById('authPosty');
+    if (!art.innerHTML) art.innerHTML = posty('wave', 'is-live is-once');
   }
 
   function setAuthMode(signup, animate) {
@@ -11188,6 +11360,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       if (!new URLSearchParams(location.search).get('join')) {
         t('authSub', signup ? 'It takes a minute. No card and no password needed.' : 'Use your work email to get back to your workspace.');
       }
+      authPostySays();
       t('authSwitchText', signup ? 'Already have a workspace?' : 'New to Posterix?');
       t('authSwitchBtn', signup ? 'Sign in' : 'Create your workspace');
       t('authEmailBtn', signup ? 'Email me a link to start' : 'Email me a sign-in link');
@@ -11438,7 +11611,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 
   // Anything at all saved in this copy, in any of its workspaces.
   function savedInThisCopy() {
-    const holds = (d) => !!d && (MERGE_COLLECTIONS.some((name) => Array.isArray(d[name]) && d[name].length > 0) || !!d.promptNotes || !!d.voicePosts);
+    const holds = (d) => !!d && (MERGE_COLLECTIONS.some((name) => name !== 'onboarding' && Array.isArray(d[name]) && d[name].length > 0) || !!d.promptNotes || !!d.voicePosts);
     try {
       return holds(data) || Object.keys(localStorage).some((k) => k.indexOf(WORKSPACE_DATA_PREFIX) === 0 && holds(JSON.parse(localStorage.getItem(k))));
     } catch (e) { return true; }
@@ -11638,6 +11811,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     await startSyncLoop();
     afterSyncStart();
     if (account.user) await handleJoinLink();
+    setupArrived();
     flushOtherWorkspaces();
     offerCombine(false);
   }
@@ -11696,6 +11870,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       next = raw ? normalizeData(JSON.parse(raw)) : null;
     } catch (e) { next = null; }
     data = next || defaultData();
+    setupReady = false;
     if (carried) {
       // Fresh copies with new ids, so the original workspace is untouched.
       const now = new Date().toISOString();
@@ -11736,6 +11911,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     renderWorkspaces();
     await startSyncLoop();
     afterSyncStart();
+    setupArrived();
   }
 
   async function createTeamWorkspace() {
@@ -12843,6 +13019,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
           item.sendError = '';
           if (!item.followUpStep) setLeadStage(item.leadId, data.leads.some((l) => l.id === item.leadId && l.stage === 'new') ? 'warm' : '');
           saveData();
+          noteDmSent(data.leads.find((l) => l.id === item.leadId), item.recipient);
           showToast('Marked as sent.', 'success');
           PosterixUI.celebrate(btn).then(() => {
             renderOutbox();
@@ -13735,7 +13912,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     set('greetTitle', review || due ? 'Your pipeline is moving' : (sentWeek ? 'Nice work this week' : "Here's your day"));
     set('greetSub', bits.length ? bits.join(' · ') : 'Nothing is waiting on you right now.');
     // Ring: setup progress until setup is done, then reply rate (last 30 days)
-    const steps = START_STEPS.filter((x) => x.done()).length;
+    const steps = setupFinished() ? 3 : [data.clients.length, data.leads.length || SETUP_DONE.post(), SETUP_DONE.dm()].filter(Boolean).length;
     let pct, label;
     if (steps < 3) { pct = Math.round((steps / 3) * 100); label = 'set up'; }
     else {
@@ -13896,8 +14073,12 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   // One picture per pose in /posty/ (see posty/README.md). Small sizes use the close-up of the face.
   // --------------------------------------------------
   const POSTY_POSES = ['wave', 'peek', 'thinking', 'cheer', 'sleeping', 'phone', 'thumbs', 'megaphone'];
-  function posty(pose, cls) {
-    const file = /posty-(xs|s)\b/.test(cls || '') ? 'face' : POSTY_POSES.includes(pose) ? pose : 'wave';
+  // Poses that are still to be drawn, and the one that stands in until then. When a picture
+  // arrives, add it to POSTY_POSES and take its line out of here.
+  const POSTY_STANDINS = { pointing: 'wave', writing: 'thinking', reading: 'thinking', concerned: 'thinking' };
+  function posty(name, cls) {
+    const pose = POSTY_POSES.includes(name) ? name : POSTY_STANDINS[name] || 'wave';
+    const file = /posty-(xs|s)\b/.test(cls || '') ? 'face' : pose;
     return `<span class="posty ${cls || ''}" data-pose="${pose}" aria-hidden="true"><img src="./posty/${file}.webp" alt="" draggable="false" decoding="async"></span>`;
   }
 
@@ -13910,18 +14091,30 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     (data.outbox || []).forEach((m) => {
       if (!m.repliedAt) return;
       const lead = data.leads.find((l) => l.id === m.leadId);
-      news.push({ at: at(m.repliedAt), pose: 'cheer', text: `${(lead && lead.name) || m.recipient || 'Someone'} replied!` });
+      news.push({ at: at(m.repliedAt), pose: 'cheer', text: `${(lead && lead.name) || m.recipient || 'Someone'} replied!`, reply: m });
     });
     const clientName = (id) => { const c = data.clients.find((x) => x.id === id); return c ? c.name : 'A client'; };
     (data.approvals || []).forEach((a) => {
-      if (a.state === 'approved') news.push({ at: at(a.answeredAt), pose: 'cheer', text: `${clientName(a.clientId)} said yes to a post!` });
+      if (a.state === 'approved') news.push({ at: at(a.answeredAt), pose: 'cheer', text: `${clientName(a.clientId)} said yes to a post!`, yes: a });
       if (a.state === 'changes') news.push({ at: at(a.answeredAt), pose: 'phone', text: `${clientName(a.clientId)} asked for a change.` });
     });
     (data.clientMessages || []).forEach((m) => { if (m.from === 'client') news.push({ at: at(m.createdAt), pose: 'cheer', text: `${clientName(m.clientId)} wrote to you!` }); });
     return news.filter((n) => n.at).sort((a, b) => b.at - a.at);
   }
+  // The very first reply, and the first yes from a client, get the big moment. Once ever.
+  function firstNews(fresh) {
+    const reply = fresh.find((n) => n.reply);
+    if (reply && data.outbox.filter((m) => m.repliedAt).length === 1) {
+      const lead = data.leads.find((l) => l.id === reply.reply.leadId);
+      return bigMoment('reply', `${lead ? firstNameOf(lead) : reply.reply.recipient || 'Someone'} replied. Want me to help you answer?`, 'Help me answer', () => (lead ? helpAnswer(lead.id) : initTabs.activate('outbox')));
+    }
+    const yes = fresh.find((n) => n.yes);
+    if (yes && data.approvals.filter((a) => a.state === 'approved').length === 1) return bigMoment('client-yes', `${yes.text.replace('!', '.')} That is your first one.`, 'See the post', () => openClearDay({ key: 'c:' + yes.yes.id }));
+    return false;
+  }
   let postyNewsTimer = 0;
   function watchReplies() {
+    if (!setupReady) return; // until the account's copy is here, a first reply can't be told from an old one
     const news = replyNews();
     try {
       const key = POSTY_SEEN_KEY + ':' + (settings.workspaceKey || '');
@@ -13932,6 +14125,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       if (saved === null) return; // first look at this workspace: nothing is news yet
       const fresh = news.filter((n) => n.at > Number(saved));
       if (!fresh.length) return;
+      if (firstNews(fresh)) return;
       const say = fresh.length === 1 ? fresh[0] : { pose: fresh.some((n) => n.pose === 'cheer') ? 'cheer' : 'phone', text: `${fresh.length} answers came in!` };
       clearTimeout(postyNewsTimer);
       // Lets the message that is already on screen finish first.
@@ -14023,7 +14217,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     guideGo('outreach', `#dmQueue [data-queue-lead="${CSS.escape(pick.lead.id)}"]`);
   }
   function initPosty() {
-    document.querySelectorAll('[data-posty]').forEach((el) => { el.outerHTML = posty(el.dataset.posty, 'posty-l is-live'); });
+    document.querySelectorAll('[data-posty]').forEach((el) => { el.outerHTML = posty(el.dataset.posty, el.dataset.size === 's' ? 'posty-s' : 'posty-l is-live is-once'); });
     const card = document.getElementById('postyMorning');
     if (card) card.addEventListener('click', (e) => {
       const b = e.target.closest('[data-morning]');
@@ -14757,7 +14951,6 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
       if (items.length) animateCount(document.getElementById('greetCount'), items.length);
       const starting = startShowing().step; // still on the first steps: greet, don't report
       document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : starting ? 'Welcome' : 'All clear';
-      if (starting && !items.length) document.getElementById('greetSub').textContent = 'Three short steps and you are working.';
       document.getElementById('greetReviewBtn').hidden = !items.length;
     }
 
@@ -14766,7 +14959,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         <div class="needs-empty">
           ${posty('sleeping', 'posty-l is-live')}
           <strong>Your day is clear</strong>
-          <span>New posts, messages and follow-ups that need a yes land here.</span>
+          <span>${prepState.on && prepState.configured ? "You cleared everything. I'll have more by tomorrow morning." : 'New posts, messages and follow-ups that need a yes land here.'}</span>
         </div>`;
       return;
     }
@@ -14842,6 +15035,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const opts = options || {};
     Object.assign(clearDay, { open: true, busy: false, editing: false, key: opts.key || '', done: 0, tally: { yes: 0, no: 0, later: 0, send: 0, post: 0, client: 0, report: 0, start: 0 }, undo: null, drag: null });
     if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+    if (daysSinceSetup() === 1) setupMark('clear-day-next-morning');
     renderClearDay('enter');
     if (opts.edit) startClearEdit();
   }
@@ -14923,6 +15117,8 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const next = [];
     if (t.send) next.push(`<button type="button" class="btn btn-primary" data-cd-go="sender">Send ${t.send === 1 ? 'the message' : 'the ' + t.send + ' messages'}</button>`);
     if (t.post) next.push(`<button type="button" class="btn ${t.send ? 'btn-secondary' : 'btn-primary'}" data-cd-go="drafts">Schedule ${t.post === 1 ? 'the post' : 'the ' + t.post + ' posts'}</button>`);
+    const cheer = document.getElementById('cdDonePosty');
+    if (cheer && !!cheer.innerHTML !== !!clearDay.done) cheer.innerHTML = clearDay.done ? posty('thumbs', 'is-live') : '';
     const sub = document.getElementById('cdDoneSub');
     if (sub) sub.textContent = prepState.running ? 'Posty is still getting things ready. New cards show up here.' : bits.length ? bits.join(', ') + '.' : 'Nothing is waiting on you.';
     const actions = document.getElementById('cdDoneActions');
@@ -15160,6 +15356,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (key !== settings.workspaceKey) return;
     prepState = next;
     renderNeedsYou();
+    renderStart(); // Posty may have work to hand over
     renderSidebar();
     if (prepState.dueNow) runPrep(false);
   }
@@ -15193,6 +15390,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     if (r && r.ok) prepState = { ...prepState, ...r.payload, checked: true };
     await syncNow(true);
     renderNeedsYou();
+    renderStart();
     renderSidebar();
     if (r && r.ok && r.payload.ran) {
       const text = prepMadeText();
@@ -15407,10 +15605,79 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   }
 
   // --------------------------------------------------
-  // Start here: three steps on Today until the first DM is out.
-  // What is done comes from the workspace itself, so it is right on every device.
+  // Setup with Posty: six short screens on Today, from sign-in to the first real post or DM.
+  // What is done comes from the work itself. The answers, and the simple counts that show
+  // where people stop, live in data.onboarding, so they are the same on every device
+  // (see ONBOARDING.md). Rule for Posty: on screen only while asking, reading, writing,
+  // waiting or reacting.
   // --------------------------------------------------
-  const START_KEY = 'posterix_start';
+  const START_KEY = 'posterix_start'; // the older Start here card: only read, to respect "Hide this"
+  const SETUP_NAMES = { signin: 'Sign in', ask: 'What you do', client: 'Client', post: 'First post', dm: 'First DM', connect: 'Connect', set: 'All set' };
+  let setupReady = false; // the account's own copy has arrived, so an empty workspace really is empty
+  let setupUi = null;
+  const setupMemory = () => {
+    if (!setupUi || setupUi.key !== settings.workspaceKey) setupUi = { key: settings.workspaceKey, hold: '', busy: '', tried: {}, failed: '', voice: '', addOne: false, copied: false, sentTo: '', out: false, said: '', pose: '', work: '', screen: '', awake: false };
+    return setupUi;
+  };
+
+  // ---------- what is remembered ----------
+  const setupItem = () => (data.onboarding || []).find((x) => x.id === 'setup') || null;
+  function saveSetup(patch) {
+    const now = new Date().toISOString();
+    let s = setupItem();
+    if (!s) {
+      s = normalizeOnboarding({ id: 'setup', startedAt: now, createdAt: now });
+      data.onboarding.push(s);
+    }
+    Object.assign(s, patch, { updatedAt: now });
+    saveData();
+    return s;
+  }
+  // Happened at least once, with the time of the first. True only that first time.
+  function setupMark(name) {
+    const id = 'first:' + name;
+    if (!setupReady || data.onboarding.some((x) => x.id === id)) return false;
+    const now = new Date().toISOString();
+    data.onboarding.push(normalizeOnboarding({ id, at: now, createdAt: now, updatedAt: now }));
+    saveData();
+    return true;
+  }
+  // Counted per device, so two devices counting at once never lose one.
+  function setupCount(name) {
+    if (!setupReady || !setupItem()) return;
+    let device = '';
+    try {
+      device = localStorage.getItem('posterix_device') || uid();
+      localStorage.setItem('posterix_device', device);
+    } catch (_) { device = 'device'; }
+    const id = 'count:' + name + ':' + device;
+    const now = new Date().toISOString();
+    let c = data.onboarding.find((x) => x.id === id);
+    if (!c) { c = normalizeOnboarding({ id, createdAt: now }); data.onboarding.push(c); }
+    c.n += 1;
+    c.updatedAt = now;
+    saveData();
+  }
+  function daysSinceSetup() {
+    const s = setupItem();
+    const from = s && Date.parse(s.startedAt);
+    if (!from) return -1;
+    return Math.round((new Date(new Date().toDateString()) - new Date(new Date(from).toDateString())) / 864e5);
+  }
+  function setupReport() {
+    const s = setupItem();
+    const out = { startedAt: s ? s.startedAt : '', path: s ? s.path : '', skipped: s ? s.skipped : [], doneAt: s ? s.doneAt : '', first: {}, counts: {} };
+    data.onboarding.forEach((x) => {
+      const p = x.id.split(':');
+      if (p[0] === 'first') out.first[p[1]] = x.at;
+      if (p[0] === 'count') out.counts[p[1]] = (out.counts[p[1]] || 0) + x.n;
+    });
+    const value = [out.first['post-kept'], out.first['dm-sent']].filter(Boolean).sort()[0];
+    out.minutesToFirstValue = value && s ? Math.round((Date.parse(value) - Date.parse(s.startedAt)) / 6000) / 10 : null;
+    return out;
+  }
+
+  // ---------- which screen ----------
   const startNextDm = () => {
     for (const list of data.leadLists || []) {
       const q = buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO());
@@ -15418,71 +15685,603 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     }
     return null;
   };
-  const START_STEPS = [
-    { id: 'client', name: 'Add your first client', done: () => data.clients.length > 0, note: () => (getActiveClient() || data.clients[0]).name },
-    { id: 'leads', name: 'Bring in your leads', done: () => data.leads.length > 0, note: () => `${data.leads.length} ${data.leads.length === 1 ? 'person' : 'people'}` },
-    { id: 'dm', name: 'Send your first DM', done: () => (data.outbox || []).some((m) => m.status === 'sent'), note: () => 'Sent' }
-  ];
-  let startHtml = '';
-  let startAddOne = false;
-
-  // Only what was skipped or put away is remembered, per workspace and on this device.
-  function startState(patch) {
-    let all = {};
-    try { all = JSON.parse(localStorage.getItem(START_KEY)) || {}; } catch (_) { all = {}; }
-    const key = settings.workspaceKey || 'local';
-    const mine = Object.assign({ skipped: [], hidden: false, begun: false }, all[key], patch);
-    if (patch) { all[key] = mine; try { localStorage.setItem(START_KEY, JSON.stringify(all)); } catch (_) { /* ignore */ } }
-    return mine;
+  const setupEmpty = () => !['leads', 'drafts', 'outbox', 'campaigns', 'accounts', 'clientMessages', 'approvals'].some((k) => (data[k] || []).length);
+  const setupClient = () => { const s = setupItem(); return data.clients.find((c) => s && c.id === s.clientId) || getActiveClient() || data.clients[0] || null; };
+  const setupDraft = () => { const s = setupItem(); return (s && s.draftId && data.drafts.find((d) => d.id === s.draftId)) || null; };
+  const setupConnected = () => postingState.accounts.length > 0 || !!gmailState.connected || data.accounts.some((a) => a.status === 'connected');
+  const SETUP_DONE = {
+    signin: () => true,
+    ask: (s) => !!(s && s.path && s.team),
+    client: () => data.clients.length > 0,
+    post: () => data.drafts.some((d) => d.status === 'keep'),
+    dm: () => data.outbox.some((m) => m.status === 'sent'),
+    connect: setupConnected,
+    set: (s) => !!(s && s.doneAt)
+  };
+  function setupSteps() {
+    const s = setupItem();
+    const jobs = s && s.path === 'outreach' ? ['dm'] : s && s.path === 'both' ? ['post', 'dm'] : ['post'];
+    return ['signin', 'ask', 'client', ...jobs, 'connect', 'set'];
   }
-  const startFinished = () => START_STEPS.every((x) => x.done());
-
   function startShowing() {
-    const st = startState();
-    const next = START_STEPS.find((x) => !x.done() && !st.skipped.includes(x.id));
-    // Someone who was already up and running never sees the closing card.
-    const show = !st.hidden && (!!next || st.begun);
-    return { show, step: show ? next : undefined };
-  }
-
-  function startStepBody(id) {
-    if (id === 'client') {
-      return `<p>A client is anyone you post or send messages for. Working for yourself? Use your own name.</p>
-        <form class="start-row" data-start-form="client"><input class="input" name="name" type="text" maxlength="80" autocomplete="off" aria-label="Client name" placeholder="Client name" required><button class="btn btn-primary" type="submit">Add client</button></form>`;
+    const s = setupItem();
+    // Untouched setup in a workspace that turns out to be in use belongs to someone already up and running.
+    let show = setupReady && !!s && !s.hidden && !s.doneAt && (!!s.path || s.asked || setupEmpty());
+    if (!s && setupReady && setupEmpty()) {
+      let old = {};
+      try { old = (JSON.parse(localStorage.getItem(START_KEY)) || {})[settings.workspaceKey || 'local'] || {}; } catch (_) { old = {}; }
+      show = !old.hidden;
     }
-    const skip = '<button class="btn btn-ghost" type="button" data-start="skip">Skip for now</button>';
-    if (id === 'leads') {
-      return `<p>Leads are the people you want to reach. Have them in Google Sheets or Excel? Import them all at once. You check everything before it is saved.</p>
-        <div class="start-row"><button class="btn btn-primary" type="button" data-start="import">Import a sheet</button><button class="btn btn-secondary" type="button" data-start="one" aria-expanded="${startAddOne}">Add one person</button>${skip}</div>
-        ${startAddOne ? `<form class="start-form" data-start-form="lead">
+    if (!show) return { show: false, step: '' };
+    const ui = setupMemory();
+    const skipped = (x) => !!s && (s.skipped.includes(x) || (x === 'post' && !data.clients.length && s.skipped.includes('client')));
+    return { show, step: setupSteps().find((x) => ui.hold === x || (!SETUP_DONE[x](s) && !skipped(x))) || 'set' };
+  }
+  const setupFinished = () => { const s = setupItem(); return !!(s && s.doneAt) || (data.clients.length > 0 && data.leads.length > 0 && SETUP_DONE.dm()); };
+
+  // ---------- the screens: pose, what Posty says, and the work ----------
+  const SETUP_ICON = {
+    accounts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 9h10M7 13h6"/></svg>',
+    outreach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/></svg>',
+    both: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>'
+  };
+  const setupBtn = (act, label, kind, more) => `<button class="btn btn-${kind || 'primary'}" type="button" data-setup="${act}" ${more || ''}>${label}</button>`;
+  const setupLines = '<div class="setup-lines" aria-hidden="true"><i></i><i></i><i></i></div>';
+  const setupTag = () => `<span class="need-ai" title="Posty is the AI in Posterix">${posty('wave', 'posty-xs')}Written by Posty</span>`;
+  const setupPrivacy = () => (!aiState.configured ? '' : `<p class="setup-note">Posty is AI. To read and write, it sends what you add here to ${aiState.provider === 'anthropic' ? 'Anthropic, the company behind Claude.' : "Google's Gemini. On Google's free plan, Google may use that text to improve its products."}</p>`);
+  const possessive = (name) => name + (/s$/i.test(name) ? "'" : "'s");
+  const firstNameOf = (lead) => String((lead && (lead.name || lead.handle)) || 'them').trim().split(/\s+/)[0];
+  const cleanVoice = (text) => {
+    const line = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean)[0] || '';
+    return line.replace(/^["'\s]+|["'\s.]+$/g, '').replace(/^they sound\s+/i, '').slice(0, 120);
+  };
+
+  const SETUP_VIEW = {
+    ask(s) {
+      const path = s ? s.path : '';
+      const option = (id, title, text) => `<button class="setup-choice" type="button" data-setup="path" data-path="${id}" aria-pressed="${path === id}"><span class="setup-choice-icon">${SETUP_ICON[id]}</span><span><strong>${title}</strong><small>${text}</small></span></button>`;
+      return {
+        pose: 'thinking', title: 'What do you mostly do?',
+        say: path ? 'Is it just you in here, or do you have a team?' : 'What do you want help with first?',
+        work: `<div class="setup-choices" role="group" aria-label="What do you mostly do?">${option('accounts', "Run clients' accounts", 'Posty starts with a first post')}${option('outreach', 'Win clients with outreach', 'Posty starts with a first DM')}${option('both', 'Both', 'A first post, then a first DM')}</div>
+          ${path ? `<div class="setup-team" role="group" aria-label="Who works in here?">${setupBtn('team', 'Just me', 'secondary', 'data-team="solo"')}${setupBtn('team', 'I have a team', 'secondary', 'data-team="team"')}</div>` : ''}`
+      };
+    },
+    client(s, ui) {
+      const c = setupClient();
+      const outreach = s && s.path === 'outreach';
+      if (ui.hold === 'client' && c) {
+        if (ui.busy === 'reading') return { pose: 'reading', title: escapeHtml(c.name), say: `Reading ${possessive(c.name)} posts...`, work: `<blockquote class="setup-quote">${escapeHtml(excerpt(c.voiceProfile, 260))}</blockquote>${setupLines}`, busy: true };
+        const ok = !!ui.voice;
+        return {
+          pose: ok ? 'thinking' : 'concerned', title: ok ? 'Is this them?' : `How does ${escapeHtml(c.name)} sound?`,
+          say: ok ? `They sound ${ui.voice}. Right?` : "I can't read those right now. They're saved, and I'll use them when I write.",
+          work: `<form class="setup-form" data-setup-form="voice"><div class="field"><label for="setupVoice">${ok ? 'They sound' : 'They sound (optional)'}</label><input class="input" id="setupVoice" name="voice" type="text" maxlength="120" autocomplete="off" value="${escapeHtml(ui.voice)}" placeholder="warm, short and a little funny"></div>
+            <p class="field-hint">Change it if it is off. Posty writes from this line and the posts you pasted.</p>
+            <div class="setup-row"><button class="btn btn-primary" type="submit">${ok ? "Yes, that's them" : 'Continue'}</button></div></form>`
+        };
+      }
+      return {
+        pose: 'pointing', title: outreach ? 'Who are you messaging people for?' : 'Add your first client',
+        say: outreach ? 'Who do you send messages for? If it is your own business, use its name.' : "Who do you work for? Add your first client and I'll learn how they sound.",
+        work: `<form class="setup-form" data-setup-form="client">
+          <div class="field setup-point"><label for="setupName">${outreach ? 'Their name, or yours' : 'Client name'}</label><input class="input" id="setupName" name="name" type="text" maxlength="80" autocomplete="off" required></div>
           <div class="form-grid">
-            <div class="field"><label for="startLeadName">Their name</label><input class="input" id="startLeadName" name="name" type="text" maxlength="80" autocomplete="off" required></div>
-            <div class="field"><label for="startLeadPlatform">Where to message them</label><select class="select" id="startLeadPlatform" name="platform"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>TikTok</option></select></div>
-            <div class="field"><label for="startLeadHandle">Their handle</label><input class="input" id="startLeadHandle" name="handle" type="text" maxlength="80" autocomplete="off" placeholder="@name"></div>
+            <div class="field"><label for="setupHandle">Their handle (optional)</label><input class="input" id="setupHandle" name="handle" type="text" maxlength="80" autocomplete="off" autocapitalize="none" placeholder="@name"></div>
+            <div class="field"><label for="setupPlatform">Where they post</label><select class="select" id="setupPlatform" name="platform"><option>Instagram</option><option>X (Twitter)</option><option>LinkedIn</option><option>TikTok</option><option>Facebook</option></select></div>
           </div>
-          <div class="field"><label for="startLeadDm">What you want to say</label><textarea class="textarea" id="startLeadDm" name="dm" rows="3" maxlength="2000" placeholder="You can change this before you send it"></textarea></div>
-          <div class="start-row"><button class="btn btn-primary" type="submit">Add person</button></div>
-        </form>` : ''}`;
+          <div class="field"><label for="setupAbout">What they do (optional)</label><input class="input" id="setupAbout" name="about" type="text" maxlength="160" autocomplete="off" placeholder="e.g. A small coffee shop in Leeds"></div>
+          <div class="field"><label for="setupPosts">Paste 2 or 3 of their posts (optional)</label><textarea class="textarea" id="setupPosts" name="posts" rows="4" maxlength="8000" placeholder="Posty reads them and learns how they sound"></textarea></div>
+          <div class="setup-row"><button class="btn btn-primary" type="submit">Add ${outreach ? 'and continue' : 'client'}</button></div>${setupPrivacy()}</form>`
+      };
+    },
+    post(s, ui) {
+      const c = setupClient();
+      const name = c ? c.name : 'you';
+      const d = setupDraft();
+      if (ui.busy === 'post' || (!d && !ui.tried.post && (aiState.configured || !aiState.checked))) {
+        return { pose: 'writing', title: 'Your first post', say: `Writing a first post for ${name}...`, work: setupLines + setupPrivacy(), busy: true };
+      }
+      const wrote = d && d.preparedBy === 'ai';
+      return {
+        pose: ui.failed === 'post' ? 'concerned' : wrote ? 'phone' : 'concerned', title: 'Your first post',
+        say: wrote ? (ui.failed === 'post' ? "I couldn't write another just now. This one is still here." : `Here's a first post for ${name}. Change anything you like.`) : "I can't write right now, so here's a blank draft.",
+        work: `<form class="setup-form" data-setup-form="post">${wrote ? setupTag() : ''}
+          <textarea class="textarea setup-text" name="post" rows="7" maxlength="6000" aria-label="First post for ${escapeHtml(name)}">${escapeHtml(d ? d.content : '')}</textarea>
+          <p class="field-hint">${wrote ? 'Posty can get things wrong, so check it. ' : ''}Keeping it saves it in Drafts. Nothing is posted.</p>
+          <div class="setup-row"><button class="btn btn-primary" type="submit">Keep it</button>${aiState.configured ? setupBtn('rewrite-post', wrote ? 'Write another' : 'Ask Posty again', 'secondary') : ''}</div></form>`
+      };
+    },
+    dm(s, ui) {
+      if (ui.hold === 'dm') {
+        return {
+          pose: 'cheer', title: 'Your first DM is out', say: `Your first DM is out! Tell me when ${ui.sentTo} replies and I'll help you answer.`,
+          work: `<p>If ${escapeHtml(ui.sentTo)} stays quiet, a follow-up comes due in 3 days. When they reply, open them in Outreach and paste what they said.</p><div class="setup-row">${setupBtn('continue', 'Continue')}</div>`
+        };
+      }
+      const next = startNextDm();
+      if (!next) {
+        const some = data.leads.length > 0;
+        return {
+          pose: 'thinking', title: 'Who do you want to message?',
+          say: some ? 'Nobody here is ready for a DM yet. Add one more person and I will write to them.' : "Bring in a sheet, or add one person, and I'll write the first DM.",
+          work: `<div class="setup-row">${setupBtn('import', 'Import a sheet')}${setupBtn('one', 'Add one person', 'secondary', `aria-expanded="${ui.addOne}"`)}</div>
+            <p class="field-hint">From Google Sheets, Excel or a CSV file. You check everything before it is saved.</p>
+            ${ui.addOne ? `<form class="setup-form setup-more" data-setup-form="lead"><div class="field"><label for="startLeadName">Their name</label><input class="input" id="startLeadName" name="name" type="text" maxlength="80" autocomplete="off" required></div>
+              <div class="form-grid"><div class="field"><label for="startLeadPlatform">Where to message them</label><select class="select" id="startLeadPlatform" name="platform"><option>Instagram</option><option>X</option><option>LinkedIn</option><option>TikTok</option></select></div>
+              <div class="field"><label for="startLeadHandle">Their handle</label><input class="input" id="startLeadHandle" name="handle" type="text" maxlength="80" autocomplete="off" autocapitalize="none" placeholder="@name"></div></div>
+              <div class="setup-row"><button class="btn btn-primary" type="submit">Add person</button></div></form>` : ''}`
+        };
+      }
+      const { lead, list } = next;
+      const who = firstNameOf(lead);
+      if (ui.busy === 'dm' || (!lead.dmDraft && !aiState.checked)) return { pose: 'writing', title: 'Your first DM', say: `Writing your first DM to ${who}...`, work: setupLines, busy: true };
+      if (!lead.dmDraft && aiState.configured && !list.offer && !ui.tried.dm) {
+        return {
+          pose: 'thinking', title: `What are you offering ${escapeHtml(who)}?`, say: `Tell me what you offer and I'll write to ${who}. One line is enough.`,
+          work: `<form class="setup-form" data-setup-form="offer"><div class="field"><label for="setupOffer">What you offer people first</label><input class="input" id="setupOffer" name="offer" type="text" maxlength="200" autocomplete="off" required placeholder="e.g. 3 free short clips from your next live"></div>
+            <div class="setup-row"><button class="btn btn-primary" type="submit">Write the DM</button>${setupBtn('plain-dm', 'Use a standard message', 'ghost')}</div>${setupPrivacy()}</form>`
+        };
+      }
+      const channel = channelForLead(lead);
+      const place = channel === 'Email' ? 'your email' : lead.platform || 'the app';
+      const url = leadProfileUrl(lead);
+      const about = [lead.handle || lead.email, lead.platform, lead.company === lead.name ? '' : lead.company].filter(Boolean).join(' · ');
+      return {
+        pose: ui.failed === 'dm' ? 'concerned' : ui.copied ? 'phone' : '', title: 'Your first DM',
+        say: ui.failed === 'dm' ? "I can't write right now, so here's a standard message. Change it to suit." : ui.copied ? `Go ahead and send it. I'll wait here until you press Mark sent.` : `${who} is ready. Copy this, send it in ${place}, then press Mark sent.`,
+        work: `<form class="setup-form setup-dm" data-setup-form="dm" data-lead="${escapeHtml(lead.id)}">${ui.copied || ui.failed === 'dm' ? '' : `<span class="posty-peek">${posty('peek', 'is-live')}</span>`}
+          <div class="setup-who"><strong>${escapeHtml(lead.name || lead.handle)}</strong><small>${escapeHtml(about)}</small></div>
+          <textarea class="textarea setup-text" name="dm" rows="6" maxlength="4000" aria-label="Message to ${escapeHtml(lead.name || who)}">${escapeHtml(listOpenerFor(list, lead))}</textarea>
+          <p class="field-hint">You send it yourself. Posterix never sends DMs for you.${next.count > 1 ? ` ${next.count - 1} more ${next.count === 2 ? 'person is' : 'people are'} waiting in Outreach.` : ''}</p>
+          <div class="setup-row">${setupBtn('copy-dm', url ? 'Copy and open profile' : 'Copy message', ui.copied ? 'secondary' : 'primary')}<button class="btn btn-${ui.copied ? 'primary' : 'secondary'}" type="submit">Mark sent</button>${aiState.configured ? setupBtn('rewrite-dm', 'Write another', 'ghost') : ''}</div></form>`
+      };
+    },
+    connect(s) {
+      const outreach = s && s.path === 'outreach';
+      const waiting = data.drafts.some((d) => d.status === 'keep' && !d.publishedAt);
+      return {
+        pose: waiting && !outreach ? 'megaphone' : '', title: outreach ? 'Connect your email' : 'Connect where you post',
+        say: outreach ? "Connect Gmail and the emails you approve go out when you press send. You can do this later." : "Connect an account and I'll get your posts ready to go out. You can do this later.",
+        work: `<p>${outreach ? 'DMs work without this. You keep sending those by hand.' : 'Nothing is posted until you say so.'}</p><div class="setup-row">${setupBtn('connect', outreach ? 'Connect Gmail' : 'Connect an account')}${setupBtn('skip', 'Later', 'secondary')}</div>`
+      };
+    },
+    set(s) {
+      const canPrep = prepState.checked && prepState.configured;
+      const c = setupClient();
+      const apps = document.getElementById('aiAppsCard');
+      const row = (act, title, text) => `<button class="guide-row" type="button" data-setup="${act}"><span class="guide-row-t">${escapeHtml(title)}<small>${escapeHtml(text)}</small></span>${GUIDE_ICON.go}</button>`;
+      return {
+        pose: canPrep && prepState.on ? 'sleeping' : 'thumbs', title: "You're set up",
+        say: !canPrep ? "That's setup done. When you need me, press Ask Posty." : prepState.on ? "Good night. I'll have tomorrow's work ready by morning." : "That's setup done. Switch this on and I'll have tomorrow's work ready by morning.",
+        work: `${canPrep ? `<div class="setup-night"><div><strong id="setupNightName">Get my day ready each night</strong><small>Posty writes due follow-ups, posts and weekly reports. Nothing goes out without your yes. ${escapeHtml(prepPrivacyText())}</small></div><button class="prep-switch" type="button" role="switch" aria-checked="${prepState.on}" aria-labelledby="setupNightName" data-setup="night"></button></div>` : ''}
+          <div class="setup-row">${setupBtn('finish', 'Go to Today')}</div>
+          <div class="setup-next">${s && s.team === 'team' ? row('team-go', 'Invite your team', 'Make a shared workspace and send them the link') : ''}${c ? row('share', `Share a page with ${c.name}`, 'A private link where they approve posts and see results') : ''}${apps && !apps.hidden ? row('apps', 'Connect Claude or ChatGPT', 'Let it add leads and message drafts for you') : ''}</div>`
+      };
     }
-    const next = startNextDm();
-    if (!next) {
-      return `<p>Nobody is waiting for a DM yet. Import a sheet with a DM column, or open a lead and put them in a list.</p>
-        <div class="start-row"><button class="btn btn-primary" type="button" data-start="import">Import a sheet</button><button class="btn btn-secondary" type="button" data-start="outreach">Open Outreach</button>${skip}</div>`;
+  };
+
+  // The first morning after setup: Posty wakes up and hands over what is ready. Once.
+  function morningHandover() {
+    const s = setupItem();
+    if (!s || !s.doneAt || !setupReady || data.onboarding.some((x) => x.id === 'first:morning')) return null;
+    const day = (v) => new Date(v).toDateString();
+    const made = prepMadeText();
+    if (!prepState.on || !made || prepState.running || !prepState.lastRunAt || day(prepState.lastRunAt) !== day(Date.now()) || day(s.doneAt) === day(Date.now())) return null;
+    const ui = setupMemory();
+    if (!ui.awake) {
+      ui.awake = 'soon';
+      window.setTimeout(() => { ui.awake = 'yes'; if (setupUi === ui) renderStart(); }, prefersReducedMotion() ? 0 : 1500);
     }
-    return `<p>${next.count === 1 ? `${escapeHtml(next.lead.name || 'Your first person')} is ready.` : `${next.count} people are ready today, starting with ${escapeHtml(next.lead.name || 'the first one')}.`} Copy the message, paste it in the app and send it yourself, then press Mark sent. Posterix never sends DMs for you.</p>
-      <div class="start-row"><button class="btn btn-primary" type="button" data-start="dms">Open today's DMs</button>${skip}</div>`;
+    const awake = ui.awake === 'yes';
+    return {
+      pose: awake ? 'wave' : 'sleeping', title: 'Ready for you', say: awake ? `${new Date().getHours() < 12 ? 'Morning' : 'Hello again'}. I got ${made} ready for you.` : '',
+      work: `<p>Read each one and say yes or no. Nothing has been sent.</p><div class="setup-row">${setupBtn('morning', 'Clear your day')}${setupBtn('morning-later', 'Not now', 'ghost')}</div>`
+    };
   }
 
-  function startDoneHtml() {
-    const client = getActiveClient() || data.clients[0];
-    const apps = document.getElementById('aiAppsCard');
-    const row = (act, title, text) => `<button class="guide-row" type="button" data-start="${act}"><span class="guide-row-t">${escapeHtml(title)}<small>${escapeHtml(text)}</small></span>${GUIDE_ICON.go}</button>`;
-    return `<div class="start-next">
-      ${client ? row('share', `Share a page with ${client.name}`, 'A private link where they approve posts and see results') : ''}
-      ${row('post', 'Write a post', 'Turn rough notes into drafts')}
-      ${row('clear', 'Clear your day', 'Everything that needs your yes, one card at a time')}
-      ${apps && !apps.hidden ? row('apps', 'Connect Claude or ChatGPT', 'Let it add leads and message drafts for you') : ''}
-    </div>`;
+  // ---------- drawing: only the part that changed, so Posty and half-typed words stay put ----------
+  function renderStart() {
+    renderWhoLine();
+    const card = document.getElementById('startCard');
+    if (!card) return;
+    const ui = setupMemory();
+    const { show, step } = startShowing();
+    if (show && !setupItem()) saveSetup({}).updatedAt = ''; // loses to a copy with real answers from another device
+    const s = setupItem();
+    const hello = show ? null : morningHandover();
+    const html = document.documentElement;
+    html.classList.toggle('is-fresh', (show || (!setupReady && !s)) && setupEmpty());
+    html.classList.toggle('is-starting', show);
+    card.hidden = !show && !hello;
+    renderSetupBack(show ? step : '');
+    if (card.hidden) { card.innerHTML = ''; ui.screen = ui.pose = ui.said = ui.work = ''; return; }
+    const screen = show ? step : 'morning';
+    const view = show ? SETUP_VIEW[step](s, ui) : hello;
+    if (!card.querySelector('.setup-stage')) {
+      card.innerHTML = `<div class="setup-top"><ol class="setup-bar" id="setupBar"></ol><button class="setup-away" type="button" data-setup="away">Put Posty away</button></div>
+        <div class="setup-stage"><div class="setup-side"><div class="setup-bubble" id="setupSay" role="status"></div><div class="setup-posty" id="setupPosty"></div></div>
+        <div class="setup-main"><h3 id="setupTitle" tabindex="-1"></h3><div class="setup-work" id="setupWork"></div><div class="setup-ways" id="setupWays"></div></div></div>`;
+      ui.screen = ui.pose = ui.said = ui.work = '';
+    }
+    const el = (id) => document.getElementById(id);
+    card.querySelector('.setup-top').hidden = !show;
+    card.classList.toggle('is-hello', !show);
+    const moved = ui.screen !== screen;
+    if (show) {
+      drawSetupBar(step, s);
+      setupMark('saw-' + step);
+      el('setupWays').innerHTML = view.busy || ['set', 'connect'].includes(step) || ui.hold ? '' : `<button class="setup-way" type="button" data-setup="self">Do it myself</button><button class="setup-way" type="button" data-setup="skip">Skip for now</button>`;
+    } else el('setupWays').innerHTML = '';
+    if (el('setupTitle').innerHTML !== view.title) el('setupTitle').innerHTML = view.title;
+    if (moved || ui.pose !== view.pose) {
+      el('setupPosty').innerHTML = view.pose ? posty(view.pose, 'is-live is-once') : '';
+      card.querySelector('.setup-side').classList.toggle('is-bare', !view.pose);
+      ui.pose = view.pose;
+    }
+    if (ui.said !== view.say) {
+      const say = el('setupSay');
+      say.textContent = view.say;
+      say.hidden = !view.say;
+      say.classList.remove('is-new');
+      void say.offsetWidth;
+      say.classList.add('is-new');
+      ui.said = view.say;
+    }
+    if (moved || ui.work !== view.work) {
+      const work = el('setupWork');
+      // The same screen drawn again (the AI's status arrived, say) keeps what is being typed.
+      const typed = moved ? [] : [...work.querySelectorAll('input[name], textarea[name], select[name]')].filter((f) => f.value !== f.dataset.was).map((f) => [f.name, f.value]);
+      const focus = !moved && work.contains(document.activeElement) ? document.activeElement.name : '';
+      work.innerHTML = view.work;
+      work.querySelectorAll('input[name], textarea[name], select[name]').forEach((f) => {
+        f.dataset.was = f.value;
+        const had = typed.find((t) => t[0] === f.name);
+        if (had) f.value = had[1];
+        if (focus && f.name === focus) f.focus({ preventScroll: true });
+      });
+      ui.work = view.work;
+    }
+    if (moved) {
+      const stage = card.querySelector('.setup-stage');
+      stage.classList.remove('is-in');
+      void stage.offsetWidth;
+      stage.classList.add('is-in');
+      if (ui.screen && html.dataset.tab === 'today') {
+        el('setupTitle').focus({ preventScroll: true });
+        const top = card.getBoundingClientRect().top;
+        if (top < 0) window.scrollBy({ top: top - 90, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      }
+      ui.screen = screen;
+    }
+    if (show && step === 'post' && !setupDraft() && !ui.tried.post && !ui.busy && aiState.checked) writeSetupPost();
+    if (show && step === 'dm' && !ui.hold && !ui.busy && !ui.tried.dm && aiState.configured) {
+      const next = startNextDm();
+      if (next && !next.lead.dmDraft && next.list.offer) writeSetupDm();
+    }
+  }
+
+  // Posty's small face walks along the bar and nods when a step is done.
+  function drawSetupBar(step, s) {
+    const bar = document.getElementById('setupBar');
+    const steps = setupSteps();
+    const at = steps.indexOf(step);
+    const known = !!(s && s.path);
+    const sign = steps.join() + step + known + (s ? s.skipped.join() : '');
+    if (bar.dataset.sign === sign) return;
+    const before = Number(bar.dataset.at || 0);
+    bar.dataset.sign = sign;
+    bar.dataset.at = at;
+    bar.style.setProperty('--n', steps.length);
+    bar.style.setProperty('--at', at);
+    if (!bar.querySelector('.setup-face')) bar.innerHTML = `<li class="setup-face" aria-hidden="true">${posty('wave', 'posty-xs')}</li>`;
+    bar.querySelectorAll('.setup-stop').forEach((x) => x.remove());
+    bar.insertAdjacentHTML('beforeend', steps.map((x, i) => {
+      const skipped = !!s && s.skipped.includes(x) && !SETUP_DONE[x](s);
+      const name = (x === 'post' && !known) ? 'First job' : SETUP_NAMES[x];
+      const inner = `<i aria-hidden="true"></i><span>${name}${skipped ? '<small>Skipped</small>' : ''}</span>`;
+      return `<li class="setup-stop ${i === at ? 'is-now' : i < at ? (skipped ? 'is-skipped' : 'is-done') : ''}" ${i === at ? 'aria-current="step"' : ''}>${skipped && i < at ? `<button type="button" data-setup="back" data-step="${x}" aria-label="Go back to ${name}">${inner}</button>` : inner}</li>`;
+    }).join(''));
+    bar.setAttribute('aria-label', `Setup, step ${at + 1} of ${steps.length}`);
+    if (at > before && before) {
+      const face = bar.querySelector('.setup-face');
+      face.classList.remove('is-nod');
+      void face.offsetWidth;
+      face.classList.add('is-nod');
+    }
+  }
+
+  // Someone who went to another page from a setup screen gets one quiet way back.
+  function renderSetupBack(step) {
+    const el = document.getElementById('setupBack');
+    if (!el) return;
+    const on = !!step && setupMemory().out;
+    el.hidden = !on;
+    if (on) document.getElementById('setupBackText').textContent = `Setup: step ${setupSteps().indexOf(step) + 1} of ${setupSteps().length}, ${SETUP_NAMES[step].toLowerCase()}`;
+  }
+
+  // ---------- Posty's work ----------
+  async function setupAi(task, input) {
+    if (!aiState.configured) return '';
+    try {
+      const r = await gmailPost('/api/ai/run', { task, input });
+      if (r.ok) { aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday; return String(r.payload.text || '').trim(); }
+    } catch (_) { /* the screen says so */ }
+    return '';
+  }
+  async function readSetupVoice(clientId) {
+    const ui = setupMemory();
+    const c = data.clients.find((x) => x.id === clientId);
+    ui.hold = 'client';
+    ui.busy = 'reading';
+    renderToday();
+    const text = cleanVoice(await setupAi('voice', { client: c.name, about: c.about, posts: c.voiceProfile }));
+    ui.busy = '';
+    ui.voice = text;
+    if (setupUi === ui) renderToday();
+  }
+  async function writeSetupPost() {
+    const ui = setupMemory();
+    const c = setupClient();
+    if (ui.busy) return;
+    ui.tried.post = true;
+    ui.failed = '';
+    ui.busy = 'post';
+    renderStart();
+    const old = setupDraft();
+    const written = c ? splitDraftsFromText(await setupAi('posts', {
+      client: c.name, clientType: c.about || c.clientType, platform: c.platform, goal: c.goal, tone: clientTone(c), voice: c.voiceProfile, declined: old ? old.content : '', count: '1'
+    }))[0] : '';
+    if (setupUi !== ui || ui.key !== settings.workspaceKey) return;
+    ui.busy = '';
+    if (!written) ui.failed = 'post';
+    else {
+      const now = new Date().toISOString();
+      const d = setupDraft();
+      if (d) { Object.assign(d, { content: written, preparedBy: 'ai', updatedAt: now }); setupCount('post-dropped'); saveData(); } else {
+        const id = uid();
+        data.drafts = [{ id, clientId: c.id, content: written, status: 'review', scheduledDate: '', preparedBy: 'ai', posts: [], publishedAt: '', xStats: null, createdAt: now, updatedAt: now }, ...data.drafts];
+        saveSetup({ draftId: id });
+      }
+      ui.wrote = written;
+      renderDraftsList();
+    }
+    renderToday();
+  }
+  async function writeSetupDm() {
+    const ui = setupMemory();
+    const next = startNextDm();
+    if (ui.busy || !next) return;
+    const id = next.lead.id;
+    ui.tried.dm = true;
+    ui.failed = '';
+    ui.busy = 'dm';
+    renderStart();
+    const { list, lead } = next;
+    const text = await setupAi('opener', { avatar: list.avatar, offer: list.offer, listSignal: list.signal, name: lead.name, role: lead.role, company: lead.company, platform: lead.platform, signal: lead.signal, detail: lead.detail });
+    if (setupUi !== ui || ui.key !== settings.workspaceKey) return;
+    ui.busy = '';
+    const now = data.leads.find((l) => l.id === id);
+    if (!text) ui.failed = 'dm';
+    else if (now) {
+      if (now.dmDraft) setupCount('dm-dropped');
+      Object.assign(now, { dmDraft: text, updatedAt: new Date().toISOString() });
+      ui.wroteDm = text;
+      saveData();
+      renderDmQueue(true);
+    }
+    renderToday();
+  }
+
+  // ---------- presses ----------
+  function startAddClient(name, more) {
+    const now = new Date().toISOString();
+    const client = Object.assign({ id: uid(), name, clientType: '', platform: '', goal: '', tone: '', voiceProfile: '', handle: '', about: '', voiceSummary: '', createdAt: now, updatedAt: now }, more);
+    data.clients.push(client);
+    selectedClientId = client.id;
+    if (!data.activeClientId) data.activeClientId = client.id;
+    saveData();
+    renderClients();
+    return client;
+  }
+  function startAddLead(name, platform, handle) {
+    const now = new Date().toISOString();
+    let list = data.leadLists[0];
+    if (!list) {
+      list = normalizeLeadList({ id: uid(), name: 'My first list', createdAt: now, updatedAt: now });
+      data.leadLists.push(list);
+    }
+    const lead = normalizeLead({ id: uid(), name, platform, handle, stage: 'new', listId: list.id, createdAt: now, updatedAt: now });
+    data.leads.push(lead);
+    selectedListId = list.id;
+    selectedLeadId = lead.id;
+    saveData();
+    renderOutreach();
+  }
+  function setupSubmit(kind, form) {
+    const ui = setupMemory();
+    const val = (k) => String(form.get(k) || '').trim();
+    if (kind === 'client') {
+      if (!val('name')) { showToast('Type a name first.', 'error'); return; }
+      const c = startAddClient(val('name'), { handle: val('handle'), platform: val('platform'), about: val('about'), voiceProfile: val('posts') });
+      saveSetup({ clientId: c.id });
+      if (c.voiceProfile) { readSetupVoice(c.id); return; }
+    } else if (kind === 'voice') {
+      const c = setupClient();
+      if (c) {
+        if (ui.voice) setupCount(val('voice') === ui.voice ? 'voice-right' : 'voice-changed');
+        Object.assign(c, { voiceSummary: val('voice'), updatedAt: new Date().toISOString() });
+        saveData();
+        renderClients();
+      }
+      ui.hold = '';
+    } else if (kind === 'post') {
+      const text = val('post');
+      if (!text) { showToast('Write something first, or skip for now.', 'error'); return; }
+      const now = new Date().toISOString();
+      const c = setupClient();
+      const d = setupDraft();
+      if (d && d.preparedBy === 'ai') setupCount(text === (ui.wrote || d.content) ? 'post-as-is' : 'post-edited');
+      if (d) Object.assign(d, { content: text, status: 'keep', updatedAt: now });
+      else data.drafts = [{ id: uid(), clientId: c ? c.id : '', content: text, status: 'keep', scheduledDate: '', preparedBy: '', posts: [], publishedAt: '', xStats: null, createdAt: now, updatedAt: now }, ...data.drafts];
+      saveData();
+      setupMark('post-kept');
+      renderDraftsList();
+    } else if (kind === 'lead') {
+      if (!val('name')) { showToast('Type a name first.', 'error'); return; }
+      ui.addOne = false;
+      startAddLead(val('name'), val('platform'), val('handle'));
+    } else if (kind === 'offer') {
+      const next = startNextDm();
+      if (!next || !val('offer')) return;
+      Object.assign(next.list, { offer: val('offer'), updatedAt: new Date().toISOString() });
+      saveData();
+      renderLeadLists(true);
+      writeSetupDm();
+      return;
+    } else if (kind === 'dm') {
+      const next = startNextDm();
+      const text = val('dm');
+      if (!next || !text) { showToast('Write the message first.', 'error'); return; }
+      if (ui.wroteDm) setupCount(text === ui.wroteDm ? 'dm-as-is' : 'dm-edited');
+      ui.hold = 'dm';
+      ui.sentTo = firstNameOf(next.lead);
+      markQueueSent(next.lead, text);
+      burstOn('#setupPosty');
+    }
+    renderToday();
+  }
+  function burstOn(selector) {
+    const el = document.querySelector(selector);
+    if (!el || prefersReducedMotion()) return;
+    const r = el.getBoundingClientRect();
+    PosterixUI.burst(r.left + r.width / 2, r.top + r.height / 2);
+  }
+  function leaveSetup(tab, selector) {
+    setupMemory().out = true;
+    renderStart();
+    guideGo(tab, selector);
+  }
+  function setupPress(act, btn) {
+    const ui = setupMemory();
+    const { step } = startShowing();
+    const s = setupItem();
+    const skipped = s ? s.skipped : [];
+    if (act === 'away') {
+      saveSetup({ hidden: true });
+      ui.out = false;
+      setupCount('away-' + step);
+      renderToday();
+      showToast('Posty is put away. Ask Posty brings setup back.');
+    } else if (act === 'path') saveSetup({ path: btn.dataset.path });
+    else if (act === 'team') saveSetup({ team: btn.dataset.team });
+    else if (act === 'skip') {
+      setupCount('skip-' + step);
+      saveSetup(step === 'ask' ? { path: s && s.path || 'accounts', team: 'solo' } : { skipped: skipped.concat(step) });
+    } else if (act === 'back') saveSetup({ skipped: skipped.filter((x) => x !== btn.dataset.step && !(btn.dataset.step === 'client' && x === 'post')) });
+    else if (act === 'self') {
+      setupCount('self-' + step);
+      if (step === 'ask') { setupPress('away', btn); return; }
+      if (step === 'client') leaveSetup('clients', '#emptyAddClientBtn');
+      else if (step === 'post') leaveSetup('drafts', '#promptNotes');
+      else leaveSetup('outreach', data.leads.length ? '#dmQueue .dm-row' : '#emptyImportBtn, #addLeadBtn');
+      return;
+    } else if (act === 'rewrite-post') { writeSetupPost(); return; }
+    else if (act === 'rewrite-dm') { const next = startNextDm(); if (next && !next.list.offer) { ui.tried.dm = false; next.lead.dmDraft = ''; } else { writeSetupDm(); return; } }
+    else if (act === 'plain-dm') ui.tried.dm = true;
+    else if (act === 'one') {
+      ui.addOne = !ui.addOne;
+      renderStart();
+      if (ui.addOne) document.getElementById('startLeadName').focus();
+      return;
+    } else if (act === 'import') { ui.out = true; ui.importing = true; renderStart(); initTabs.activate('outreach', { scroll: false }); openLeadImport(''); return; }
+    else if (act === 'copy-dm') {
+      const next = startNextDm();
+      const text = btn.closest('form').elements.dm.value.trim();
+      if (!next || !text) return;
+      if (next.lead.dmDraft !== text) { next.lead.dmDraft = text; next.lead.updatedAt = new Date().toISOString(); saveData(); }
+      copyToClipboard(text).then((ok) => { if (!ok) showToast('Copy the message from the box, then send it.', 'error'); });
+      const url = leadProfileUrl(next.lead);
+      if (url) window.open(url, '_blank', 'noopener');
+      ui.copied = true;
+    } else if (act === 'continue') ui.hold = '';
+    else if (act === 'connect') { leaveSetup('accounts', s && s.path === 'outreach' ? '#gmailCard' : '#postingCard'); return; }
+    else if (act === 'night') {
+      const on = !prepState.on;
+      if (on) setupMark('night-on');
+      setPrepAsked();
+      setPrep(on).then(() => { if (setupUi === ui) renderStart(); });
+    } else if (act === 'morning' || act === 'morning-later') {
+      setupMark('morning');
+      if (act === 'morning') openClearDay();
+    } else if (['finish', 'share', 'apps', 'team-go'].includes(act)) {
+      saveSetup({ doneAt: new Date().toISOString() });
+      ui.out = false;
+      if (act === 'share') guideGo('clients', '#shareClientBtn, #clientsList');
+      if (act === 'apps') guideGo('accounts', '#aiAppsCard');
+      if (act === 'team-go') guideGo('accounts', '#createTeamBtn');
+      if (act === 'finish') window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    renderToday();
+  }
+
+  // ---------- firsts: the big moves, once ever each, and never over what someone is typing ----------
+  let momentWaiting = 0;
+  function bigMoment(name, text, button, run) {
+    if (!setupMark(name)) return false;
+    clearInterval(momentWaiting);
+    const free = () => {
+      const a = document.activeElement;
+      return !document.hidden && !guide.open && !document.querySelector('dialog[open], .auth-gate.is-open') && !(a && a.matches('input, textarea, [contenteditable="true"]'));
+    };
+    const show = () => {
+      if (!free()) return;
+      clearInterval(momentWaiting);
+      document.querySelectorAll('.moment').forEach((x) => x.remove());
+      const box = document.createElement('section');
+      box.className = 'moment';
+      box.setAttribute('role', 'status');
+      box.innerHTML = `${posty('cheer', 'is-live')}<div><strong>${escapeHtml(text)}</strong><div class="setup-row"><button class="btn btn-primary btn-sm" type="button">${escapeHtml(button)}</button><button class="btn btn-ghost btn-sm" type="button">Not now</button></div></div>`;
+      const [yes, no] = box.querySelectorAll('button');
+      yes.addEventListener('click', () => { box.remove(); run(); });
+      no.addEventListener('click', () => box.remove());
+      document.body.appendChild(box);
+      burstOn('.moment .posty');
+      PosterixUI.buzz('success');
+    };
+    momentWaiting = setInterval(show, 1500);
+    show();
+    return true;
+  }
+  function noteDmSent(lead, recipient) {
+    if (data.outbox.filter((m) => m.status === 'sent').length !== 1) return;
+    if (setupMemory().hold === 'dm') { setupMark('dm-sent'); return; }
+    bigMoment('dm-sent', `Your first message to ${lead ? firstNameOf(lead) : recipient || 'someone'} is out.`, 'See it in Outbox', () => initTabs.activate('outbox'));
+  }
+  function helpAnswer(leadId) {
+    selectedLeadId = leadId;
+    renderOutreach();
+    if (!PosterixUI.usesSheets()) { guideGo('outreach', '#leadReplyInput'); return; }
+    // On a phone the person opens as a sheet, on top of the page.
+    initTabs.activate('outreach');
+    revealLeadEditor();
+    window.setTimeout(() => { const box = document.getElementById('leadReplyInput'); if (box) box.scrollIntoView({ block: 'center' }); }, 450);
+  }
+
+  // Everything that waited for the account to answer first.
+  function setupArrived() {
+    setupReady = true;
+    const day = daysSinceSetup();
+    if (day === 1 || day === 7) setupMark('back-day-' + day);
+    renderToday();
+    watchReplies();
+  }
+
+  // Opens setup again, from Ask Posty.
+  function reopenStart() {
+    saveSetup({ hidden: false, skipped: [], doneAt: '', asked: true });
+    renderToday();
+    guideGo('today', '#startCard');
   }
 
   // An empty workspace may just be the wrong account: say which one this is.
@@ -15506,65 +16305,6 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     }
     el.innerHTML = `Signed in as <strong>${escapeHtml(account.user.email)}</strong>. Work missing? Check that your other device shows this same email. <button type="button" id="whoSwitchBtn">Use another account</button>`;
     document.getElementById('whoSwitchBtn').addEventListener('click', signOut);
-  }
-
-  function renderStart() {
-    renderWhoLine();
-    const card = document.getElementById('startCard');
-    if (!card) return;
-    const st = startState();
-    const { show, step: now } = startShowing();
-    const fresh = show && !!now && !['leads', 'drafts', 'outbox', 'campaigns', 'accounts', 'clientMessages'].some((k) => (data[k] || []).length);
-    document.documentElement.classList.toggle('is-fresh', fresh);
-    document.documentElement.classList.toggle('is-starting', show && !!now);
-    card.hidden = !show;
-    if (!show) { card.innerHTML = startHtml = ''; return; }
-    const html = `<div class="start-side"><h3>${now ? 'Start here' : "You're set up"}</h3><p>${now ? 'Three short steps. Do the one that is open and the next one follows.' : 'Pick what to do next. All of it is in the menu too.'}</p>
-        <div class="start-bar" aria-hidden="true">${START_STEPS.map((x) => `<i class="${x.done() ? 'is-done' : ''}"></i>`).join('')}</div>
-        ${now ? `<button class="how-btn start-tour" type="button" data-how="today">${HOW_ICON}Show me around first</button>` : ''}
-        <button class="start-hide" type="button" data-start="hide">${now ? 'Hide this' : 'Close'}</button></div>
-      ${now ? `<ol class="start-steps">${START_STEPS.map((x, i) => {
-        const done = x.done();
-        const skipped = !done && st.skipped.includes(x.id);
-        return `<li class="start-step ${done ? 'is-done' : x === now ? 'is-now' : ''}" ${x === now ? 'aria-current="step"' : ''}><span class="start-num" aria-hidden="true">${done ? GUIDE_ICON.tick : i + 1}</span><span class="start-name">${x.name}${done ? `<small>${escapeHtml(x.note())}</small>` : skipped ? '<small>Skipped</small>' : ''}</span>${x === now ? `<div class="start-body">${startStepBody(x.id)}</div>` : ''}</li>`;
-      }).join('')}</ol>` : startDoneHtml()}`;
-    if (html === startHtml) return; // keeps what is being typed when a sync redraws Today
-    startHtml = html;
-    card.innerHTML = html;
-  }
-
-  function startAddClient(name) {
-    const now = new Date().toISOString();
-    const client = { id: uid(), name, clientType: '', platform: '', goal: '', tone: '', voiceProfile: '', createdAt: now, updatedAt: now };
-    data.clients.push(client);
-    selectedClientId = client.id;
-    if (!data.activeClientId) data.activeClientId = client.id;
-    saveData();
-    renderClients();
-  }
-
-  function startAddLead(form) {
-    const now = new Date().toISOString();
-    const val = (k) => String(form.get(k) || '').trim();
-    let list = data.leadLists[0];
-    if (!list) {
-      list = normalizeLeadList({ id: uid(), name: 'My first list', createdAt: now, updatedAt: now });
-      data.leadLists.push(list);
-    }
-    const lead = normalizeLead({ id: uid(), name: val('name'), platform: val('platform'), handle: val('handle'), dmDraft: val('dm'), stage: 'new', listId: list.id, createdAt: now, updatedAt: now });
-    data.leads.push(lead);
-    selectedListId = list.id;
-    selectedLeadId = lead.id;
-    startAddOne = false;
-    saveData();
-    renderOutreach();
-  }
-
-  // Opens the start card again, from Ask Posty.
-  function reopenStart() {
-    startState({ hidden: false, skipped: [], begun: true });
-    renderToday();
-    guideGo('today', '#startCard');
   }
 
   // --------------------------------------------------
@@ -15656,45 +16396,23 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     const card = document.getElementById('startCard');
     if (!card) return;
     card.addEventListener('submit', (e) => {
-      const kind = e.target.getAttribute('data-start-form');
+      const kind = e.target.getAttribute('data-setup-form');
       if (!kind) return;
       e.preventDefault();
-      const form = new FormData(e.target);
-      const name = String(form.get('name') || '').trim();
-      if (!name) { showToast('Type a name first.', 'error'); return; }
-      startState({ begun: true });
-      if (kind === 'client') startAddClient(name); else startAddLead(form);
-      showToast(`${name} added.`, 'success');
-      renderToday();
-      const next = card.querySelector('.start-body .btn-primary');
-      if (next) next.focus({ preventScroll: true });
+      setupSubmit(kind, new FormData(e.target));
     });
     card.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-start]');
-      if (!btn) return;
-      const act = btn.getAttribute('data-start');
-      if (act === 'hide') { startState({ hidden: true }); renderToday(); showToast('Hidden. Ask Posty brings it back.'); return; }
-      startState({ begun: true });
-      if (act === 'skip') {
-        const step = START_STEPS.find((x) => !x.done() && !startState().skipped.includes(x.id));
-        // No leads means nobody to message, so that step goes with it.
-        startState({ skipped: startState().skipped.concat(step.id === 'leads' ? ['leads', 'dm'] : step.id) });
-        renderToday();
-      } else if (act === 'one') {
-        startAddOne = !startAddOne;
-        renderStart();
-        if (startAddOne) document.getElementById('startLeadName').focus();
-      } else if (act === 'import') { initTabs.activate('outreach', { scroll: false }); openLeadImport(''); }
-      else if (act === 'outreach') initTabs.activate('outreach');
-      else if (act === 'dms') {
-        const next = startNextDm();
-        if (next) { selectedListId = next.list.id; listEditorDirtyId = ''; renderLeadLists(true); }
-        guideGo('outreach', '#dmQueue .dm-row');
-      } else if (act === 'share') guideGo('clients', '#shareClientBtn, #clientsList');
-      else if (act === 'post') guideGo('drafts', '#promptNotes');
-      else if (act === 'clear') openClearDay();
-      else if (act === 'apps') guideGo('accounts', '#aiAppsCard');
+      const btn = e.target.closest('[data-setup]');
+      if (btn) setupPress(btn.getAttribute('data-setup'), btn);
     });
+    const back = document.getElementById('setupBackBtn');
+    // The way back sticks just under the page header, whose height changes with the screen and the scroll.
+    const header = document.getElementById('appHeader');
+    const place = () => document.documentElement.style.setProperty('--under-header', `${Math.round((parseFloat(getComputedStyle(header).top) || 0) + header.offsetHeight + 8)}px`);
+    if (header) { place(); if (window.ResizeObserver) new ResizeObserver(place).observe(header); }
+    if (back) back.addEventListener('click', () => initTabs.activate('today'));
+    document.addEventListener('posterix:tab', (e) => { if (e.detail === 'today') { setupMemory().out = false; setupMemory().importing = false; } });
+    wireWakeButtons();
   }
 
   function renderAll() {
@@ -17013,6 +17731,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
   }
 
   async function askGuide(text) {
+    if (daysSinceSetup() >= 0 && daysSinceSetup() < 7) setupCount('ask-posty');
     const goal = guideGoal();
     const goalId = goal ? goal.id : '';
     const here = guideHere(goal);
@@ -17086,7 +17805,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
     return `${postySays("Hi, I'm Posty. Ask me about your clients, your drafts or your outreach. Or tell me what you need to get done and I'll take you through it.")}
       <div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>
       <button class="guide-row" type="button" data-g="show"><span class="guide-row-t">Show me how this page works<small>Try it with made-up people first</small></span>${GUIDE_ICON.go}</button>
-      ${startFinished() ? '' : `<button class="guide-row" type="button" data-g="begin"><span class="guide-row-t">New here? Start with the basics<small>Add a client, bring in leads, send your first DM</small></span>${GUIDE_ICON.go}</button>`}
+      ${setupFinished() ? '' : `<button class="guide-row" type="button" data-g="begin"><span class="guide-row-t">New here? Start with the basics<small>Add a client, bring in leads, send your first DM</small></span>${GUIDE_ICON.go}</button>`}
       ${active.length ? `<h4>What you're working on</h4>${active.map(({ g, p }) => `
         <button class="guide-row" type="button" data-g="open" data-id="${escapeHtml(g.id)}"><span class="guide-pie ${p.waiting ? 'is-waiting' : ''}" style="--p:${Math.round(100 * Math.min(p.index, p.steps.length) / Math.max(1, p.steps.length))}" aria-hidden="true"></span>
         <span class="guide-row-t">${escapeHtml(g.title)}<small>${escapeHtml(guideLine(g, p))}</small></span>${GUIDE_ICON.go}</button>`).join('')}` : ''}
@@ -17508,7 +18227,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         Object.assign(msg, { status: 'sent', sentAt: now, sendError: '', updatedAt: now });
         if (!msg.followUpStep && plan.lead.stage === 'new') setLeadStage(plan.lead.id, 'warm');
         PosterixUI.buzz('success');
-        saveData(); renderOutbox(); renderOutreach(); renderToday(); redraw();
+        saveData(); noteDmSent(plan.lead, msg.recipient); renderOutbox(); renderOutreach(); renderToday(); redraw();
         return;
       case 'replied': markGoalReply(msg); touchGoal(goal); redraw(); return;
       case 'stop': msg.followUpClosedAt = now; msg.updatedAt = now; saveData(); renderOutbox(); renderToday(); redraw(); return;
@@ -17555,7 +18274,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
         const idea = kept('idea');
         if (!idea) { showToast('Give me a rough idea first.', 'error'); return; }
         const client = getActiveClient();
-        const text = await guideWork(act, () => runAi('guide_posts', { idea, platform: goal.who.platform || (client && client.platform) || '', tone: (client && client.tone) || '' }, 'guide-' + goal.id));
+        const text = await guideWork(act, () => runAi('guide_posts', { idea, platform: goal.who.platform || (client && client.platform) || '', tone: (client && clientTone(client)) || '' }, 'guide-' + goal.id));
         if (!text) return;
         goal.about = idea.slice(0, 300);
         addGoalDrafts(goal, text.split(/\n\s*---+\s*\n/).map((s) => s.trim()).filter(Boolean).slice(0, 3));
@@ -17753,6 +18472,7 @@ html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .gr
 
   window.Posterix = {
     getData: () => JSON.parse(JSON.stringify(data)),
+    onboarding: setupReport,
     version: DATA_VERSION,
     posty,
     // What results.js needs from the app.
