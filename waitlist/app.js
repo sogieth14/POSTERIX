@@ -18,6 +18,7 @@
     const note = form.querySelector("[data-note]");
     btn.classList.remove("busy");
     btn.classList.add("ok");
+    document.dispatchEvent(new CustomEvent("posterix:joined"));
     btn.disabled = true;
     btn.querySelector(".go-label").textContent = already ? "Already on the list ✓" : "You’re in ✓";
     input.readOnly = true;
@@ -503,4 +504,22 @@ const dive = (() => {
     };
     requestAnimationFrame(step);
   });
+})();
+
+// Posty: waves when the "Meet Posty" section comes into view, and cheers when someone joins.
+(() => {
+  const meet = document.querySelector(".posty");
+  if (meet) {
+    if (!("IntersectionObserver" in window)) meet.classList.add("seen");
+    else new IntersectionObserver((es, io) => {
+      if (es.some((e) => e.isIntersecting)) { meet.classList.add("seen"); io.disconnect(); }
+    }, { threshold: 0.3 }).observe(meet);
+  }
+  const posty = document.querySelector(".close-posty");
+  if (posty) {
+    new Image().src = posty.dataset.cheer;
+    document.addEventListener("posterix:joined", () => {
+      posty.src = posty.dataset.cheer; posty.alt = "Posty cheering"; posty.classList.add("cheer");
+    });
+  }
 })();
