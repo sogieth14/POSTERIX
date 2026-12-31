@@ -9,7 +9,7 @@ const html = fs.readFileSync(new URL('../posterix.html', import.meta.url), 'utf8
 const a = html.indexOf('// BEGIN POSTERIX GUIDE LOGIC');
 const b = html.indexOf('// END POSTERIX GUIDE LOGIC');
 assert.ok(a >= 0 && b > a, 'guide logic block not found');
-const { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject, isGuideQuestion, guideLocalAnswer, readGuideAnswer, GUIDE_PLACES, GUIDE_HERE } = new Function(html.slice(a, b) + '\nreturn { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject, isGuideQuestion, guideLocalAnswer, readGuideAnswer, GUIDE_PLACES, GUIDE_HERE };')();
+const { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject, isGuideQuestion, guideLocalAnswer, readGuideAnswer, namesIn, GUIDE_PLACES, GUIDE_HERE } = new Function(html.slice(a, b) + '\nreturn { normalizeGoal, readGoalText, readGuideReply, goalPlan, splitSubject, isGuideQuestion, guideLocalAnswer, readGuideAnswer, namesIn, GUIDE_PLACES, GUIDE_HERE };')();
 
 let passed = 0;
 const test = async (name, fn) => { await fn(); passed += 1; console.log('ok - ' + name); };
@@ -78,6 +78,28 @@ await test('a bad AI answer never reaches the person', () => {
   assert.equal(read('{"reply":"ok","go":"they-replied"}').go, '');
   assert.equal(read('{"reply":"ok","go":"they-replied"}', 'x', { ...here, stage: 'wait' }).go, 'they-replied');
   assert.equal(read('{"reply":"DM @dana."}', 'x', here, 'Dana, @dana').reply, 'DM @dana.');
+});
+
+await test('Posty knows the people and clients a question names, with AI off too', () => {
+  const people = [{ name: 'Dana Okafor', line: 'Dana Okafor: replied 2d ago.' }, { name: 'Ada Obi', line: 'Ada Obi: no message sent yet.' }, { name: 'Ada Lee', line: 'x' }];
+  assert.deepEqual(namesIn('has dana replied?', people).map((p) => p.name), ['Dana Okafor']);
+  assert.deepEqual(namesIn('what about Ada?', people), [], 'two people share the first name');
+  assert.deepEqual(namesIn("How's Ada Obi's DM", people).map((p) => p.name), ['Ada Obi']);
+  const here = { tab: 'today', stage: '', step: '', quiet: [], people, clients: [{ name: 'Bloom Coffee', line: 'Bloom Coffee: 2 to review.' }], counts: { clients: 1, drafts: 4, leads: 3, replies: 1 } };
+  assert.equal(guideLocalAnswer('Has Dana replied?', here).reply, 'Dana Okafor: replied 2d ago.');
+  assert.equal(guideLocalAnswer('what is happening with Bloom Coffee?', here).reply, 'Bloom Coffee: 2 to review.');
+  assert.equal(guideLocalAnswer('how many clients do I have?', here).reply, 'You have 1 client.');
+  assert.equal(guideLocalAnswer('how many drafts are there', here).go, 'saved-drafts');
+});
+
+await test('every Posty pose has its picture, saved for offline use', () => {
+  const poses = JSON.parse(/const POSTY_POSES = (\[[^\]]*\]);/.exec(html)[1].replace(/'/g, '"'));
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  poses.concat('face').forEach((pose) => {
+    assert.ok(fs.existsSync(new URL(`../posty/${pose}.webp`, import.meta.url)), pose);
+    assert.ok(sw.includes(`./posty/${pose}.webp`), pose);
+  });
+  [...html.matchAll(/posty\('(\w+)'/g)].forEach((m) => assert.ok(poses.includes(m[1]), m[1]));
 });
 
 await test('AI steps keep only known screens and at most six', () => {
@@ -160,13 +182,16 @@ await test('the guide tasks run on the server and send only what they are given'
   const seen = [];
   globalThis.fetch = async (url, o) => { seen.push(JSON.parse(o.body)); return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })); };
   try {
-    for (const [task, input] of [['guide', { goal: 'book a call' }], ['guide_message', { goal: 'Book a short call', name: 'Dana', secret: 'no' }], ['guide_posts', { idea: 'new studio' }]]) {
+    for (const [task, input] of [['guide', { goal: 'book a call' }], ['guide_message', { goal: 'Book a short call', name: 'Dana', secret: 'no' }], ['guide_posts', { idea: 'new studio' }], ['guide_chat', { question: 'who is quiet?', clients: 'Bloom: 1 waiting', drafts: 'To review', outreach: 'Dana: replied', emails: 'no@no.com' }]]) {
       const r = await handleApi(new Request('http://x/api/ai/run?key=guide1', { method: 'POST', body: JSON.stringify({ task, input }) }), store, { GEMINI_API_KEY: 'k' });
       assert.equal(r.status, 200, task);
     }
   } finally { globalThis.fetch = real; }
   assert.equal(seen[0].contents[0].parts[0].text, 'What they want to do: book a call');
   assert.ok(!JSON.stringify(seen[1]).includes('secret'));
+  const chat = seen[3].contents[0].parts[0].text;
+  assert.match(chat, /Clients: Bloom[\s\S]*Outreach: Dana/);
+  assert.ok(!chat.includes('no@no.com'));
 });
 
 console.log(`\n${passed} guide tests passed`);

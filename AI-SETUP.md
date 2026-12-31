@@ -12,7 +12,7 @@ Posterix runs on **Google Gemini's free tier** by default, so you don't need a c
 
 Good to know:
 - The free tier has per-minute and per-day limits per model. That's plenty for testing and the first users. When you outgrow it, turn on billing in AI Studio and the same key keeps working.
-- Outside the EU, UK and Switzerland, Google may use free-tier prompts to improve its models. Posterix only sends what the task needs: the lead or campaign details you typed, or in the guide your question, which screen you are on, a short count of what is waiting, your goal, the person's name, role and company, and the message or reply you are working on.
+- Outside the EU, UK and Switzerland, Google may use free-tier prompts to improve its models. Posterix only sends what the task needs: the lead or campaign details you typed, or when you ask Posty, your question, which screen you are on, what is waiting, your goal, a short summary of your clients, drafts and leads (names, companies, stages and the start of each draft, but no email addresses, handles or notes), the person's name, role and company, and the message or reply you are working on.
 
 ## 2. Add it in Vercel
 
@@ -25,11 +25,11 @@ Good to know:
 
 ## 3. Check it
 
-Open Posterix with sync turned on (a workspace key), go to **Outreach → Today's queue** and click **Write with AI**. If it says AI is not switched on, check the variable name and redeploy. If it says the key was rejected, create a new key in AI Studio and replace it.
+Open Posterix with sync turned on (a workspace key), go to **Outreach → Today's queue** and click **Ask Posty to write it**. If it says AI is not switched on, check the variable name and redeploy. If it says the key was rejected, create a new key in AI Studio and replace it.
 
 ## Getting the day ready each night
 
-Once the key is in, Today shows a switch: **AI gets it ready each night**. It is off until someone in the workspace turns it on. When it is on, Posterix writes these ahead of time and leaves them in **Clear your day** for a yes or no:
+Once the key is in, Today shows a switch: **Posty gets it ready each night**. It is off until someone in the workspace turns it on. When it is on, Posterix writes these ahead of time and leaves them in **Clear your day** for a yes or no:
 
 - follow-ups that are due and got no reply (up to 12)
 - two posts for each client who has a goal or voice notes (up to 5 clients a night, and none for a client with 3 posts already waiting)
@@ -59,6 +59,6 @@ On Windows PowerShell: `$env:GEMINI_API_KEY="your-key"; node server.js`
 
 ## What it can and can't do
 
-- Fixed tasks only: opener, reply coach, brief, caption, follow-up, posts, weekly report, rewrite, and the guide (reading a goal, answering questions about the app, writing its messages, three takes on a post). The server holds the prompts, so the endpoint can't be used as a general chatbot.
+- Fixed tasks only: opener, reply coach, brief, caption, follow-up, posts, weekly report, rewrite, and Ask Posty (reading a goal, answering questions about the app and what is in the workspace, writing its messages, three takes on a post). The server holds the prompts, so the endpoint can't be used as a general chatbot.
 - Each workspace has a daily cap, so a leaked workspace key can't run up a large bill.
 - It never sends anything. Every message is still sent by you.

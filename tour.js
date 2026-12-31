@@ -168,7 +168,7 @@
       { sel: '#tab-today .kpi-row', title: 'Your numbers', text: 'How many drafts, messages and leads you have. Press a number to open its page.' },
       { sel: '#tab-today .chart-main', title: 'How the work is going', text: 'Your last two weeks, day by day. Switch it between drafts, messages, replies and new leads.' },
       { sel: '#sidebar, #sbOpenBtn', title: 'Every page is in this menu', text: 'Clients, Outreach, Campaigns, Results and the rest. Each page has its own "How this works".' },
-      { sel: '#guideFab', title: 'Not sure what to do?', text: 'Say it in your own words, like "book a call with Dana", and Guide me takes you there step by step.' }
+      { sel: '#guideFab', title: 'Not sure what to do?', text: 'Say it in your own words, like "book a call with Dana", and Posty takes you there step by step.' }
     ],
     clients: [
       { sel: '#tab-clients .clients-list-card', title: 'Everyone you work for', text: 'Each client keeps their own drafts, results and private page.' },
@@ -191,7 +191,7 @@
       { sel: '#outreachLayout .outreach-list-card', title: 'Everyone and where they stand', text: 'New, warm, replied, won or lost. Press a stage to see only those people.' },
       { sel: '[data-lead-id="ex-l5"]', press: true, until: '#leadReplyInput', title: 'Open a person', text: 'Sam answered and asked about the price.', ask: 'Press Sam.' },
       { sel: '#leadReplyInput', near: '[data-lead-id="ex-l5"]', type: 'Looks good. How much is it a month?', title: 'When someone replies', text: 'Paste what they said.', ask: 'Type or paste their reply.' },
-      { sel: '#leadReplyBtn', near: '[data-lead-id="ex-l5"]', press: true, until: '#leadReplyOutput', title: 'Get your next message', text: 'AI suggests an answer from what you know about them. You read it and send it.', ask: 'Press it.' },
+      { sel: '#leadReplyBtn', near: '[data-lead-id="ex-l5"]', press: true, until: '#leadReplyOutput', title: 'Get your next message', text: 'Posty suggests an answer from what you know about them. You read it and send it.', ask: 'Press it.' },
       { sel: '#leadReplyOutput', near: '[data-lead-id="ex-l5"]', title: 'Make it yours', text: 'Change anything, then use it in a message.' }
     ],
     drafts: [
@@ -232,7 +232,7 @@
       { sel: '.rs-compare .rs-bar[aria-pressed="false"]', press: true, title: 'Look closer at one account', text: 'Every bar opens the story behind it.', ask: 'Press this bar.' },
       { sel: '.rs-one', title: 'How it has been going', text: 'Followers and likes over time, with the best post of the period.' },
       { sel: '[data-rs-view="rivals"]', press: true, until: '[data-rs-view="rivals"][aria-pressed="true"]', title: 'Against the competition', text: 'Add the accounts your client competes with and compare them fairly.', ask: 'Press Competitors.' },
-      { sel: '.rs-versus, .rs-col .card', title: 'Who is ahead', text: 'Your client next to each competitor on the same platform. AI can explain what the others do better.' },
+      { sel: '.rs-versus, .rs-col .card', title: 'Who is ahead', text: 'Your client next to each competitor on the same platform. Posty can explain what the others do better.' },
       { sel: '#resultsActions .btn', title: 'Add accounts here', text: 'Some networks fill in on their own. For the others you type the numbers in, about a minute a week.' }
     ],
     accounts: [

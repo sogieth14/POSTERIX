@@ -20,7 +20,7 @@ async function run(browser, label, opts) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('dialog', (d) => { errors.push('browser pop-up: ' + d.message()); d.accept(); });
   page.on('popup', (p) => { errors.push('opened ' + p.url()); });
-  page.on('request', (r) => { if (r.frame() !== page.mainFrame() && !/\/(posterix\.html\?practice=\w+|results\.(js|css)|tour\.(js|css)|[\w-]+\.(png|svg|webmanifest))$|fonts\.g/.test(r.url())) calls.push(r.method() + ' ' + r.url()); });
+  page.on('request', (r) => { if (r.frame() !== page.mainFrame() && !/\/(posterix\.html\?practice=\w+|results\.(js|css)|tour\.(js|css)|[\w-]+\.(png|webp|svg|webmanifest))$|fonts\.g/.test(r.url())) calls.push(r.method() + ' ' + r.url()); });
   await page.goto(BASE + '/posterix.html');
   await page.waitForTimeout(700);
   // Work of their own that practice must leave alone (sync off, so nothing else changes it).

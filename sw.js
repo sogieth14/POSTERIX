@@ -1,4 +1,4 @@
-const CACHE_NAME = 'posterix-v36';
+const CACHE_NAME = 'posterix-v37';
 const ASSETS = [
   './',
   './posterix.html',
@@ -16,7 +16,16 @@ const ASSETS = [
   './apple-touch-icon.png',
   './logo.png',
   './icon.svg',
-  './favicon-32.png'
+  './favicon-32.png',
+  './posty/face.webp',
+  './posty/wave.webp',
+  './posty/peek.webp',
+  './posty/thinking.webp',
+  './posty/cheer.webp',
+  './posty/sleeping.webp',
+  './posty/phone.webp',
+  './posty/thumbs.webp',
+  './posty/megaphone.webp'
 ];
 
 self.addEventListener('install', (event) => {
