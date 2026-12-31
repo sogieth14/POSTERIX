@@ -93,6 +93,13 @@ async function run(browser, label, opts, theme) {
   await page.click('[data-g="quiet-replied"]');
   await page.waitForFunction(() => { const el = document.querySelector('#toast .posty'); return el && el.dataset.pose === 'cheer' && /Ada Obi replied/.test(document.getElementById('toast').textContent); }, null, { timeout: 6000 });
   log(true, P + 'cheers when someone replies');
+  await page.waitForTimeout(400);
+  const clear = await page.evaluate(() => {
+    const box = (el) => el.getBoundingClientRect();
+    const toast = box(document.getElementById('toast')), said = box([...document.querySelectorAll('.guide-turn')].pop());
+    return toast.right <= said.left || toast.bottom <= said.top || toast.top >= said.bottom;
+  });
+  log(clear, P + 'the message does not cover the last answer');
   await t.shot(label + '-4-cheer');
   await page.waitForTimeout(2500);
   await page.reload();

@@ -5002,7 +5002,7 @@ button.guide-row { cursor: pointer; }
 @media (max-width: 1099.98px) {
   .guide-x { display: none; }
   :root[data-theme] .guide.px-sheet { padding-bottom: 0; }
-  html.guide-open .toast { bottom: calc(172px + var(--safe-b)); }
+  html.guide-open .toast { top: calc(88px + var(--safe-t)); bottom: auto; } /* the newest answer is at the bottom */
   .guide-fab { right: 16px; bottom: calc(104px + var(--safe-b)); padding: 0 18px 0 14px; }
   /* out of the way while reading down the page, back on the way up */
   .guide-fab.is-away { opacity: 0; pointer-events: none; transform: translateY(12px); }
