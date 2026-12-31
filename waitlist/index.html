@@ -2,6 +2,18 @@
 <html lang="en" data-theme="ash">
 <head>
 <meta charset="utf-8">
+<script>
+  // The waitlist's home is posterix.subarusmm.xyz/waitlist/.
+  // "/waitlist" without the slash would load the app's files, so add it.
+  if (/\/waitlist$/.test(location.pathname)) location.replace(location.pathname + "/" + location.search + location.hash);
+  // The old GitHub Pages link moves people to the new address, but only once that address answers,
+  // so the old link keeps working on its own until the domain is set up.
+  if (/github\.io$/.test(location.hostname) && window.fetch) {
+    fetch("https://posterix.subarusmm.xyz/api/health", { cache: "no-store" })
+      .then(function (r) { if (r.ok) location.replace("https://posterix.subarusmm.xyz/waitlist/" + location.search + location.hash); })
+      .catch(function () {});
+  }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Posterix: the workspace for social media managers</title>
 <meta name="description" content="Find clients, win them, run their content and prove it worked. Posterix is one workspace for social media managers, agencies, clippers and cold outreach. Join the waitlist.">
@@ -26,13 +38,13 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Posterix: find clients, win them, run their content and prove it worked">
 <meta property="og:description" content="One workspace for social media managers, agencies, clippers and cold outreach. Join the waitlist for early access.">
-<meta property="og:url" content="https://getposterix.vercel.app/">
-<meta property="og:image" content="https://getposterix.vercel.app/assets/og.png">
+<meta property="og:url" content="https://posterix.subarusmm.xyz/waitlist/">
+<meta property="og:image" content="https://posterix.subarusmm.xyz/waitlist/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <a class="skip" href="#join">Skip to the signup form</a>
@@ -49,6 +61,7 @@
     <span><b>Posterix</b><small>Early access</small></span>
   </a>
   <nav class="pills" aria-label="Page sections">
+    <a href="#posty">Meet Posty</a>
     <a href="#film">Film</a>
     <a href="#demo">Try it</a>
     <a href="#how">How it works</a>
@@ -107,6 +120,23 @@
     </div>
   </section>
 
+  <section class="posty" id="posty" aria-labelledby="posty-title">
+    <div class="posty-art"><img src="assets/posty/wave.webp" alt="Posty, the Posterix elephant, waving" width="276" height="384"></div>
+    <div class="posty-words">
+      <h2 id="posty-title">Meet Posty, the helper inside Posterix</h2>
+      <div class="bubble">
+        <p>Hi, I’m Posty. Every morning I go through your leads and line up the people worth messaging today. I write a first draft of each DM and email in your voice, get your clients’ posts ready, and put their results on one page they can open.</p>
+        <p>You read it all and press send. I never send anything by myself.</p>
+      </div>
+      <ul class="posty-does">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Lines up who to message</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>Drafts DMs and emails</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Builds client reports</li>
+        <li class="you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>You check and send</li>
+      </ul>
+    </div>
+  </section>
+
   <section class="launch" id="film" aria-labelledby="film-title">
     <div class="try-head">
       <h2 id="film-title">Watch the launch film</h2>
@@ -126,6 +156,7 @@
       <p>This is the real dashboard with sample data. Switch views, send a DM, change the report.</p>
     </div>
     <div class="demo">
+      <img class="demo-peek" src="assets/posty/peek.webp" alt="" width="384" height="237" aria-hidden="true">
       <div class="app" aria-label="Interactive Posterix dashboard with sample data">
         <div class="app-bar">
           <div class="ws"><img src="assets/mark.svg" alt="" width="22" height="22"><span><b>Northside Social</b><small>Agency workspace</small></span></div>
@@ -227,10 +258,10 @@
   <section class="how" id="how" aria-labelledby="how-title">
     <h2 id="how-title">From the first message to the monthly report</h2>
     <ol class="steps">
-      <li><h3>Find clients</h3><p>Build small, sharp prospect lists by signal instead of buying giant databases. Each lead comes with the context you need to write to them.</p></li>
-      <li><h3>Win them</h3><p>Work one daily queue of DMs and emails. AI drafts the opener in your voice, you send it yourself, and no follow-up slips.</p></li>
-      <li><h3>Run the work</h3><p>Plan and schedule posts across every client account, and run clipping, UGC and ad campaigns from one board.</p></li>
-      <li><h3>Prove results</h3><p>Send each client a private link with a full breakdown of their accounts. No more screenshots in the group chat.</p></li>
+      <li><img src="assets/posty/thinking.webp" alt="" width="318" height="384"><h3>Find clients</h3><p>Paste in your leads or import a sheet. Posty works out who is worth a message today and why, so you start with a short list instead of a giant database.</p></li>
+      <li><img src="assets/posty/phone.webp" alt="" width="293" height="384"><h3>Win them</h3><p>Posty drafts the opener and the follow-ups in your voice. You read each one, send it yourself, and Posty reminds you when someone is due a follow-up.</p></li>
+      <li><img src="assets/posty/megaphone.webp" alt="" width="351" height="384"><h3>Run the work</h3><p>Plan posts across every client account, and run clipping, UGC and ad campaigns from one board. Posty gets captions ready for you to approve.</p></li>
+      <li><img src="assets/posty/thumbs.webp" alt="" width="294" height="384"><h3>Prove results</h3><p>Each client gets a private link with their accounts’ results, and Posty writes the short summary of what changed and what to do next.</p></li>
     </ol>
   </section>
 
@@ -276,7 +307,7 @@
 
   <section class="close" aria-labelledby="close-title">
     <div class="close-card">
-      <img src="assets/mark.svg" alt="" width="56" height="56">
+      <img class="close-posty" src="assets/posty/thumbs.webp" alt="Posty giving a thumbs up" width="294" height="384" data-cheer="assets/posty/cheer.webp">
       <h2 id="close-title">Get in before the doors open</h2>
       <p>Waitlist members get first access and hear about pricing before anyone else.</p>
       <form class="signup center" data-signup novalidate>
@@ -307,6 +338,6 @@
   <a href="#join" class="dock-join" aria-label="Join the waitlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Join</span></a>
 </nav>
 
-<script src="app.js" defer></script>
+<script src="app.js?v=4" defer></script>
 </body>
 </html>

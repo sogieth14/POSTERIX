@@ -3,6 +3,11 @@
 // ---------- signup (both forms), with a morphing button ----------
 (() => {
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  // Inside the app (posterix.subarusmm.xyz/waitlist/) signups go to the app's /api/waitlist.
+  // GitHub Pages has no server, so it posts to the live app. A standalone copy uses /api/subscribe.
+  const SIGNUP_URL = /github\.io$/.test(location.hostname)
+    ? "https://posterix.vercel.app/api/waitlist"
+    : location.pathname.startsWith("/waitlist") ? "/api/waitlist" : "/api/subscribe";
   const params = new URLSearchParams(location.search);
   const ref = params.get("ref") || params.get("utm_source") || "";
   const forms = [...document.querySelectorAll("[data-signup]")];
@@ -13,18 +18,19 @@
     const note = form.querySelector("[data-note]");
     btn.classList.remove("busy");
     btn.classList.add("ok");
+    document.dispatchEvent(new CustomEvent("posterix:joined"));
     btn.disabled = true;
     btn.querySelector(".go-label").textContent = already ? "Already on the list ✓" : "You’re in ✓";
     input.readOnly = true;
     note.classList.remove("error");
     note.textContent = already
       ? "We’ll email you as soon as your spot opens. "
-      : "Check your inbox for a welcome note (or promotions/spam). ";
+      : "You’re on the list. We’ll email you when early access opens. ";
     const share = document.createElement("button");
     share.type = "button";
     share.textContent = "Share Posterix with a friend";
     share.addEventListener("click", async () => {
-      const url = location.origin + "/?ref=friend";
+      const url = location.origin + location.pathname + "?ref=friend";
       try {
         if (navigator.share) { await navigator.share({ title: "Posterix", text: "The workspace for social media managers and outreach. Join the waitlist:", url }); return; }
         await navigator.clipboard.writeText(url);
@@ -56,7 +62,7 @@
       if (!EMAIL_RE.test(email)) return fail("Enter a full email address, like you@youragency.com.");
       btn.classList.add("busy"); btn.disabled = true;
       try {
-        const res = await fetch("/api/subscribe", {
+        const res = await fetch(SIGNUP_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, company: form.querySelector(".hp").value, source: ref }),
@@ -498,4 +504,22 @@ const dive = (() => {
     };
     requestAnimationFrame(step);
   });
+})();
+
+// Posty: waves when the "Meet Posty" section comes into view, and cheers when someone joins.
+(() => {
+  const meet = document.querySelector(".posty");
+  if (meet) {
+    if (!("IntersectionObserver" in window)) meet.classList.add("seen");
+    else new IntersectionObserver((es, io) => {
+      if (es.some((e) => e.isIntersecting)) { meet.classList.add("seen"); io.disconnect(); }
+    }, { threshold: 0.3 }).observe(meet);
+  }
+  const posty = document.querySelector(".close-posty");
+  if (posty) {
+    new Image().src = posty.dataset.cheer;
+    document.addEventListener("posterix:joined", () => {
+      posty.src = posty.dataset.cheer; posty.alt = "Posty cheering"; posty.classList.add("cheer");
+    });
+  }
 })();

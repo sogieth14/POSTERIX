@@ -4,7 +4,7 @@ const http = require('http');
 const PORT = Number(process.argv[2] || 9191);
 const canned = {
   // Asked about "nonsense" or "madeup", it misbehaves the way a real model can.
-  'talk to inside Posterix': (b) => (/question: .*nonsense/i.test(b) ? 'Sure! I have sent it for you.'
+  'people talk to inside Posterix': (b) => (/question: .*nonsense/i.test(b) ? 'Sure! I have sent it for you.'
     : /question: .*madeup/i.test(b) ? '{"reply":"Email her at fake@nowhere.com","go":"new-message","goal":""}'
       : /question: .*busy/i.test(b) ? '{"reply":"That is a soft no for now. Mark that she replied, then offer two times next week.","go":"they-replied","goal":""}'
         : /question: .*client/i.test(b) ? '{"reply":"Press New client, add their name, then save.","go":"new-client","goal":""}'

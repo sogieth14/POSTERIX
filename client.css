@@ -230,6 +230,15 @@ details { border-top: 1px solid var(--line-soft); }
 summary { display: flex; align-items: center; min-height: 48px; font-weight: 700; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg) translate(-2px, -2px); transition: transform 240ms var(--curve); }
+.outreach { margin-top: 16px; }
+.outreach .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.person > summary, .person.is-plain { gap: 12px; padding: 8px 0; min-height: 56px; }
+.person.is-plain { display: flex; align-items: center; justify-content: space-between; padding-right: 20px; border-top: 1px solid var(--line-soft); }
+.person > summary::after { margin-left: 0; flex: none; }
+.person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.person-name small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+.person .prose { margin: 2px 0 12px; }
+.person-more { margin-top: 12px; }
 details[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
 details > :last-child { margin-bottom: 16px; }
 
@@ -310,7 +319,7 @@ details > :last-child { margin-bottom: 16px; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .greet { grid-template-columns: minmax(0, 1fr) auto; }
   .greet-stats { grid-column: 1 / -1; order: 3; }
-  .kpis { grid-template-columns: 1fr 1fr; }
+  .kpis, .outreach .stats { grid-template-columns: 1fr 1fr; }
   /* The chosen account follows the bars it was chosen from; reports come after. */
   .is-results > .col { display: contents; }
   .is-results > .col > :not(:first-child) { order: 2; }

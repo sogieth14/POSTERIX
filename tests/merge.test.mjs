@@ -76,4 +76,15 @@ test('templates saved on two devices are both kept, deletes stick', () => {
   assert.deepEqual(m.templates.map((x) => x.id).sort(), ['a', 'b']);
 });
 
+test('two devices end up with the same order, and stop sending once they match', () => {
+  const at = (id, m) => ({ id, name: id, createdAt: t(m), updatedAt: t(m) });
+  const a = { leads: [at('x', 1), at('z', 3)] };
+  const b = { leads: [at('y', 2)] };
+  const ab = mergeWorkspaces(a, b), ba = mergeWorkspaces(b, a);
+  assert.deepEqual(ab.leads.map((l) => l.id), ['x', 'y', 'z']);
+  assert.deepEqual(ba.leads.map((l) => l.id), ['x', 'y', 'z']);
+  const same = [at('p', 5), at('q', 5)];
+  assert.equal(workspaceSignature({ leads: same }), workspaceSignature({ leads: same.slice().reverse() }));
+});
+
 console.log(`\n${passed} tests passed`);

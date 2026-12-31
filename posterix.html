@@ -6,6 +6,38 @@
   <title>Posterix</title>
   <meta name="theme-color" content="#1b1a19">
   <script>
+    /* Practice copy (?practice=<page>), shown inside "How this works".
+       It must never see or change real work, so before anything else runs this swaps the
+       browser's storage and network for empty stand-ins. If that fails, the page stops here. */
+    (function () {
+      if (!/[?&]practice=/.test(location.search)) return;
+      if (window.top === window) { window.stop(); location.replace(location.pathname); return; }
+      var memory = function () {
+        var m = {};
+        return {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+          setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; },
+          key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; }
+        };
+      };
+      try {
+        var theme = window.localStorage.getItem('posterix-theme');
+        var local = memory(), session = memory(), practice = { on: true, answer: null };
+        Object.defineProperty(window, 'localStorage', { value: local });
+        Object.defineProperty(window, 'sessionStorage', { value: session });
+        window.fetch = function (url, options) {
+          return practice.answer ? practice.answer(String(url), options || {}) : Promise.reject(new Error('practice'));
+        };
+        window.open = function () { if (practice.outside) practice.outside(); return null; };
+        window.PosterixPractice = practice;
+        if (window.localStorage !== local || window.sessionStorage !== session) throw new Error('not separate');
+        if (theme) local.setItem('posterix-theme', theme);
+        session.setItem('px-intro-seen', '1');
+        document.write('<link rel="stylesheet" href="./tour.css"><script src="./tour.js"><\/script>');
+      } catch (e) { document.documentElement.hidden = true; window.stop(); throw e; }
+    })();
+  </script>
+  <script>
     /* Glass: older / low-power devices get solid panels; first visit of a session gets the opening sweep. */
     (function () {
       var h = document.documentElement, n = navigator;
@@ -3100,8 +3132,8 @@ body::before {
   align-items: start;
 }
 @media (max-width: 1100px) { .sniper-grid { grid-template-columns: 1fr; } }
-.sniper-queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sniper-queue-head h4 { margin: 0; font-size: 14px; }
+.sniper-queue-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sniper-queue-head h4 { margin: 0; white-space: nowrap; font-size: 14px; }
 .dm-queue { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .dm-row { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .dm-row-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
@@ -3642,6 +3674,12 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .account-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-gradient); color: #fff; font-weight: 700; font-size: 14px; overflow: hidden; flex: none; }
 .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .account-who { flex: 1; min-width: 160px; font-size: 14px; line-height: 1.35; }
+.profile-card { margin-bottom: 24px; outline: none; }
+.profile-card .account-bar { margin-bottom: 0; }
+.profile-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0 0; }
+.profile-facts dt { font-size: 12px; color: var(--ink-muted); }
+.profile-facts dd { margin: 2px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.profile-facts[hidden] { display: none; }
 .account-who small { display: block; color: var(--ink-muted); font-size: 12px; }
 .member-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .member-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--line); font-size: 14px; }
@@ -3655,6 +3693,8 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 #aiAppsList:not([hidden]) { margin: 0 0 16px; grid-template-columns: minmax(0, 1fr); }
 .ai-apps-steps a { color: var(--ink); font-weight: 600; }
 @media (max-width: 560px) { #aiAppsList li { flex-wrap: wrap; } #aiAppsList .member-name { flex: 1 0 100%; white-space: normal; } #aiAppsList .btn { margin-left: auto; } }
+.who-line { grid-column: 1 / -1; order: -1; margin: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-alt); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.who-line button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .members-block { margin-top: 16px; }
 .members-block h4 { margin: 0; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -3751,6 +3791,10 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 .sb-plan-btn:hover { transform: translateY(-1px); }
 
 .sb-user { display: flex; align-items: center; gap: 10px; padding: 8px 6px 2px; border-top: 1px solid var(--line-light, var(--line)); padding-top: 12px; }
+.sb-user-open { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 0; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sb-user-open:hover { background: var(--surface-alt); }
+.sb-user-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.sb-rail .sb-user-open { flex: none; padding: 0; }
 .sb-user-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: #3a3733; }
 :root[data-theme="light"] .sb-user-avatar { background: #121311; }
 .sb-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -3999,7 +4043,7 @@ html.lite-glass body::before { animation: none; filter: blur(24px); }
 @media (prefers-reduced-motion: reduce) { .need, .need.is-entering, .need.leave-yes, .need.leave-no { animation-duration: 1ms !important; transition: none !important; } }
 
 /* BEGIN CLEAR YOUR DAY: full screen stack, prep row, client reports */
-.need-ai { padding: 3px 8px; border-radius: var(--r-pill); font-size: var(--fs-11); font-weight: 700; color: var(--accent-2); background: var(--accent-2-soft); white-space: nowrap; }
+.need-ai { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 5px; border-radius: var(--r-pill); font-size: var(--fs-11); font-weight: 700; color: var(--accent-2); background: var(--accent-2-soft); white-space: nowrap; }
 :root[data-theme="light"] .need-ai { color: #2f5f7e; }
 .need[data-kind="report"], .cd-card[data-kind="report"] { --k: #7fb0d0; }
 .need[data-tone="good"], .cd-card[data-tone="good"] { --k: var(--success); }
@@ -4642,6 +4686,7 @@ dialog.ask.is-leaving { pointer-events: none; }
   /* section titles */
   .panel-header { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 4px 16px; }
   .panel-header > div:first-child { flex: 1 1 0; min-width: 0; }
+  #tab-outbox > .panel-header > div:first-child, #tab-sender > .panel-header > div:first-child { flex: 1 1 100%; }
   .panel-header .eyebrow { display: none; }
   .panel-header h2 { font-size: var(--fs-34) !important; line-height: 1.05; }
   .panel-sub { display: none; }
@@ -4746,10 +4791,22 @@ dialog.ask.is-leaving { pointer-events: none; }
   .pk-scrim, .px-sheet-scrim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* BEGIN CLIENT LINK */
+.top-client { flex: none; min-height: 44px; gap: 8px; white-space: nowrap; }
+.top-client .icon { width: 17px; height: 17px; }
+@media (min-width: 1100px) and (max-width: 1439.98px) { .client-switcher-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 1259.98px) { .top-client { width: 44px; padding: 0; justify-content: center; } .top-client span { display: none; } }   /* keeps the bar on one line */
+@media (max-width: 1099.98px) { .top-client { display: none; } }   /* in the More menu there */
 .client-link { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--line); }
 .client-link[hidden] { display: none; }
 .client-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .client-link-row .input { flex: 1 1 260px; min-width: 0; text-overflow: ellipsis; }
+.outreach-show .seg-btn { min-height: 44px; }
+.outreach-lists { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); }
+.outreach-lists label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; cursor: pointer; }
+.outreach-lists label.is-taken { cursor: default; color: var(--ink-muted); }
+.outreach-lists legend { padding: 0; }
+.outreach-lists input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.outreach-lists small { display: block; font-size: 12px; color: var(--ink-muted); }
 .client-detail-actions { flex-wrap: wrap; }
 .client-detail-actions a.btn { text-decoration: none; }
 .client-link-meta { margin: 12px 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
@@ -4794,18 +4851,64 @@ dialog.ask.is-leaving { pointer-events: none; }
 /* END CLIENT LINK */
 
 /* ==========================================================
+   POSTY: the face of everything the AI does. One picture per pose in /posty/
+   ========================================================== */
+.posty { position: relative; display: inline-block; flex: none; width: 48px; height: 48px; transform-origin: 50% 96%; }
+.posty > img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.posty-xs, .posty-s { overflow: hidden; border-radius: 50%; background: var(--accent-soft); }
+.posty-xs { width: 20px; height: 20px; }
+.posty-s { width: 34px; height: 34px; }
+.posty-xs > img, .posty-s > img { width: 92%; height: 92%; margin: 8% auto 0; }
+.posty-l { width: 116px; height: 116px; }
+.posty.is-live[data-pose="wave"] { animation: postyTilt 900ms var(--ease) 300ms 2; }
+.posty.is-live[data-pose="thinking"] { animation: postyThink 1.8s ease-in-out infinite; }
+.posty.is-live[data-pose="cheer"] { animation: postyHop 520ms var(--ease) 3; }
+.posty.is-live[data-pose="thumbs"], .posty.is-live[data-pose="megaphone"] { animation: postyHop 520ms var(--ease) 1; }
+.posty.is-live[data-pose="sleeping"] { animation: postyBreathe 4s ease-in-out infinite; }
+@keyframes postyTilt { 0%, 100% { transform: none; } 30% { transform: rotate(-7deg); } 70% { transform: rotate(6deg); } }
+@keyframes postyThink { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg) translateY(-1px); } }
+@keyframes postyHop { 0%, 100% { transform: scale(1.04, 0.95); } 45% { transform: translateY(-9px) scale(0.98, 1.03); } }
+@keyframes postyBreathe { 0%, 100% { transform: none; } 50% { transform: scale(1.02, 0.965); } }
+.empty-state .posty, .needs-empty .posty { margin-bottom: 8px; }
+/* the picture ends at the paws, which hang over the top edge of the card */
+.posty-peek { position: absolute; z-index: 1; right: 28px; bottom: calc(100% - 7px); width: 118px; height: 73px; overflow: hidden; pointer-events: none; }
+.posty-peek .posty { display: block; width: 100%; height: 100%; animation: postyPeek 620ms var(--ease) 250ms both; }
+.posty-peek.is-busy { width: 84px; height: 92px; bottom: calc(100% - 2px); }
+@keyframes postyPeek { from { transform: translateY(100%); } to { transform: none; } }
+.toast.has-posty::before { display: none; }
+.toast .posty { width: 56px; height: 56px; margin: -4px 0; }
+
+/* The people who are ready for a first message today */
+.morning { position: relative; margin-top: 62px; padding: 20px 22px; overflow: visible; }
+.morning[hidden] { display: none; }
+.morning-head h3 { margin: 0; font-size: var(--fs-22); letter-spacing: -0.03em; line-height: 1.2; }
+.morning-head p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
+.morning-people { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; padding: 0; }
+.morning-people li { display: flex; }
+.morning-one { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-14); font: inherit; text-align: left; color: var(--ink); background: var(--surface-alt); cursor: pointer; }
+.morning-one:hover { background: var(--panel-hover); }
+.morning-one:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 2px; }
+.morning-one strong { font-size: var(--fs-15); overflow-wrap: anywhere; }
+.morning-one small { font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.morning-one span { margin-top: 4px; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.morning-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+@media (max-width: 900px) { .morning-people { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { .morning { padding: 18px 16px; margin-top: 58px; } .morning-foot .btn { min-height: 44px; } #tab-today .console > .morning { order: 0; } }
+@media (prefers-reduced-motion: reduce) { .posty, .posty *, .posty-peek .posty { animation: none !important; } }
+
+/* ==========================================================
    GUIDE: say what you need to do, get the exact next step
    ========================================================== */
 .guide-fab {
   position: fixed; z-index: 90; right: 24px; bottom: 24px; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: var(--r-pill);
-  font: inherit; font-size: var(--fs-15); font-weight: 750; color: #fff; background: var(--brand-gradient); cursor: pointer;
-  box-shadow: 0 16px 34px -14px rgba(163, 21, 79, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.26); transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
+  font: inherit; font-size: var(--fs-15); font-weight: 750; color: var(--ink); background: var(--panel-bg); cursor: pointer;
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line-strong); transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease);
 }
-.guide-fab svg { width: 22px; height: 22px; }
+.guide-fab .posty { width: 36px; height: 36px; margin-left: -6px; }
 .guide-fab:hover { transform: translateY(-2px); }
 .guide-fab:active { transform: scale(0.95); }
 .guide-fab:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 3px; }
-.guide-fab-n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #6e0c35; background: #fff; }
+.guide-fab-n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: var(--accent); }
 .guide-fab-n[hidden] { display: none; }
 html.guide-open .guide-fab, html.px-sheet-open .guide-fab { opacity: 0; pointer-events: none; transform: translateY(12px); }
 
@@ -4813,12 +4916,14 @@ html.guide-open .guide-fab, html.px-sheet-open .guide-fab { opacity: 0; pointer-
 .guide.is-open { display: block; }
 .guide .card-header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .guide .card-header h3 { margin: 0; font-size: var(--fs-22); line-height: 1.2; overflow-wrap: anywhere; }
+.guide-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.guide-head .posty { width: 58px; height: 76px; }
 .guide-back { position: relative; z-index: 6; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; margin: -8px 0 0 -6px; padding: 6px; border: 0; background: none; font: inherit; font-size: var(--fs-13); font-weight: 700; color: var(--ink-muted); cursor: pointer; }
 .guide-back svg { width: 15px; height: 15px; }
 .guide-back[hidden] { display: none; }
 .guide-x { flex: none; align-self: flex-start; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; color: var(--ink-muted); background: var(--panel-hover); cursor: pointer; }
 .guide-x svg { width: 18px; height: 18px; }
-.guide .card-body { padding: 4px 22px 26px; }
+.guide .card-body { padding: 14px 22px 26px; }
 .guide h4 { margin: 26px 0 10px; font-size: var(--fs-15); font-weight: 750; color: var(--ink); }
 .guide p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
 .guide .field { margin-top: 14px; }
@@ -4856,13 +4961,28 @@ button.guide-row { cursor: pointer; }
 .guide-quote { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-14); background: var(--panel-hover); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .guide-sub { padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--panel-line); }
 .guide-foot { margin-top: 20px; }
-.guide-chat { display: grid; gap: 18px; margin: 4px 0 16px; }
+.guide-chat { display: grid; gap: 18px; margin: 22px 0 16px; }
 .guide-turn { display: grid; justify-items: start; gap: 8px; }
-.guide-turn .guide-actions { margin-top: 2px; }
+.guide-turn { scroll-margin-bottom: 170px; }
+.guide-turn .guide-actions { margin: 2px 0 0 42px; }
+.guide-turn .guide-says { justify-self: start; }
 .guide-q { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 18px 18px 6px 18px; font-size: 14px; line-height: 1.45; color: #fff; background: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
-.guide-a { max-width: 94%; font-size: var(--fs-15); line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.guide-says { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
+.guide-a { min-width: 0; padding: 10px 14px; border-radius: 18px 18px 18px 6px; background: var(--panel-hover); font-size: var(--fs-15); line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .guide-a small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ink-muted); }
 .guide-a.is-thinking { color: var(--ink-muted); }
+.guide-compose { position: sticky; bottom: 0; z-index: 4; margin: 18px -22px -26px; padding: 12px 22px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--panel-bg) 14px); }
+.guide-compose-box { display: flex; align-items: flex-end; gap: 4px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 24px; background: var(--surface); }
+.guide-compose-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--input-focus-ring); }
+.guide .guide-compose .textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 160px; field-sizing: content; padding: 11px 4px; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; resize: none; font-size: 16px; line-height: 1.4; }
+.guide-round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: var(--ink-muted); background: none; cursor: pointer; }
+.guide-round svg { width: 20px; height: 20px; }
+.guide-round:hover { background: var(--panel-hover); }
+.guide-round:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 1px; }
+.guide-round.is-send { color: #fff; background: var(--accent); }
+.guide-round:disabled { opacity: 0.5; cursor: default; }
+.guide-chips + .guide-row { margin-top: 18px; }
+.guide .guide-small { margin-top: 8px; font-size: 12px; line-height: 1.45; }
 .guide-link { padding: 8px 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 650; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .guide-spot { animation: guideSpot 1.1s var(--ease) 2; border-radius: var(--r-14); }
 @keyframes guideSpot { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 98, 143, 0); } 40% { box-shadow: 0 0 0 6px rgba(224, 98, 143, 0.45); } }
@@ -4881,18 +5001,110 @@ button.guide-row { cursor: pointer; }
 @keyframes guideIn { from { transform: translateX(calc(100% + 24px)); } to { transform: none; } }
 @media (max-width: 1099.98px) {
   .guide-x { display: none; }
+  :root[data-theme] .guide.px-sheet { padding-bottom: 0; }
+  html.guide-open .toast { top: calc(88px + var(--safe-t)); bottom: auto; } /* the newest answer is at the bottom */
   .guide-fab { right: 16px; bottom: calc(104px + var(--safe-b)); padding: 0 18px 0 14px; }
   /* out of the way while reading down the page, back on the way up */
   .guide-fab.is-away { opacity: 0; pointer-events: none; transform: translateY(12px); }
 }
 /* phone: one small round button, so the bottom of the screen stays clear */
 @media (max-width: 620px) {
-  .guide-fab { width: 52px; padding: 0; justify-content: center; bottom: calc(100px + var(--safe-b)); }
-  .guide-fab > span:not(.guide-fab-n):not(.px-tap) { display: none; }
+  .guide-fab { width: 58px; height: 58px; padding: 0; justify-content: center; bottom: calc(100px + var(--safe-b)); }
+  .guide-fab > span:not(.guide-fab-n):not(.px-tap):not(.posty) { display: none; }
+  .guide-fab .posty { width: 46px; height: 46px; margin: 0; }
   .guide-fab-n { position: absolute; top: -4px; right: -4px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
 }
 @media (hover: none) and (pointer: coarse) { .guide-chip, .guide-link { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide.is-open, .guide-spot { animation: none; } .guide-spot { outline: 3px solid var(--accent); } }
+/* ==========================================================
+   HOW THIS WORKS: a practice copy of the page, opened over the app
+   ========================================================== */
+.how-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 9px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); vertical-align: middle;
+  font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ink); background: var(--surface); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease);
+}
+.how-btn svg { width: 17px; height: 17px; color: var(--accent-ink, var(--accent)); }
+.how-btn:active { transform: scale(0.96); }
+.how-btn:focus-visible { outline: 3px solid var(--input-focus-ring); outline-offset: 2px; }
+.how-btn.is-new::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #9cb83a; }
+.panel-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.how-today { display: none; }
+@media (max-width: 620px) {
+  .how-today { display: inline-flex; position: relative; z-index: 2; margin-top: 14px; color: #fff; background: rgba(0, 0, 0, 0.2); border-color: rgba(255, 255, 255, 0.28); }
+  #tab-today .panel-header .how-btn { display: none; }
+  .how-today svg { color: #fff; }
+  .how-btn { min-height: 40px; }
+}
+dialog.practice { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #16190a; color: #f3f6e4; font-family: var(--font); }
+dialog.practice[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); animation: practiceIn var(--t-sheet) var(--ease); }
+@keyframes practiceIn { from { transform: translateY(28px); opacity: 0; } }
+.practice-bar { display: flex; align-items: center; gap: 12px; padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); font-size: 14px; }
+.practice-bar p { flex: 1; min-width: 0; margin: 0; color: rgba(243, 246, 228, 0.78); }
+.practice-bar strong { color: #c8de72; font-weight: 800; }
+.practice-x { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill); font: inherit; font-weight: 750; color: #16190a; background: #c8de72; cursor: pointer; }
+.practice-x:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.practice iframe { display: block; width: 100%; height: calc(100% - env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; background: var(--bg); }
+@media (max-width: 620px) { .practice-bar { font-size: 13px; } .practice-bar .is-long { display: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.practice[open] { animation: none; } }
+/* ==========================================================
+   START HERE: the first run, one step at a time
+   ========================================================== */
+.start { display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2fr); border-radius: 26px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; box-shadow: var(--shadow); }
+.start[hidden] { display: none; }
+.start-side { display: flex; flex-direction: column; gap: 10px; padding: 28px 26px; color: #fff; background: radial-gradient(90% 60% at 90% 10%, #c22c68 0%, transparent 70%), linear-gradient(165deg, #a3154f 0%, #6e0c35 100%); }
+.start-side h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: #fff; }
+.start-side p { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+.start-bar { display: flex; gap: 6px; margin-top: auto; padding-top: 20px; }
+.start-bar i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.24); }
+.start-bar i.is-done { background: #c8de72; }
+.start-tour { align-self: flex-start; color: #fff; background: rgba(0, 0, 0, 0.18); border-color: rgba(255, 255, 255, 0.3); }
+.start-tour svg { color: #fff; }
+.start-hide { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, 0.86); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.start-steps { margin: 0; padding: 10px 26px; list-style: none; }
+.start-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding: 16px 0; }
+.start-step + .start-step { border-top: 1px solid var(--line); }
+.start-num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--ink-muted); font-size: 14px; font-weight: 750; }
+.start-step.is-now .start-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.start-step.is-done .start-num { background: #9cb83a; border-color: #9cb83a; color: #16190a; }
+.start-num svg { width: 15px; height: 15px; }
+.start-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.start-name small { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
+.start-step:not(.is-now) .start-name { color: var(--ink-muted); }
+.start-body { grid-column: 2; padding: 4px 0 6px; }
+.start-body > p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: var(--ink-muted); max-width: 58ch; }
+.start-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.start-row .input { flex: 1 1 220px; min-width: 0; }
+.start-form { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong); }
+.start-form .form-grid { gap: 12px; }
+.start-next { display: grid; padding: 12px 26px; }
+.start-next .guide-row { min-height: 60px; }
+@media (max-width: 900px) {
+  .start { grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
+  .start-side { padding: 20px; }
+  .start-side h3 { font-size: 24px; }
+  .start-bar { padding-top: 8px; }
+  .start-steps, .start-next { padding: 6px 18px; }
+  .start-step { grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; }
+  .start-num { width: 30px; height: 30px; }
+  .start-body { grid-column: 1 / -1; padding-top: 10px; }
+  .start-row .btn { flex: 1 1 auto; justify-content: center; }
+}
+/* Nothing in the workspace yet: only the first step matters. */
+html.is-fresh .kpi-row, html.is-fresh #tab-today .console-grid, html.is-fresh .today-meta { display: none; }
+@media (min-width: 621px) { html.is-starting #tab-today .greet { display: none; } }
+html.is-starting #tab-today .greet-hero-actions, html.is-starting #tab-today .greet-actions, html.is-starting #tab-today .greet-stats { display: none; }
+@media (max-width: 620px) { .who-line { order: 0; } #tab-today .console > .start { order: 1; } html.is-starting .start-side { order: 2; padding: 0 18px 14px; background: none; } html.is-starting .start-side > :not(.start-hide) { display: none; } html.is-starting .start-hide { min-height: 44px; color: var(--ink-muted); } }
+.fold { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.fold > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-left: auto; border: solid var(--ink-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 160ms ease; }
+.fold[open] > summary::after { transform: rotate(225deg); }
+.fold > summary strong { display: block; font-size: 14px; }
+.fold > summary small { display: block; font-size: 12.5px; color: var(--ink-muted); }
+.fold-body { padding: 6px 16px 16px; }
+.sniper-grid.is-queue-first { display: block; }
+.is-queue-first .fold { margin-top: 20px; }
+.outreach-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 </style>
 <link rel="stylesheet" href="./results.css">
 </head>
@@ -4935,6 +5147,10 @@ button.guide-row { cursor: pointer; }
             <option value="">No client selected</option>
           </select>
         </div>
+        <button class="btn btn-secondary top-client" id="clientPageBtn" type="button" aria-label="Client page" title="Client page" aria-haspopup="menu" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.3 6"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg>
+          <span>Client page</span>
+        </button>
         <div class="top-actions" role="group" aria-label="App actions">
           <button class="btn btn-secondary top-action theme-toggle" id="themeToggleBtn" type="button" aria-label="Switch to light mode" title="Light or dark">
             <svg class="icon theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
@@ -4947,14 +5163,6 @@ button.guide-row { cursor: pointer; }
           <button class="btn btn-secondary top-action" id="openAccountsBtn" type="button" aria-label="Open accounts" title="Accounts">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span class="action-label">Accounts</span>
-          </button>
-          <button class="btn btn-secondary top-action" id="importBtn" type="button" aria-label="Import data" title="Import JSON">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-            <span class="action-label">Import</span>
-          </button>
-          <button class="btn btn-secondary top-action" id="exportBtn" type="button" aria-label="Export data" title="Export JSON">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
-            <span class="action-label">Export</span>
           </button>
         </div>
         <button class="head-more" id="headMoreBtn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false"></button>
@@ -5025,6 +5233,7 @@ button.guide-row { cursor: pointer; }
 
         <!-- Console: headline numbers, then charts, then the to-do panels -->
         <div class="console">
+          <section class="start" id="startCard" aria-label="Start here" hidden></section>
           <section class="greet" aria-labelledby="greetTitle">
             <div class="greet-mark" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="pxHeroClip"><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z"/></clipPath><linearGradient id="pxHeroBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f6cfde"/></linearGradient></defs><path d="M14 86V44C14 24 30 12 50 12C62 12 70 18 74 26C76 18 78 10 85 6C90 3 95 6 94 11C93 15 89 16 88 20C85 27 86 38 80 50C74 62 56 66 36 66V86Q36 92 30 92H20Q14 92 14 86Z" fill="url(#pxHeroBody)"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#eaa3bf" clip-path="url(#pxHeroClip)"/><circle cx="62" cy="30" r="4" fill="#6b8420"/></svg></div>
             <div class="greet-copy">
@@ -5054,6 +5263,9 @@ button.guide-row { cursor: pointer; }
               <div class="ring-text"><span class="ring-value" id="greetRingValue">0%</span><span class="ring-label" id="greetRingLabel">set up</span></div>
             </div>
           </section>
+          <p class="who-line" id="whoLine" role="status" hidden></p>
+
+          <section class="card morning" id="postyMorning" aria-labelledby="morningTitle" hidden></section>
 
           <div class="kpi-row" aria-label="Headline numbers">
             <button class="kpi kpi-hero" type="button" data-go-tab="drafts">
@@ -5117,9 +5329,9 @@ button.guide-row { cursor: pointer; }
               <div class="needs-stack" id="needsStack" aria-live="polite"></div>
               <button class="btn btn-secondary needs-start" id="needsStartBtn" type="button" data-clear-day>Clear your day</button>
               <div class="prep-row" id="prepRow" hidden>
-                <div class="prep-copy"><strong>AI gets it ready each night</strong><span id="prepText"></span></div>
+                <div class="prep-copy"><strong>Posty gets it ready each night</strong><span id="prepText"></span></div>
                 <button class="prep-again" id="prepAgainBtn" type="button" hidden>Run again</button>
-                <button class="prep-switch" id="prepSwitch" type="button" role="switch" aria-checked="false" aria-label="AI gets your day ready each night"></button>
+                <button class="prep-switch" id="prepSwitch" type="button" role="switch" aria-checked="false" aria-label="Posty gets your day ready each night"></button>
               </div>
               <div class="needs-foot">
                 <span id="needsFootText"><svg class="needs-foot-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Average wait <strong id="needsAvg">0m</strong></span>
@@ -5147,49 +5359,6 @@ button.guide-row { cursor: pointer; }
                 </div>
               </div>
               <div class="bar-chart" id="consoleBarChart" role="list"></div>
-            </section>
-
-            <section class="card console-panel setup-card">
-              <div class="card-header">
-                <div>
-                  <h3>Get started</h3>
-                  <p>Three steps so Posterix can run your outreach.</p>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="setup-progress">
-                  <div class="setup-progress-top">
-                    <span>Setup progress</span>
-                    <span id="setupProgressLabel">0 of 3</span>
-                  </div>
-                  <div class="progress-track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" id="setupProgressBar">
-                    <span class="progress-fill" id="setupProgressFill"></span>
-                  </div>
-                </div>
-                <div class="setup-list">
-                  <div class="setup-item" id="setupClientItem">
-                    <div class="setup-item-main">
-                      <span class="setup-item-title">Add a client profile</span>
-                      <span class="setup-item-text">Save the voice you'll use for drafts and messages.</span>
-                    </div>
-                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="clients">Open Clients</button>
-                  </div>
-                  <div class="setup-item" id="setupAccountItem">
-                    <div class="setup-item-main">
-                      <span class="setup-item-title">Connect an account</span>
-                      <span class="setup-item-text">Add your X/Twitter account so it's ready for approved sends.</span>
-                    </div>
-                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="accounts">Open Accounts</button>
-                  </div>
-                  <div class="setup-item" id="setupOutboxItem">
-                    <div class="setup-item-main">
-                      <span class="setup-item-title">Review your outbox</span>
-                      <span class="setup-item-text">Draft messages, approve them, then send after approval.</span>
-                    </div>
-                    <button class="btn btn-secondary btn-sm" type="button" data-go-tab="outbox">Open Outbox</button>
-                  </div>
-                </div>
-              </div>
             </section>
 
             <section class="card console-panel">
@@ -5343,22 +5512,37 @@ button.guide-row { cursor: pointer; }
         <div class="card sniper-card">
           <div class="card-header">
             <div>
-              <h3>Sniper lists and today's DMs</h3>
-              <p>Small lists of people who need you right now, a ready opener for each, and a daily queue you send by hand.</p>
+              <h3>Today's DMs</h3>
+              <p>Who to message today, with the message ready. You send each one yourself.</p>
             </div>
-            <div class="lead-detail-actions">
+            <div class="lead-detail-actions" id="leadListTools">
               <select class="select input-sm" id="leadListSelect" aria-label="Choose a list"></select>
               <button class="btn btn-secondary btn-sm" id="addLeadListBtn" type="button">+ New list</button>
             </div>
           </div>
           <div class="card-body">
             <div id="leadListEmpty" class="empty-state">
-              <p class="empty-title">No lists yet</p>
-              <p>Build a list of 500 to 2,000 people around one timing signal, like "just hired a head of marketing" or "launching this month". Timing beats volume.</p>
-              <button class="btn btn-primary btn-sm mt-16" id="emptyAddLeadListBtn" type="button">Create a list</button>
+              <span data-posty="sleeping"></span>
+              <p class="empty-title">Who do you want to reach?</p>
+              <p>Bring in a sheet of people, or add them one at a time.</p>
+              <div class="outreach-empty-actions mt-16">
+                <button class="btn btn-primary btn-sm" id="emptyImportBtn" type="button">Import a sheet</button>
+                <button class="btn btn-secondary btn-sm" id="emptyAddOneBtn" type="button">Add one person</button>
+                <button class="btn btn-ghost btn-sm" id="emptyAddLeadListBtn" type="button">Start an empty list</button>
+              </div>
             </div>
-            <div id="leadListEditor" class="sniper-grid" style="display:none;">
-              <div class="sniper-setup">
+            <div id="leadListEditor" class="sniper-grid is-queue-first" style="display:none;">
+              <div class="sniper-queue">
+                <div class="sniper-queue-head">
+                  <h4>Ready to send</h4>
+                  <span class="meta" id="dmQueueProgress"></span>
+                </div>
+                <p class="field-hint">Copy, send it yourself from your own account, then Mark sent. Posterix never sends DMs for you, so your account stays safe.</p>
+                <div id="dmQueue" class="dm-queue"></div>
+              </div>
+              <details class="fold sniper-setup" id="listSettings">
+                <summary><span><strong>List settings</strong><small>Name, DMs per day, and the opener used when a person has no message yet</small></span></summary>
+                <div class="fold-body">
                 <div class="form-grid">
                   <div class="field">
                     <label for="listNameInput">List name</label>
@@ -5393,20 +5577,13 @@ button.guide-row { cursor: pointer; }
                 <div class="field mt-16">
                   <button class="btn btn-secondary btn-sm" id="listImportBtn" type="button">Add people from a sheet</button>
                 </div>
-              </div>
-              <div class="sniper-queue">
-                <div class="sniper-queue-head">
-                  <h4>Today's queue</h4>
-                  <span class="meta" id="dmQueueProgress"></span>
                 </div>
-                <p class="field-hint">Copy, send it yourself from your own account, then Mark sent. Posterix never sends DMs for you, so your account stays safe.</p>
-                <div id="dmQueue" class="dm-queue"></div>
-              </div>
+              </details>
             </div>
           </div>
         </div>
 
-        <div class="outreach-layout">
+        <div class="outreach-layout" id="outreachLayout">
           <div class="card outreach-list-card">
             <div class="card-header">
               <div>
@@ -5513,7 +5690,7 @@ button.guide-row { cursor: pointer; }
                   <label for="leadReplyInput">They replied? Paste it for the reply coach</label>
                   <textarea class="textarea" id="leadReplyInput" rows="3" placeholder="Paste their reply here"></textarea>
                   <div class="form-actions">
-                    <button class="btn btn-secondary btn-sm" id="leadReplyBtn" type="button">Suggest next message (AI)</button>
+                    <button class="btn btn-secondary btn-sm" id="leadReplyBtn" type="button">Ask Posty what to say</button>
                     <button class="btn btn-ghost btn-sm" id="leadReplyUseBtn" type="button" style="display:none;">Use in a message</button>
                   </div>
                   <div class="field" style="display:none;">
@@ -5652,7 +5829,7 @@ button.guide-row { cursor: pointer; }
                   <input class="input" id="campaignSourceInput" type="url" placeholder="https://drive.google.com/...">
                 </div>
                 <div class="field mt-16">
-                  <div class="label-row"><label for="campaignBriefInput">Brief</label><button class="btn btn-ghost btn-sm" id="campaignBriefAiBtn" type="button">Draft with AI</button></div>
+                  <div class="label-row"><label for="campaignBriefInput">Brief</label><button class="btn btn-ghost btn-sm" id="campaignBriefAiBtn" type="button">Ask Posty to draft it</button></div>
                   <textarea class="textarea" id="campaignBriefInput" rows="5" placeholder="What the content should do, key messages, hooks, do's and don'ts."></textarea>
                 </div>
                 <div class="field mt-16" data-campaign-only="clipping ugc">
@@ -5690,7 +5867,7 @@ button.guide-row { cursor: pointer; }
           <div>
             <p class="eyebrow">Workspace</p>
             <h2>Clients</h2>
-            <p class="panel-sub">Create a client profile once, then use it to generate drafts in the right voice.</p>
+            <p class="panel-sub">The people and brands you work for. A name is all you need to start.</p>
           </div>
           <button class="btn btn-primary" id="addClientBtn" type="button">+ New client</button>
         </div>
@@ -5738,7 +5915,7 @@ button.guide-row { cursor: pointer; }
             <div class="card-body">
               <div id="clientEditorEmpty" class="empty-state">
                 <p class="empty-title">No client selected</p>
-                <p>Create a client, choose a few settings, and paste some example posts. That’s it.</p>
+                <p>Give them a name. Everything else can wait.</p>
                 <button class="btn btn-primary btn-sm mt-16" id="emptyAddClientBtn" type="button">Create your first client</button>
               </div>
 
@@ -5746,13 +5923,17 @@ button.guide-row { cursor: pointer; }
                 <div class="editor-section">
                   <div class="editor-section-head">
                     <h4>Basics</h4>
-                    <p>Only the name is required. The rest are quick picks.</p>
+                    <p>Only the name is needed.</p>
                   </div>
                   <div class="field">
                     <label for="clientNameInput">Client name <span class="req">*</span></label>
                     <input class="input" id="clientNameInput" type="text" placeholder="e.g. Personal brand, Acme Co, Jane Doe">
                   </div>
+                </div>
 
+                <details class="fold mt-16" id="clientMore">
+                  <summary><span><strong>Make posts sound like them</strong><small>Optional: platform, goal, tone and a few of their past posts</small></span></summary>
+                  <div class="fold-body">
                   <div class="form-grid mt-16">
                     <div class="field">
                       <label for="clientTypeInput">Client type</label>
@@ -5803,7 +5984,6 @@ button.guide-row { cursor: pointer; }
                       </select>
                     </div>
                   </div>
-                </div>
 
                 <div class="editor-section mt-24">
                   <div class="editor-section-head">
@@ -5816,6 +5996,8 @@ button.guide-row { cursor: pointer; }
                     <p class="field-hint">Tip: more real examples = better voice matching. You can start with 5 and add more later.</p>
                   </div>
                 </div>
+                  </div>
+                </details>
 
                 <div class="editor-section" id="clientReports" hidden>
                   <div class="editor-section-head"><h4>Weekly reports</h4><p>The ones you approved.</p></div>
@@ -5835,6 +6017,13 @@ button.guide-row { cursor: pointer; }
                     <p>A private page where this client approves posts, comments, sends you requests and files, and sees a calendar and their results. No account needed.</p>
                   </div>
                   <div id="clientLinkBody"></div>
+                </div>
+                <div class="editor-section mt-24" id="clientOutreachPanel" hidden>
+                  <div class="editor-section-head">
+                    <h4>Outreach on their page</h4>
+                    <p>Show this client the outreach you do for them. It stays off until you turn it on.</p>
+                  </div>
+                  <div id="clientOutreachBody"></div>
                 </div>
                 <div class="editor-section mt-24">
                   <div class="editor-section-head">
@@ -6055,6 +6244,23 @@ button.guide-row { cursor: pointer; }
           </div>
         </div>
 
+        <div class="card profile-card" id="profileCard" tabindex="-1" aria-labelledby="profileTitle">
+          <div class="card-header"><div><h3 id="profileTitle">Your profile</h3><p id="profileText"></p></div></div>
+          <div class="card-body">
+            <div class="account-bar" id="accountBar" hidden>
+              <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
+              <span class="account-who"><span id="accountEmail"></span><small id="accountRole"></small></span>
+              <button class="btn btn-ghost" id="signOutBtn" type="button">Sign out</button>
+            </div>
+            <dl class="profile-facts" id="profileFacts" hidden>
+              <div><dt>Workspace</dt><dd id="profileWorkspace"></dd></div>
+              <div><dt>In it</dt><dd id="profileItems"></dd></div>
+              <div><dt>Saved</dt><dd id="profileSaved"></dd></div>
+            </dl>
+            <button class="btn btn-primary" id="profileSignInBtn" type="button" hidden>Sign in</button>
+          </div>
+        </div>
+
         <div class="accounts-layout">
           <div class="card">
             <div class="card-header">
@@ -6109,11 +6315,6 @@ button.guide-row { cursor: pointer; }
             <span class="sync-pill" id="syncStatusPill">Local only</span>
           </div>
           <div class="card-body">
-            <div class="account-bar" id="accountBar" hidden>
-              <span class="account-avatar" id="accountAvatar" aria-hidden="true"></span>
-              <span class="account-who"><span id="accountEmail"></span><small id="accountRole"></small></span>
-              <button class="btn btn-ghost" id="signOutBtn" type="button">Sign out</button>
-            </div>
             <div class="form-grid" id="legacySyncFields">
               <div class="field">
                 <label for="syncWorkspaceInput">Invite code (workspace key)</label>
@@ -6130,6 +6331,7 @@ button.guide-row { cursor: pointer; }
               <button class="btn btn-primary" id="newTeamWorkspaceBtn" type="button">New team workspace</button>
               <button class="btn btn-secondary" id="joinTeamWorkspaceBtn" type="button">Join a team</button>
               <button class="btn btn-secondary" id="renameWorkspaceBtn" type="button">Rename</button>
+              <button class="btn btn-secondary" id="combineWorkspacesBtn" type="button" hidden>Bring my private workspaces together</button>
               <button class="btn btn-ghost" id="leaveWorkspaceBtn" type="button">Remove from this device</button>
             </div>
             <div class="form-actions">
@@ -6139,6 +6341,20 @@ button.guide-row { cursor: pointer; }
               <button class="btn btn-secondary" id="openSenderQueueBtn2" type="button">Open sender queue</button>
               <button class="btn btn-secondary" id="enableNotificationsBtn" type="button">Enable notifications</button>
               <span class="meta" id="syncMeta">Not synced yet.</span>
+            </div>
+            <div class="members-block">
+              <h4>Backup</h4>
+              <p class="field-hint">Save a copy of everything in this workspace, or bring one back. To add leads, use <strong>Import a sheet</strong> in Outreach instead.</p>
+              <div class="form-actions">
+              <button class="btn btn-secondary" id="exportBtn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+                Save a backup
+              </button>
+              <button class="btn btn-secondary" id="importBtn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                Restore a backup
+              </button>
+              </div>
             </div>
             <div class="members-block" id="membersBlock" hidden>
               <h4>People in this workspace</h4>
@@ -7333,6 +7549,9 @@ button.guide-row { cursor: pointer; }
   const SETTINGS_KEY = 'posterix_settings';
   const DATA_VERSION = 2;
   const SYNC_POLL_MS = 15000;
+  // GitHub also publishes these files, as a copy with no server: nobody can sign in there.
+  const LIVE_URL = 'https://posterix.vercel.app/';
+  const OLD_COPY = /\.github\.io$/.test(location.hostname);
 
   function defaultSettings() {
     return {
@@ -7677,6 +7896,11 @@ button.guide-row { cursor: pointer; }
         items = items.map(function (item, i) { return { item: item, i: i }; })
           .sort(function (x, y) { return (mergeTime(y.item.createdAt) - mergeTime(x.item.createdAt)) || (x.i - y.i); })
           .map(function (x) { return x.item; });
+      } else {
+        // Oldest first, so every device lists things in the same order.
+        items = items.map(function (item, i) { return { item: item, i: i }; })
+          .sort(function (x, y) { return (mergeTime(x.item.createdAt) - mergeTime(y.item.createdAt)) || (x.i - y.i); })
+          .map(function (x) { return x.item; });
       }
       merged[name] = items;
     });
@@ -7690,14 +7914,14 @@ button.guide-row { cursor: pointer; }
     return merged;
   }
 
-  // Same content, ignoring per-device fields and timestamps of the whole workspace.
+  // Same content, ignoring the order of items, per-device fields and timestamps of the whole workspace.
   function workspaceSignature(ws) {
     var w = ws || {};
     var out = { deleted: w.deleted || {}, promptNotes: w.promptNotes || '' };
     MERGE_COLLECTIONS.forEach(function (name) {
       out[name] = (Array.isArray(w[name]) ? w[name] : []).map(function (item) {
         return item && item.id + '@' + item.updatedAt;
-      });
+      }).sort();
     });
     out.deleted = Object.keys(out.deleted).sort().map(function (id) { return id + '@' + w.deleted[id]; });
     return JSON.stringify(out);
@@ -7712,6 +7936,12 @@ button.guide-row { cursor: pointer; }
   let syncQueued = false;
   let localChangeSeq = 0;
   let lastSyncAt = 0;
+  let syncTone = '';
+  let backendDown = false; // could not be reached just now, as opposed to a site without a server
+  let connecting = false; // start-up has not got through to the account yet
+  let connectTimer = null;
+  let connectAgain = () => {};
+  let syncFailedSince = 0;
   let lastKnownApprovedIds = new Set();
   let backendAvailable = null; // null = not checked yet, true/false after /api/health
   let localDirty = loadPendingPush();
@@ -7763,6 +7993,11 @@ button.guide-row { cursor: pointer; }
     return data.clients.length + data.drafts.length + data.leads.length + data.accounts.length + data.outbox.length;
   }
 
+  // A slow connection must not leave the app waiting, signed out, for ever.
+  function startTimeout() {
+    return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined;
+  }
+
   async function detectBackend() {
     const base = getSyncBase();
     if (!base) { backendAvailable = false; return false; }
@@ -7770,12 +8005,15 @@ button.guide-row { cursor: pointer; }
       const res = await fetch(base + '/api/health', {
         method: 'GET',
         headers: { Accept: 'application/json' },
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: startTimeout()
       });
       const payload = await res.json().catch(() => null);
       backendAvailable = !!(res.ok && payload && payload.ok);
+      backendDown = !backendAvailable && res.status >= 500;
     } catch (err) {
       backendAvailable = false;
+      backendDown = true;
     }
     return backendAvailable;
   }
@@ -7796,6 +8034,17 @@ button.guide-row { cursor: pointer; }
       pill.textContent = !settings.syncEnabled ? 'Sync off' : (available ? (tone === 'error' ? 'Sync issue' : 'Sync on') : 'Local only');
       pill.className = 'sync-pill' + (available && settings.syncEnabled && tone !== 'error' ? ' on' : '') + (tone === 'error' ? ' err' : '');
     }
+    syncTone = tone || '';
+    const line = document.getElementById('saveStatus');
+    if (line && !line.dataset.flash) line.textContent = savedLine();
+    renderProfile();
+  }
+
+  // Says where the work is, in words a person can act on.
+  function savedLine() {
+    if (syncTone === 'error') return 'Saved on this device only for now. It has not reached your other devices yet.';
+    if (syncTone === 'ok' && accountMode()) return 'Saved to your account. The same on all your devices.';
+    return 'All data is saved in this browser.';
   }
 
   function markLocalChange() {
@@ -7846,7 +8095,11 @@ button.guide-row { cursor: pointer; }
         headers: { Accept: 'application/json' },
         cache: 'no-store'
       });
-      if (res.status === 401 && account.required) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); throw new Error('signed out'); }
+      if (res.status === 401 && (account.required || account.failed)) {
+        if (account.failed) await loadAccount(); // so the sign-in screen knows which buttons to show
+        if (!account.failed) showAuthGate('Your sign-in has ended. Please sign in again.', 'error');
+        throw new Error('signed out');
+      }
       if (res.status === 403) { setSyncMeta('You no longer have access to this workspace.', 'error'); throw new Error('no access'); }
       if (!res.ok) throw new Error('Sync server unavailable');
       const payload = await res.json();
@@ -7868,11 +8121,18 @@ button.guide-row { cursor: pointer; }
       }
 
       lastSyncAt = Date.now();
+      syncFailedSince = 0;
       setSyncMeta('Synced ' + new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'ok');
       return true;
     } catch (err) {
       if (!silent) showToast('Could not sync right now. Data is still saved in this browser.', 'error');
       setSyncMeta('Sync unavailable (saved locally).', 'error');
+      // Say so once when new work has been stuck on this device for a while.
+      if (!syncFailedSince) syncFailedSince = Date.now();
+      else if (localDirty && syncFailedSince > 0 && Date.now() - syncFailedSince > 45000) {
+        syncFailedSince = -1;
+        showToast('Your latest changes are only on this device. They will reach your other devices once Posterix can connect.', 'error');
+      }
       return false;
     } finally {
       syncInFlight = false;
@@ -7917,7 +8177,67 @@ button.guide-row { cursor: pointer; }
       if (keyEl) keyEl.value = settings.workspaceKey;
     }
     await syncNow(true);
-    syncTimer = setInterval(function () { syncNow(true); }, SYNC_POLL_MS);
+    syncTimer = setInterval(syncTick, SYNC_POLL_MS);
+  }
+
+  async function syncTick() {
+    if (account.failed) await refreshAccount(); // the start-up check never got through
+    await flushOtherWorkspaces();
+    return syncNow(true);
+  }
+
+  // Changes made in a workspace just before leaving it, while offline.
+  async function flushOtherWorkspaces() {
+    if (!syncEnabled()) return;
+    for (const w of settings.workspaces || []) {
+      if (!w.pending || w.key === settings.workspaceKey) continue;
+      try {
+        const raw = localStorage.getItem(WORKSPACE_DATA_PREFIX + w.key);
+        if (raw) {
+          const res = await fetch(getSyncBase() + '/api/data?key=' + encodeURIComponent(w.key), {
+            method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ data: JSON.parse(raw) })
+          });
+          if (!res.ok) continue;
+        }
+        if (w.key === settings.workspaceKey) continue; // opened again meanwhile
+        w.pending = false;
+        saveSettings();
+      } catch (e) { /* tried again on the next round */ }
+    }
+  }
+
+  // Leaving the app: send what is not saved to the account yet, without waiting.
+  function pushOnLeave() {
+    if (!localDirty || !syncEnabled() || (account.required && !account.user)) return;
+    const body = JSON.stringify({ data: data });
+    // Browsers finish a "keepalive" request after the page is gone, up to 64 KB.
+    fetch(workspaceUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body, keepalive: new Blob([body]).size < 60000 })
+      .catch(() => { /* still marked as unsent, so it goes out next time */ });
+  }
+
+  const FOLLOW_AFTER_MS = 60 * 1000;
+  let hiddenAt = 0;
+
+  // Coming back: fetch the latest straight away, and after a minute away open
+  // the workspace this person last used on another device.
+  async function onReturn() {
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (connecting) { connectAgain(); return; }
+    if (!syncTimer) return; // waiting for sign-in
+    const busy = clientEditorDirtyId || leadEditorDirtyId || document.querySelector('dialog[open]') ||
+      (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+    if (account.user && away > 3000) await refreshAccount({ stay: busy || away < FOLLOW_AFTER_MS });
+    syncTick();
+  }
+
+  function initSyncMoments() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); pushOnLeave(); }
+      else onReturn();
+    });
+    window.addEventListener('pagehide', pushOnLeave);
+    window.addEventListener('online', () => { if (connecting) connectAgain(); else if (syncTimer) syncTick(); });
   }
 
   function saveData(skipSync) {
@@ -7938,9 +8258,11 @@ button.guide-row { cursor: pointer; }
     const el = document.getElementById('saveStatus');
     if (!el) return;
     el.textContent = message || 'Saved just now.';
+    el.dataset.flash = '1';
     clearTimeout(showSaveStatus._t);
     showSaveStatus._t = setTimeout(() => {
-      el.textContent = 'All data is saved in this browser.';
+      delete el.dataset.flash;
+      el.textContent = savedLine();
     }, 2000);
   }
 
@@ -7991,13 +8313,16 @@ button.guide-row { cursor: pointer; }
     lastPointer = { x: event.clientX, y: event.clientY };
   }, { passive: true, capture: true });
 
-  function showToast(message, type) {
+  // pose is optional: Posty says it, instead of the plain tick.
+  function showToast(message, type, pose) {
     const toast = document.getElementById('toast');
     if (!toast) return;
     toast.classList.remove('show');
     void toast.offsetWidth;
     toast.textContent = message;
-    toast.className = 'toast show' + (type ? ' ' + type : '');
+    if (pose) toast.insertAdjacentHTML('afterbegin', posty(pose, 'is-live'));
+    toast.className = 'toast show' + (type ? ' ' + type : '') + (pose ? ' has-posty' : '');
+    showToast._until = Date.now() + 2600;
     if (lastPointer) {
       const rect = toast.getBoundingClientRect();
       const originX = Math.min(Math.max(lastPointer.x - rect.left, 10), Math.max(10, rect.width - 10));
@@ -8228,8 +8553,9 @@ button.guide-row { cursor: pointer; }
     if (clients.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
+          ${posty('sleeping', 'posty-l is-live')}
           <p class="empty-title">No clients yet</p>
-          <p>Create a client to save their voice and use it when building drafts.</p>
+          <p>Press New client and give them a name.</p>
         </div>`;
       return;
     }
@@ -8346,7 +8672,7 @@ button.guide-row { cursor: pointer; }
     saveData();
     renderClients();
     renderToday();
-    showToast("Client created. Pick a few options and save.", "success");
+    showToast("Type their name, then save.", "success");
     PosterixUI.sheet(document.querySelector('.client-detail-card'));
     const nameInput = document.getElementById("clientNameInput");
     if (nameInput) { nameInput.focus(); nameInput.select(); }
@@ -9038,6 +9364,7 @@ button.guide-row { cursor: pointer; }
       const none = data.campaigns.length === 0;
       container.innerHTML = `
         <div class="empty-state">
+          ${none ? posty('sleeping', 'posty-l is-live') : ''}
           <p class="empty-title">${none ? 'No campaigns yet' : 'No campaigns of this type'}</p>
           <p>${none ? 'Track a clipping bounty, a UGC brief or a paid ads push: the brief, who delivers what, approvals and the money.' : 'Try another filter, or start a new campaign.'}</p>
           <button class="btn btn-primary btn-sm mt-16" type="button" data-add-campaign>New campaign</button>
@@ -9183,7 +9510,7 @@ button.guide-row { cursor: pointer; }
       cols = num('spend', 'Spend', it.spend) + num('results', 'Results', it.results) + num('revenue', 'Revenue', it.revenue);
     }
     const linkOpen = /^https?:\/\//i.test(it.link) ? `<a class="campaign-item-open" href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
-    const aiBtn = c.type !== 'ads' ? '<button class="btn btn-ghost btn-sm" type="button" data-item-ai>' + (it.caption ? 'New AI caption' : 'AI caption') + '</button>' : '';
+    const aiBtn = c.type !== 'ads' ? '<button class="btn btn-ghost btn-sm" type="button" data-item-ai>' + (it.caption ? 'New caption from Posty' : 'Caption from Posty') + '</button>' : '';
     const captionBox = it.caption
       ? `<label class="campaign-item-field campaign-item-caption"><span>Hook and caption</span><textarea class="textarea" rows="4" data-item-field="caption">${escapeHtml(it.caption)}</textarea></label>`
       : '';
@@ -9688,7 +10015,9 @@ button.guide-row { cursor: pointer; }
       company: firstSentence(lead.company),
       role: firstSentence(lead.role)
     };
-    let text = String(list.opener || DEFAULT_LIST_OPENER).replace(/\{(signal|detail|avatar|offer|company|role)\}/g, (w, key) => values[key] || '');
+    let opener = String(list.opener || DEFAULT_LIST_OPENER);
+    if (!values.avatar && !values.offer) opener = opener.replace('We help {avatar} with {offer}. ', ''); // nothing to say there yet
+    let text = opener.replace(/\{(signal|detail|avatar|offer|company|role)\}/g, (w, key) => values[key] || '');
     text = fillPlaceholders(text, lead, lead.handle);
     // Tidy gaps left by empty fields ("saw . " -> "").
     return text.replace(/ +([.,!?])/g, '$1').replace(/\bSaw that\s*\.\s*/i, '').replace(/^(Hey [^,\n]*), *\n/, '$1,\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
@@ -9735,6 +10064,11 @@ button.guide-row { cursor: pointer; }
     const empty = document.getElementById('leadListEmpty');
     if (editor) editor.style.display = list ? '' : 'none';
     if (empty) empty.style.display = list ? 'none' : '';
+    const nobody = !list && !data.leads.length; // brand new: one question on the screen, not three empty boxes
+    const layout = document.getElementById('outreachLayout');
+    if (layout) layout.hidden = nobody;
+    const tools = document.getElementById('leadListTools');
+    if (tools) tools.hidden = !list;
     if (!list || listEditorDirtyId === list.id) return;
     const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
     set('listNameInput', list.name);
@@ -9779,7 +10113,7 @@ button.guide-row { cursor: pointer; }
           <div class="dm-row-actions">
             <button class="btn btn-primary btn-sm" type="button" data-queue-action="copy-open">${url ? 'Copy &amp; open profile' : 'Copy message'}</button>
             <button class="btn btn-secondary btn-sm" type="button" data-queue-action="sent">Mark sent</button>
-            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="ai">Write with AI</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-queue-action="ai">Ask Posty to write it</button>
             <button class="btn btn-ghost btn-sm" type="button" data-queue-action="skip">Skip</button>
           </div>
         </div>`;
@@ -9801,7 +10135,8 @@ button.guide-row { cursor: pointer; }
     listEditorDirtyId = '';
     saveData();
     renderLeadLists();
-    showToast('List created. Name the timing signal and who it is for.', 'success');
+    showToast('List created. Give it a name, then add people.', 'success');
+    document.getElementById('listSettings').open = true;
     const el = document.getElementById('listNameInput');
     if (el) { el.focus(); el.select(); }
   }
@@ -9967,6 +10302,7 @@ button.guide-row { cursor: pointer; }
         <div class="form-actions">
           <button class="btn btn-primary" id="leadImportReadBtn" type="button">Check these rows</button>
           <button class="btn btn-secondary" id="leadImportFileBtn" type="button">Upload a CSV file</button>
+          <a class="btn btn-ghost" id="leadImportBlank" download="posterix-leads.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent('Name,Platform,Handle,Email,Company,DM text,Notes\n')}">Get a blank sheet</a>
         </div>`;
       return;
     }
@@ -10127,6 +10463,8 @@ button.guide-row { cursor: pointer; }
   function initLeadLists() {
     document.getElementById('addLeadListBtn')?.addEventListener('click', addLeadList);
     document.getElementById('emptyAddLeadListBtn')?.addEventListener('click', addLeadList);
+    document.getElementById('emptyImportBtn')?.addEventListener('click', () => openLeadImport(''));
+    document.getElementById('emptyAddOneBtn')?.addEventListener('click', addLead);
     document.getElementById('saveLeadListBtn')?.addEventListener('click', saveLeadList);
     document.getElementById('deleteLeadListBtn')?.addEventListener('click', deleteLeadList);
     initLeadImport();
@@ -10160,6 +10498,7 @@ button.guide-row { cursor: pointer; }
       }
     }
     document.body.classList.toggle('ai-on', aiState.configured);
+    renderMorning();
     scheduleGuide();
   }
 
@@ -10175,7 +10514,7 @@ button.guide-row { cursor: pointer; }
     if (aiBusy[busyKey]) return '';
     aiBusy[busyKey] = true;
     const label = button ? button.textContent : '';
-    if (button) { button.disabled = true; button.textContent = 'Writing...'; }
+    if (button) { button.disabled = true; button.textContent = 'Posty is writing...'; }
     try {
       const r = await gmailPost('/api/ai/run', { task, input });
       if (!r.ok) {
@@ -10247,7 +10586,7 @@ button.guide-row { cursor: pointer; }
     const briefEl = document.getElementById('campaignBriefInput');
     if (briefEl) briefEl.value = text;
     campaignEditorDirtyId = c.id;
-    showToast('Brief drafted. Edit it, then Save campaign.', 'success');
+    showToast('Brief drafted. Edit it, then Save campaign.', 'success', 'thumbs');
   }
 
   async function aiCaptionForItem(itemId, button) {
@@ -10282,6 +10621,7 @@ button.guide-row { cursor: pointer; }
     if (!text) return;
     const box = row.querySelector('.dm-message');
     if (box) box.value = text;
+    showToast('Written. Read it before you send it.', 'success', 'thumbs');
   }
 
   function initAi() {
@@ -10569,6 +10909,7 @@ button.guide-row { cursor: pointer; }
         : 'No drafts match this filter.';
       container.innerHTML = `
         <div class="empty-state">
+          ${posty('sleeping', 'posty-l is-live')}
           <p class="empty-title">Nothing here</p>
           <p>${escapeHtml(msg)}</p>
         </div>`;
@@ -10763,7 +11104,7 @@ button.guide-row { cursor: pointer; }
 
   async function apiJson(route, options) {
     const opts = options || {};
-    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' };
+    const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store', signal: opts.signal };
     if (opts.body !== undefined) {
       init.method = opts.method || 'POST';
       init.headers['Content-Type'] = 'application/json';
@@ -10779,8 +11120,8 @@ button.guide-row { cursor: pointer; }
   }
 
   async function loadAccount() {
-    const r = await apiJson('/api/auth/me');
-    if (!r.ok) { account.checked = true; return account; }
+    const r = await apiJson('/api/auth/me', { signal: startTimeout() });
+    if (!r.ok) { account.checked = true; account.failed = true; return account; }
     const auth = r.payload.auth || {};
     account = {
       checked: true,
@@ -10788,9 +11129,21 @@ button.guide-row { cursor: pointer; }
       google: !!auth.google,
       email: !!auth.email,
       user: r.payload.user || null,
-      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : []
+      workspaces: Array.isArray(r.payload.workspaces) ? r.payload.workspaces : [],
+      current: r.payload.current || '',
+      currentChosen: !!r.payload.currentChosen
     };
     return account;
+  }
+
+  // Checks the account again while the app is open.
+  async function refreshAccount(options) {
+    await loadAccount();
+    if (account.failed) return;
+    if (account.required && !account.user) { showAuthGate('Your sign-in has ended. Please sign in again.', 'error'); return; }
+    if (!account.user) return;
+    await adoptAccountWorkspaces(options);
+    renderWorkspaces();
   }
 
   function currentReturnUrl() {
@@ -10911,10 +11264,13 @@ button.guide-row { cursor: pointer; }
   // Make this device's workspace list match the account's. Workspaces made on
   // this device before logins existed are registered to the account, so
   // nothing is lost when logins are switched on.
-  async function adoptAccountWorkspaces() {
+  async function adoptAccountWorkspaces(options) {
+    const stay = !!(options && options.stay); // refresh the list, but keep what is open
     const server = account.workspaces.slice();
     const known = new Set(server.map((w) => w.key));
     let refused = 0;
+    let claimed = 0;
+    const unclaimed = [];
     for (const w of (settings.workspaces || []).slice()) {
       if (known.has(w.key)) continue;
       const isCurrent = w.key === settings.workspaceKey;
@@ -10923,25 +11279,89 @@ button.guide-row { cursor: pointer; }
       // already has workspaces, use those instead.
       if (!hasData && server.length) continue;
       const r = await apiJson('/api/workspaces/claim', { body: { key: w.key, name: w.name, kind: w.kind } });
-      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); }
+      if (r.ok && r.payload.workspace) { server.push(r.payload.workspace); known.add(w.key); claimed += 1; if (!isCurrent) w.pending = true; else await syncNow(true); }
       else if (r.payload.code === 'OWNED') refused += 1;
+      else if (r.payload.code !== 'LEFT') unclaimed.push(w); // the connection failed: keep it and try again next time
     }
-    if (!server.length) {
+    if (!server.length && !unclaimed.length) {
       const r = await apiJson('/api/workspaces/create', { body: { name: 'My workspace', kind: 'solo' } });
       if (r.ok && r.payload.workspace) server.push(r.payload.workspace);
+    }
+    if (claimed && server.length > 1) {
+      // Read the list again: the server tells apart workspaces with the same name.
+      await loadAccount();
+      if (account.workspaces.length >= server.length) server.splice(0, server.length, ...account.workspaces);
     }
     const old = settings.workspaces || [];
     settings.workspaces = server.map((w) => {
       const prev = old.find((x) => x.key === w.key);
-      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, pending: !!(prev && prev.pending) };
-    });
+      return { key: w.key, name: w.name, kind: w.kind, role: w.role, memberCount: w.memberCount, combined: !!w.combined, pending: !!(prev && prev.pending) };
+    }).concat(unclaimed);
     account.workspaces = server;
     saveSettings();
     if (refused) showToast(refused === 1 ? 'One workspace on this device belongs to someone else, so it was hidden. Ask its owner for an invite link.' : refused + ' workspaces on this device belong to someone else, so they were hidden.', 'error');
-    if (!findWorkspace(settings.workspaceKey) && settings.workspaces.length) {
-      // switchWorkspace keeps this device's copy saved under its old key.
-      await switchWorkspace(settings.workspaces[0].key);
+    // Every device opens the workspace this person last worked in.
+    const target = (!stay && findWorkspace(account.current)) || findWorkspace(settings.workspaceKey) || settings.workspaces[0];
+    if (target && target.role && server.length > 1 && !account.currentChosen) {
+      account.currentChosen = true;
+      apiJson('/api/workspaces/open?key=' + encodeURIComponent(target.key), { body: {} });
     }
+    if (target && target.key !== settings.workspaceKey) {
+      const moved = hasLocalContent() && findWorkspace(settings.workspaceKey);
+      // switchWorkspace keeps this device's copy saved under its old key.
+      await switchWorkspace(target.key, { follow: true });
+      if (moved) showToast('Opened "' + target.name + '", the workspace you use on your other devices.', 'success');
+    }
+  }
+
+  // Before sign-in existed, each device made a private workspace of its own.
+  function strayWorkspaces() {
+    const here = findWorkspace(settings.workspaceKey);
+    if (!accountMode() || !here || here.kind !== 'solo') return [];
+    return (settings.workspaces || []).filter((w) => w.key !== here.key && w.kind === 'solo' && w.role === 'owner' && !w.combined);
+  }
+
+  const COMBINE_ASKED_KEY = 'posterix_combine_asked';
+
+  async function offerCombine(asked) {
+    const strays = strayWorkspaces();
+    if (!strays.length) return;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(COMBINE_ASKED_KEY)) || []; } catch (e) { seen = []; }
+    if (!asked && strays.every((w) => seen.indexOf(w.key) !== -1)) return;
+    const found = [];
+    for (const w of strays) {
+      const r = await apiJson('/api/data?key=' + encodeURIComponent(w.key));
+      if (!r.ok) { if (asked) showToast(r.payload.error || 'Could not open the other workspace.', 'error'); return; }
+      const d = normalizeData(r.payload.data || {});
+      const parts = [[d.clients, 'client'], [d.leads, 'lead'], [d.drafts, 'draft'], [d.outbox, 'message'], [d.campaigns, 'campaign']]
+        .filter((p) => p[0].length).map((p) => p[0].length + ' ' + p[1] + (p[0].length === 1 ? '' : 's'));
+      if (parts.length) found.push({ w, text: parts.join(', ') });
+    }
+    if (!found.length) { if (asked) showToast('Your other private workspace is empty. There is nothing to bring in.', 'success'); return; }
+    const here = findWorkspace(settings.workspaceKey);
+    const yes = await PosterixUI.ask({
+      title: 'Bring your work together?',
+      text: 'You have more than one private workspace, so your devices could show different things. Copy everything into "' + here.name + '"?',
+      facts: found.map((f) => [f.w.name, f.text]),
+      note: 'Nothing is deleted. The other workspace stays as it is.',
+      yes: 'Bring it together', no: 'Not now'
+    });
+    try { localStorage.setItem(COMBINE_ASKED_KEY, JSON.stringify(seen.concat(strays.map((w) => w.key)))); } catch (e) { /* ignore */ }
+    if (!yes || here.key !== settings.workspaceKey) return;
+    await flushOtherWorkspaces();
+    await syncNow(true);
+    let added = 0;
+    for (const f of found) {
+      const r = await apiJson('/api/workspaces/combine?key=' + encodeURIComponent(here.key), { body: { from: f.w.key } });
+      if (!r.ok) { showToast(r.payload.error || 'Could not bring it together. Nothing was lost.', 'error'); return; }
+      f.w.combined = true;
+      added += Number(r.payload.added) || 0;
+    }
+    saveSettings();
+    await syncNow(false);
+    renderWorkspaces();
+    showToast('Done. ' + added + (added === 1 ? ' item was' : ' items were') + ' added to "' + here.name + '".', 'success');
   }
 
   function inviteCodeFrom(text) {
@@ -11017,8 +11437,62 @@ button.guide-row { cursor: pointer; }
       '</li>').join('');
   }
 
+  function openLiveApp() { location.href = LIVE_URL; }
+
+  // Anything at all saved in this copy, in any of its workspaces.
+  function savedInThisCopy() {
+    const holds = (d) => !!d && (MERGE_COLLECTIONS.some((name) => Array.isArray(d[name]) && d[name].length > 0) || !!d.promptNotes || !!d.voicePosts);
+    try {
+      return holds(data) || Object.keys(localStorage).some((k) => k.indexOf(WORKSPACE_DATA_PREFIX) === 0 && holds(JSON.parse(localStorage.getItem(k))));
+    } catch (e) { return true; }
+  }
+
+  // Someone opening an old home screen icon goes straight to the real app,
+  // unless this copy holds work that exists nowhere else.
+  async function warnOldCopy() {
+    if (!savedInThisCopy()) { location.replace(LIVE_URL); return; }
+    const go = await PosterixUI.ask({
+      title: 'This is an old copy of Posterix',
+      text: 'It cannot sign in, and nothing you do here reaches your other devices. Open the real Posterix, sign in, then add that one to your home screen.',
+      note: 'You have work saved in this copy. To bring it along, choose Stay here, use Save a backup in Accounts, then Restore a backup in the real Posterix.',
+      yes: 'Open Posterix', no: 'Stay here'
+    });
+    if (go) openLiveApp();
+  }
+
+  // Signs in from the profile card, whatever kept the sign-in screen away.
+  function signInFromProfile() {
+    if (OLD_COPY) openLiveApp();
+    else if (connecting) connectAgain();
+    else showAuthGate('', '');
+  }
+
+  function renderProfile() {
+    const text = document.getElementById('profileText');
+    const btn = document.getElementById('profileSignInBtn');
+    const facts = document.getElementById('profileFacts');
+    if (!text || !btn || !facts) return;
+    const on = accountMode();
+    const canSignIn = OLD_COPY || connecting || (account.required && !on);
+    btn.hidden = !canSignIn;
+    btn.textContent = OLD_COPY ? 'Open the real Posterix' : connecting ? 'Try again' : 'Sign in';
+    text.textContent = on ? 'Sign in with this same email on your phone and laptop to see the same work.'
+      : OLD_COPY ? 'This is an old copy of Posterix that cannot sign in. Your work is in the real one.'
+      : connecting ? 'Posterix cannot reach your account right now. Changes stay on this device until it does.'
+      : canSignIn ? 'You are not signed in, so your work stays on this device.'
+      : 'Sign-in is not set up on this copy of Posterix. Your workspace key keeps devices in step.';
+    facts.hidden = !on;
+    if (!on) return;
+    const w = findWorkspace(settings.workspaceKey);
+    const count = (list, one) => list.length + ' ' + one + (list.length === 1 ? '' : 's');
+    document.getElementById('profileWorkspace').textContent = w ? workspaceLabel(w) : '';
+    document.getElementById('profileItems').textContent = [count(data.clients, 'client'), count(data.leads, 'lead'), count(data.drafts, 'draft'), count(data.outbox, 'message')].join(', ');
+    document.getElementById('profileSaved').textContent = savedLine();
+  }
+
   function renderAccount() {
     const on = accountMode();
+    renderProfile();
     const bar = document.getElementById('accountBar');
     const legacy = document.getElementById('legacySyncFields');
     const hint = document.getElementById('legacySyncHint');
@@ -11104,6 +11578,8 @@ button.guide-row { cursor: pointer; }
   function initAccountUI() {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
     bind('signOutBtn', signOut);
+    bind('profileSignInBtn', signInFromProfile);
+    bind('combineWorkspacesBtn', () => offerCombine(true));
     bind('resetInviteBtn', async () => {
       if (!(await PosterixUI.ask({ title: 'Reset the invite link?', text: 'The old link stops working. People already in the workspace stay.', yes: 'Reset link' }))) return;
       const r = await apiJson('/api/workspaces/invite?key=' + encodeURIComponent(settings.workspaceKey), { body: { reset: true } });
@@ -11127,11 +11603,29 @@ button.guide-row { cursor: pointer; }
     initAuthGate();
     initAccountUI();
     initAiApps();
-    const signin = handleSignInReturn();
+    if (OLD_COPY) warnOldCopy();
+    await connect(handleSignInReturn());
+  }
+
+  // Runs until Posterix gets through. Without an answer we cannot tell whether
+  // this person is signed in, so say that instead of opening as if all is well.
+  async function connect(signin) {
+    clearTimeout(connectTimer);
     if (getSyncBase()) {
       await detectBackend();
       if (backendAvailable) await loadAccount();
     }
+    connecting = !OLD_COPY && !!getSyncBase() && (backendDown || !!account.failed);
+    if (connecting) {
+      setSyncMeta('Not connected to your account. Trying again.', 'error');
+      renderWhoLine();
+      renderAccount();
+      scheduleSidebar();
+      connectAgain = () => { if (connecting) { connectAgain = () => {}; connect(signin); } };
+      connectTimer = setTimeout(() => connectAgain(), 5000);
+      return;
+    }
+    renderWhoLine();
     if (account.required && !account.user) {
       showAuthGate(SIGNIN_MESSAGES[signin] || '', SIGNIN_MESSAGES[signin] ? 'error' : '');
       return;
@@ -11142,10 +11636,13 @@ button.guide-row { cursor: pointer; }
       if (signin === 'ok') showToast('Signed in as ' + account.user.email + '.', 'success');
     }
     renderAccount();
+    renderToday();
     refreshAiApps();
     await startSyncLoop();
     afterSyncStart();
     if (account.user) await handleJoinLink();
+    flushOtherWorkspaces();
+    offerCombine(false);
   }
 
   // --------------------------------------------------
@@ -11217,6 +11714,10 @@ button.guide-row { cursor: pointer; }
       data = normalizeData(data);
     }
     const newEntry = findWorkspace(key);
+    if (accountMode() && !opts.follow) {
+      account.current = key;
+      apiJson('/api/workspaces/open?key=' + encodeURIComponent(key), { body: {} }); // so other devices open it too
+    }
     settings.workspaceKey = key;
     saveSettings();
     setPendingPush(!!carried || !!(newEntry && newEntry.pending));
@@ -11351,9 +11852,12 @@ button.guide-row { cursor: pointer; }
         '<option value="__new">+ New team workspace</option>' +
         '<option value="__join">+ Join a team</option>';
       select.value = settings.workspaceKey;
+      select.dataset.pkLabel = accountMode() ? 'Workspaces for ' + account.user.email : 'Workspace';
     }
     const nameEl = document.getElementById('currentWorkspaceName');
     if (nameEl && current) nameEl.textContent = workspaceLabel(current);
+    const combineBtn = document.getElementById('combineWorkspacesBtn');
+    if (combineBtn) combineBtn.hidden = !strayWorkspaces().length;
     const leaveBtn = document.getElementById('leaveWorkspaceBtn');
     if (leaveBtn) leaveBtn.textContent = accountMode() ? (current && current.kind === 'team' && current.role !== 'owner' ? 'Leave workspace' : 'Remove from my account') : 'Remove from this device';
     if (account.checked) renderAccount();
@@ -11855,8 +12359,16 @@ button.guide-row { cursor: pointer; }
     const recipient = String(item.recipient || '');
     if (/x|twitter/i.test(channel)) return getXProfileUrl(recipient);
     if (/linkedin/i.test(channel)) return 'https://www.linkedin.com/messaging/';
-    if (isEmailChannel(channel)) return getEmailLinks(item).mailto;
+    if (isEmailChannel(channel)) return getEmailLinks(item)[emailOpensGmail() ? 'gmail' : 'mailto'];
     return '';
+  }
+
+  // On a computer, email opens as a Gmail draft in the browser: a mailto link goes
+  // to whatever the system picked (Outlook on Windows). Phones and tablets keep
+  // the mail app, because Gmail's website there can drop the filled-in draft.
+  function emailOpensGmail() {
+    const ua = navigator.userAgent || '';
+    return !(/Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
   }
 
   // Links that open a ready-to-send email (to, subject and body filled in).
@@ -11986,8 +12498,10 @@ button.guide-row { cursor: pointer; }
     const destination = getOutboxDestination(item);
     if (isEmailChannel(item.channel)) {
       if (destination) {
-        openMailApp(destination);
-        showToast('Opening your mail app with the email filled in. Send it there, then come back and mark it sent.', 'success');
+        const gmail = emailOpensGmail();
+        if (gmail) window.open(destination, '_blank', 'noopener');
+        else openMailApp(destination);
+        showToast(`Opening ${gmail ? 'Gmail' : 'your mail app'} with the email filled in. Send it there, then come back and mark it sent.`, 'success');
       } else {
         showToast('This email has no valid address. Edit it and add one.', 'error');
       }
@@ -12111,6 +12625,7 @@ button.guide-row { cursor: pointer; }
       if (filtered.length === 0) {
         list.innerHTML = `
           <div class="empty-state">
+            ${posty('sleeping', 'posty-l is-live')}
             <p class="empty-title">No messages here</p>
             <p>${filter === 'all' ? 'Create a message draft, review it, then approve it before sending.' : filter === 'followup' ? 'No follow-ups due. Sent messages with a follow-up reminder show up here when it is time.' : 'No messages match this filter.'}</p>
           </div>`;
@@ -12154,6 +12669,7 @@ button.guide-row { cursor: pointer; }
     if (!items.length) {
       list.innerHTML = `
         <div class="empty-state">
+          ${posty('sleeping', 'posty-l is-live')}
           <p class="empty-title">Nothing to send</p>
           <p>Approve a message in Outbox and it will appear here for your final confirmation.</p>
         </div>`;
@@ -12181,9 +12697,9 @@ button.guide-row { cursor: pointer; }
     if (email && item.status !== 'sent') {
       const links = getEmailLinks(item);
       openLink = links.mailto
-        ? `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Open in mail app</a>`
-          + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Gmail</a>`
+        ? `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener">Open in Gmail</a>`
           + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook</a>`
+          + `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(links.mailto)}" data-outbox-open="mail">Mail app</a>`
         : '';
     } else if (destination && item.status !== 'sent') {
       openLink = `<a class="btn btn-ghost btn-sm in-more" href="${escapeHtml(destination)}" target="_blank" rel="noopener">Open destination</a>`;
@@ -13222,7 +13738,7 @@ button.guide-row { cursor: pointer; }
     set('greetTitle', review || due ? 'Your pipeline is moving' : (sentWeek ? 'Nice work this week' : "Here's your day"));
     set('greetSub', bits.length ? bits.join(' · ') : 'Nothing is waiting on you right now.');
     // Ring: setup progress until setup is done, then reply rate (last 30 days)
-    const steps = [data.clients.length > 0, data.accounts.length > 0, outbox.length > 0].filter(Boolean).length;
+    const steps = START_STEPS.filter((x) => x.done()).length;
     let pct, label;
     if (steps < 3) { pct = Math.round((steps / 3) * 100); label = 'set up'; }
     else {
@@ -13378,6 +13894,149 @@ button.guide-row { cursor: pointer; }
       + '<path d="' + body + '" fill="#a3154f"/><path d="M0 0H50L46 16C36 28 34 46 38 64L38 100H0Z" fill="#6e0c35" clip-path="url(#' + id + ')"/><circle cx="62" cy="30" r="4" fill="#9cb83a"/></svg>';
   }
 
+  // --------------------------------------------------
+  // Posty: the face of everything the AI does.
+  // One picture per pose in /posty/ (see posty/README.md). Small sizes use the close-up of the face.
+  // --------------------------------------------------
+  const POSTY_POSES = ['wave', 'peek', 'thinking', 'cheer', 'sleeping', 'phone', 'thumbs', 'megaphone'];
+  function posty(pose, cls) {
+    const file = /posty-(xs|s)\b/.test(cls || '') ? 'face' : POSTY_POSES.includes(pose) ? pose : 'wave';
+    return `<span class="posty ${cls || ''}" data-pose="${pose}" aria-hidden="true"><img src="./posty/${file}.webp" alt="" draggable="false" decoding="async"></span>`;
+  }
+
+  // Posty cheers when somebody answers. Remembered per device, so a reply that
+  // came in overnight is still good news in the morning, and only once.
+  const POSTY_SEEN_KEY = 'posterix-posty-seen';
+  function replyNews() {
+    const at = (v) => Date.parse(v || '') || 0;
+    const news = [];
+    (data.outbox || []).forEach((m) => {
+      if (!m.repliedAt) return;
+      const lead = data.leads.find((l) => l.id === m.leadId);
+      news.push({ at: at(m.repliedAt), pose: 'cheer', text: `${(lead && lead.name) || m.recipient || 'Someone'} replied!` });
+    });
+    const clientName = (id) => { const c = data.clients.find((x) => x.id === id); return c ? c.name : 'A client'; };
+    (data.approvals || []).forEach((a) => {
+      if (a.state === 'approved') news.push({ at: at(a.answeredAt), pose: 'cheer', text: `${clientName(a.clientId)} said yes to a post!` });
+      if (a.state === 'changes') news.push({ at: at(a.answeredAt), pose: 'phone', text: `${clientName(a.clientId)} asked for a change.` });
+    });
+    (data.clientMessages || []).forEach((m) => { if (m.from === 'client') news.push({ at: at(m.createdAt), pose: 'cheer', text: `${clientName(m.clientId)} wrote to you!` }); });
+    return news.filter((n) => n.at).sort((a, b) => b.at - a.at);
+  }
+  let postyNewsTimer = 0;
+  function watchReplies() {
+    const news = replyNews();
+    try {
+      const key = POSTY_SEEN_KEY + ':' + (settings.workspaceKey || '');
+      const saved = localStorage.getItem(key);
+      const newest = Math.max(Number(saved) || 0, news.length ? news[0].at : 0);
+      if (String(newest) === saved) return;
+      localStorage.setItem(key, String(newest));
+      if (saved === null) return; // first look at this workspace: nothing is news yet
+      const fresh = news.filter((n) => n.at > Number(saved));
+      if (!fresh.length) return;
+      const say = fresh.length === 1 ? fresh[0] : { pose: fresh.some((n) => n.pose === 'cheer') ? 'cheer' : 'phone', text: `${fresh.length} answers came in!` };
+      clearTimeout(postyNewsTimer);
+      // Lets the message that is already on screen finish first.
+      postyNewsTimer = window.setTimeout(() => showToast(say.text, 'success', say.pose), Math.max(0, (showToast._until || 0) - Date.now()));
+    } catch (e) { /* no storage, no cheering */ }
+  }
+
+  // ---------- Posty's morning card: people already saved who are ready for a first DM ----------
+  const MORNING_KEY = 'posterix-morning-hidden';
+  const MORNING_MAX = 10; // drafts written per press, inside the free AI's per-minute limit
+  const morning = { writing: 0, of: 0 };
+  function morningPeople() {
+    return (data.leadLists || []).flatMap((list) => buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO()).queue.map((lead) => ({ lead, list })));
+  }
+  function renderMorning() {
+    const card = document.getElementById('postyMorning');
+    if (!card) return;
+    let hidden = '';
+    try { hidden = localStorage.getItem(MORNING_KEY) || ''; } catch (e) { /* shown */ }
+    const people = hidden === todayISO() || startShowing().step ? [] : morningPeople();
+    card.hidden = !people.length;
+    document.documentElement.classList.toggle('has-morning', !!people.length);
+    if (!people.length) { card.innerHTML = ''; card.dataset.html = ''; return; }
+    const n = people.length;
+    const left = people.filter((p) => !p.lead.dmDraft).length;
+    const written = n - left;
+    const fresh = people.filter((p) => Date.now() - Date.parse(p.lead.createdAt || '') < 864e5).length;
+    const line = left ? `${written ? `${written} ${written === 1 ? 'has' : 'have'} a message written for them. ` : ''}${left === 1 ? 'One still has' : left + ' still have'} your list's standard opener.` : n === 1 ? 'The message is written.' : 'Every message is written.';
+    const busy = morning.writing > 0;
+    const html = `
+      ${busy ? `<span class="posty-peek is-busy">${posty('thinking', 'is-live')}</span>` : `<span class="posty-peek">${posty('peek')}</span>`}
+      <div class="morning-head"><h3 id="morningTitle">${n === 1 ? 'Posty has 1 person ready for you' : `Posty has ${n} people ready for you`}</h3>
+        <p>${fresh && fresh < n ? `${fresh} ${fresh === 1 ? 'is' : 'are'} new since yesterday. ` : ''}${line} You read each one and send it yourself.</p></div>
+      <ul class="morning-people">${people.slice(0, 3).map(({ lead, list }) => {
+        const about = [lead.role, lead.company === lead.name ? '' : lead.company].filter(Boolean).join(' at ') || lead.platform || list.name;
+        return `<li><button class="morning-one" type="button" data-morning="open" data-id="${escapeHtml(lead.id)}"><strong>${escapeHtml(lead.name || lead.handle || 'Unnamed')}</strong><small>${escapeHtml(about)}</small><span>${escapeHtml(listOpenerFor(list, lead))}</span></button></li>`;
+      }).join('')}</ul>
+      <div class="morning-foot"><button class="btn btn-primary btn-sm" type="button" data-morning="open">Open today's DMs</button>
+        ${left && aiState.configured ? `<button class="btn btn-secondary btn-sm" type="button" data-morning="write" ${busy ? 'disabled' : ''}>${busy ? `Posty is writing ${morning.writing} of ${morning.of}...` : left === 1 ? 'Ask Posty to write the last one' : `Ask Posty to write ${Math.min(left, MORNING_MAX)}`}</button>` : ''}
+        <button class="btn btn-ghost btn-sm" type="button" data-morning="hide">Not today</button></div>`;
+    if (card.dataset.html === html) return; // a sync must not restart Posty or drop focus
+    const focus = card.contains(document.activeElement) ? document.activeElement.dataset.morning : '';
+    card.dataset.html = html;
+    card.innerHTML = html;
+    if (focus) { const el = card.querySelector(`[data-morning="${focus}"]:not(:disabled)`); if (el) el.focus({ preventScroll: true }); }
+  }
+  async function writeMorningDms() {
+    if (morning.writing) return;
+    const key = settings.workspaceKey;
+    const ids = morningPeople().filter((p) => !p.lead.dmDraft).slice(0, MORNING_MAX).map((p) => p.lead.id);
+    let made = 0, problem = '';
+    morning.of = ids.length;
+    for (let i = 0; i < ids.length && !problem; i += 1) {
+      morning.writing = i + 1;
+      renderMorning();
+      const find = () => data.leads.find((l) => l.id === ids[i] && !l.dmDraft); // looked up again after each wait: a sync may have replaced it
+      const lead = find();
+      const list = lead && (data.leadLists || []).find((l) => l.id === lead.listId);
+      if (!list) continue;
+      let r = null;
+      try {
+        r = await gmailPost('/api/ai/run', { task: 'opener', input: { avatar: list.avatar, offer: list.offer, listSignal: list.signal, name: lead.name, role: lead.role, company: lead.company, platform: lead.platform, signal: lead.signal, detail: lead.detail } });
+      } catch (e) { /* said below */ }
+      if (key !== settings.workspaceKey) { morning.writing = 0; renderMorning(); return; } // they moved to another workspace
+      if (!r || !r.ok) { problem = (r && r.payload && r.payload.error) || 'Posty could not reach the AI. Try again.'; continue; }
+      aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday;
+      const now = find();
+      const text = String(r.payload.text || '').trim();
+      if (!now || !text) continue;
+      now.dmDraft = text;
+      now.updatedAt = new Date().toISOString();
+      made += 1;
+      saveData();
+    }
+    morning.writing = 0;
+    renderMorning();
+    renderOutreach();
+    const wrote = made ? `Posty wrote ${made} ${made === 1 ? 'message' : 'messages'}.` : '';
+    if (problem) showToast([wrote, problem].filter(Boolean).join(' '), 'error');
+    else if (wrote) showToast(wrote + ' Read each one before you send it.', 'success', 'thumbs');
+  }
+  function openMorning(id) {
+    const people = morningPeople();
+    const pick = people.find((p) => p.lead.id === id) || people[0];
+    if (!pick) return;
+    selectedListId = pick.list.id;
+    listEditorDirtyId = '';
+    renderLeadLists(true);
+    guideGo('outreach', `#dmQueue [data-queue-lead="${CSS.escape(pick.lead.id)}"]`);
+  }
+  function initPosty() {
+    document.querySelectorAll('[data-posty]').forEach((el) => { el.outerHTML = posty(el.dataset.posty, 'posty-l is-live'); });
+    const card = document.getElementById('postyMorning');
+    if (card) card.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-morning]');
+      if (!b || b.disabled) return;
+      if (b.dataset.morning === 'open') openMorning(b.dataset.id);
+      else if (b.dataset.morning === 'write') writeMorningDms();
+      else { try { localStorage.setItem(MORNING_KEY, todayISO()); } catch (err) { /* comes back */ } renderMorning(); showToast('Hidden until tomorrow. They are still in Outreach.'); }
+    });
+  }
+
   const SIDEBAR_SUBS = {
     drafts: { filter: 'draftStatusFilter', items: [['review', 'Needs review'], ['keep', 'Keep'], ['skip', 'Skip']] },
     outbox: { filter: 'outboxStatusFilter', items: [['draft', 'Waiting for you'], ['approved', 'Approved'], ['followup', 'Follow-ups due'], ['sent', 'Sent']] },
@@ -13470,8 +14129,10 @@ button.guide-row { cursor: pointer; }
           <button class="sb-plan-btn" type="button" id="sbInviteBtn">Invite</button></div>
       </div>
       <div class="sb-user">
-        <span class="sb-user-avatar" id="sbUserAvatar">Y</span>
-        <span class="sb-user-text"><strong id="sbUserName">You</strong><small id="sbUserSub">On this device</small></span>
+        <button class="sb-user-open" type="button" id="sbUserBtn" title="Your profile">
+          <span class="sb-user-avatar" id="sbUserAvatar">Y</span>
+          <span class="sb-user-text"><strong id="sbUserName">You</strong><small id="sbUserSub">On this device</small></span>
+        </button>
         <button class="sb-icon-btn sb-theme" type="button" data-theme-toggle aria-label="Light or dark" title="Light or dark">${SB_ICON.moon}${SB_ICON.sun}</button>
       </div>
       <p class="sb-credit">Posterix from Subaru Labs · <a href="privacy.html">Privacy</a></p>`;
@@ -13566,6 +14227,12 @@ button.guide-row { cursor: pointer; }
     document.getElementById('sbCloseBtn').addEventListener('click', () => setDrawer(false));
     if (openBtn) openBtn.addEventListener('click', () => setDrawer(!root.classList.contains('sb-menu-open')));
     if (scrim) scrim.addEventListener('click', () => setDrawer(false));
+    document.getElementById('sbUserBtn').addEventListener('click', () => {
+      if (initTabs.activate) initTabs.activate('accounts');
+      if (isDrawer()) setDrawer(false);
+      const card = document.getElementById('profileCard');
+      window.setTimeout(() => { window.scrollTo({ top: 0 }); card.focus({ preventScroll: true }); }, 0);
+    });
     document.getElementById('sbInviteBtn').addEventListener('click', () => {
       if (initTabs.activate) initTabs.activate('accounts');
       if (isDrawer()) setDrawer(false);
@@ -13764,7 +14431,7 @@ button.guide-row { cursor: pointer; }
     const client = getActiveClient();
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setText('sbWsName', wsName);
-    setText('sbWsSub', client ? 'Working as ' + client.name : 'No client selected');
+    setText('sbWsSub', client ? 'Working as ' + client.name : (account.user ? account.user.email : 'No client selected'));
     setText('sbWsAvatar', initialsFrom(wsName).slice(0, 1) || 'M');
 
     const members = Math.max(1, Number(ws && ws.memberCount) || 1);
@@ -13782,7 +14449,7 @@ button.guide-row { cursor: pointer; }
 
     const user = account.user;
     setText('sbUserName', user ? (user.name || user.email.split('@')[0]) : 'You');
-    setText('sbUserSub', user ? user.email : 'Saved on this device');
+    setText('sbUserSub', user ? user.email : connecting ? 'Not connected to your account' : OLD_COPY ? 'Old copy. Tap to fix' : account.required ? 'Tap to sign in' : 'Saved on this device');
     const av = document.getElementById('sbUserAvatar');
     if (av) {
       if (user && user.picture) av.innerHTML = '<img alt="" referrerpolicy="no-referrer" src="' + escapeHtml(user.picture) + '">';
@@ -13958,7 +14625,7 @@ button.guide-row { cursor: pointer; }
     if (prepState.checked && prepState.configured && !prepState.on && !prepAsked()) {
       add({
         key: 's:prep', kind: 'setup', ref: 'NEW', kindLabel: 'One question for you',
-        text: 'Want AI to get your day ready?\n\nEach night it writes due follow-ups, posts and weekly reports, and leaves them here. Nothing goes out without your yes.',
+        text: 'Want Posty to get your day ready?\n\nEach night Posty, the AI in Posterix, writes due follow-ups, posts and weekly reports, then leaves them here. Nothing goes out without your yes.',
         context: prepPrivacyText(), whoLabel: 'For', who: 'everyone in this workspace', av: 'P',
         since: now, yes: 'Yes, turn it on', no: 'No thanks', item: null
       });
@@ -13969,6 +14636,7 @@ button.guide-row { cursor: pointer; }
     return items;
   }
 
+  const postyWrote = () => `<span class="need-ai" title="Posty is the AI in Posterix">${posty('wave', 'posty-xs')}Written by Posty</span>`;
   function needIsAi(it) { return !!(it.item && it.item.preparedBy === 'ai' && it.kind !== 'answer'); }
 
   // Answers one item. 'yes', 'no' (not now) or 'drop' (turn down for good).
@@ -14090,14 +14758,16 @@ button.guide-row { cursor: pointer; }
     if (big) {
       big.classList.toggle('is-clear', !items.length);
       if (items.length) animateCount(document.getElementById('greetCount'), items.length);
-      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : 'All clear';
+      const starting = startShowing().step; // still on the first steps: greet, don't report
+      document.getElementById('greetWords').textContent = items.length ? (items.length === 1 ? 'needs you' : 'need you') : starting ? 'Welcome' : 'All clear';
+      if (starting && !items.length) document.getElementById('greetSub').textContent = 'Three short steps and you are working.';
       document.getElementById('greetReviewBtn').hidden = !items.length;
     }
 
     if (!items.length) {
       stack.innerHTML = `
         <div class="needs-empty">
-          <span class="needs-empty-ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+          ${posty('sleeping', 'posty-l is-live')}
           <strong>Your day is clear</strong>
           <span>New posts, messages and follow-ups that need a yes land here.</span>
         </div>`;
@@ -14108,7 +14778,7 @@ button.guide-row { cursor: pointer; }
       const title = (it.subject ? it.subject + ': ' : '') + it.text;
       return `
       <article class="need${i === 0 ? ' is-top' : ''}${i === 0 && animateTop ? ' is-entering' : ''}" data-kind="${it.kind}" data-tone="${it.tone || ''}" data-need="${escapeHtml(it.key)}" style="--i:${i}" ${i ? 'aria-hidden="true"' : ''}>
-        <div class="need-top"><span class="need-kind">${escapeHtml(it.kindLabel)}</span>${needIsAi(it) ? '<span class="need-ai">Written by AI</span>' : ''}<span class="need-time">${escapeHtml(agoText(now - it.since))}</span></div>
+        <div class="need-top"><span class="need-kind">${escapeHtml(it.kindLabel)}</span>${needIsAi(it) ? postyWrote() : ''}<span class="need-time">${escapeHtml(agoText(now - it.since))}</span></div>
         <h4 class="need-title">${escapeHtml(title.length > 180 ? title.slice(0, 177) + '...' : title)}</h4>
         <p class="need-who"><span class="need-av">${escapeHtml(it.av.slice(0, 2))}</span>${escapeHtml(it.whoLabel)} <strong>${escapeHtml(it.who)}</strong></p>
         <div class="need-actions">
@@ -14199,7 +14869,7 @@ button.guide-row { cursor: pointer; }
     return `
       <article class="cd-card${top ? ' is-top' : ''}" data-kind="${it.kind}" data-tone="${it.tone || ''}" data-key="${escapeHtml(it.key)}" style="--i:${i}" ${top ? '' : 'aria-hidden="true"'}>
         <span class="cd-stamp cd-stamp-yes" aria-hidden="true">Yes</span><span class="cd-stamp cd-stamp-no" aria-hidden="true">Not now</span>
-        <div class="cd-card-top"><span class="need-kind">${escapeHtml(it.kindLabel)}</span>${needIsAi(it) ? '<span class="need-ai">Written by AI</span>' : ''}<span class="need-time">${it.kind === 'setup' ? '' : escapeHtml(agoText(now - it.since))}</span></div>
+        <div class="cd-card-top"><span class="need-kind">${escapeHtml(it.kindLabel)}</span>${needIsAi(it) ? postyWrote() : ''}<span class="need-time">${it.kind === 'setup' ? '' : escapeHtml(agoText(now - it.since))}</span></div>
         <p class="cd-who"><span class="need-av">${escapeHtml(it.av.slice(0, 2))}</span><span>${escapeHtml(it.whoLabel)} <strong>${escapeHtml(it.who)}</strong></span></p>
         <div class="cd-body" ${top ? 'tabindex="0" role="group" aria-label="What needs your answer"' : ''}>
           ${it.subject ? `<p class="cd-subject">${escapeHtml(it.subject)}</p>` : ''}
@@ -14257,7 +14927,7 @@ button.guide-row { cursor: pointer; }
     if (t.send) next.push(`<button type="button" class="btn btn-primary" data-cd-go="sender">Send ${t.send === 1 ? 'the message' : 'the ' + t.send + ' messages'}</button>`);
     if (t.post) next.push(`<button type="button" class="btn ${t.send ? 'btn-secondary' : 'btn-primary'}" data-cd-go="drafts">Schedule ${t.post === 1 ? 'the post' : 'the ' + t.post + ' posts'}</button>`);
     const sub = document.getElementById('cdDoneSub');
-    if (sub) sub.textContent = prepState.running ? 'AI is still getting things ready. New cards show up here.' : bits.length ? bits.join(', ') + '.' : 'Nothing is waiting on you.';
+    if (sub) sub.textContent = prepState.running ? 'Posty is still getting things ready. New cards show up here.' : bits.length ? bits.join(', ') + '.' : 'Nothing is waiting on you.';
     const actions = document.getElementById('cdDoneActions');
     if (actions) actions.innerHTML = next.join('') + `<button type="button" class="btn ${next.length ? 'btn-ghost' : 'btn-primary'}" data-cd="close">Back to Today</button>`;
   }
@@ -14334,7 +15004,7 @@ button.guide-row { cursor: pointer; }
         <label class="cd-field cd-field-grow"><span class="visually-hidden">${reply ? 'Your reply' : 'Text'}</span><textarea id="cdEditText" ${reply ? 'maxlength="2000" placeholder="Write your reply"' : ''}>${reply ? '' : escapeHtml(it.text)}</textarea></label>
         ${canAi ? `<div class="cd-ai">
           <div class="cd-chips">${['Shorter', 'Warmer', 'Simpler'].map((c) => `<button type="button" class="cd-chip" data-cd-chip="${c}">${c}</button>`).join('')}</div>
-          <div class="cd-ai-row"><input type="text" id="cdAiAsk" aria-label="Tell AI what to change" placeholder="Tell AI what to change" value="${escapeHtml(it.note || '')}"><button type="button" class="btn btn-secondary btn-sm" id="cdAiBtn" data-cd="ai">Rewrite</button></div>
+          <div class="cd-ai-row"><input type="text" id="cdAiAsk" aria-label="Tell Posty what to change" placeholder="Tell Posty what to change" value="${escapeHtml(it.note || '')}"><button type="button" class="btn btn-secondary btn-sm" id="cdAiBtn" data-cd="ai">Rewrite</button></div>
         </div>` : ''}
       </div>`;
     const foot = card.querySelector('.cd-card-foot');
@@ -14403,7 +15073,7 @@ button.guide-row { cursor: pointer; }
     if (!it || !box || clearDay.aiBusy) return;
     if (!ask) { document.getElementById('cdAiAsk')?.focus(); clearSay('Say what to change first.', true); return; }
     clearDay.aiBusy = true;
-    clearSay('Rewriting...');
+    clearSay('Posty is rewriting it...');
     box.classList.add('is-writing');
     const client = data.clients.find((c) => c.id === it.item.clientId);
     let r = null;
@@ -14529,7 +15199,7 @@ button.guide-row { cursor: pointer; }
     renderSidebar();
     if (r && r.ok && r.payload.ran) {
       const text = prepMadeText();
-      if (text) showToast('Your day is ready: ' + text + '.', 'success');
+      if (text) showToast('Your day is ready. Posty wrote ' + text + '.', 'success', 'thumbs');
     } else if (again && (!r || !r.ok)) showToast((r && r.payload && r.payload.error) || 'Could not prepare your day right now.', 'error');
   }
 
@@ -14554,11 +15224,11 @@ button.guide-row { cursor: pointer; }
     const last = Date.parse(prepState.lastRunAt || '');
     const made = prepMadeText();
     text.textContent = !prepState.on ? 'Off. Turn it on to wake up to work already written.'
-      : prepState.running ? 'Writing now. Cards land as they are ready.'
-        : prepState.note === 'limit' ? 'Stopped early: today\'s free AI limit is used up.'
-          : prepState.note === 'error' ? 'Could not reach the AI last time.'
+      : prepState.running ? 'Posty is writing now. Cards land as they are ready.'
+        : prepState.note === 'limit' ? 'Posty stopped early: today\'s free AI limit is used up.'
+          : prepState.note === 'error' ? 'Posty could not reach the AI last time.'
             : prepState.note === 'time' ? 'Ran out of time. Press Run again for the rest.'
-              : last ? (made ? 'Wrote ' + made : 'Nothing new to write') + ', ' + agoText(Date.now() - last) + '.' : 'Runs every night.';
+              : last ? (made ? 'Posty wrote ' + made : 'Nothing new to write') + ', ' + agoText(Date.now() - last) + '.' : 'Runs every night.';
   }
 
   // Approved reports stay on the client's page, ready to copy again.
@@ -14630,6 +15300,7 @@ button.guide-row { cursor: pointer; }
         else if (event.target.closest('.need.is-top')) openClearDay({ key: event.target.closest('.need').getAttribute('data-need') });
       });
     }
+    initStart();
     document.querySelectorAll('[data-clear-day]').forEach((b) => b.addEventListener('click', () => openClearDay()));
     document.getElementById('prepSwitch')?.addEventListener('click', () => {
       if (!prepState.on) showToast(prepPrivacyText());
@@ -14691,12 +15362,6 @@ button.guide-row { cursor: pointer; }
     const approvedCountEl = document.getElementById('todayApprovedCount');
     const leadCountEl = document.getElementById('todayLeadCount');
     const accountBox = document.getElementById('todayAccountStatus');
-    const setupClient = document.getElementById('setupClientItem');
-    const setupAccount = document.getElementById('setupAccountItem');
-    const setupOutbox = document.getElementById('setupOutboxItem');
-    const setupFill = document.getElementById('setupProgressFill');
-    const setupLabel = document.getElementById('setupProgressLabel');
-    const setupBar = document.getElementById('setupProgressBar');
     const now = new Date();
 
     const reviewCount = data.drafts.filter((draft) => draft.status === 'review').length
@@ -14737,20 +15402,302 @@ button.guide-row { cursor: pointer; }
       wireGoTabButtons(accountBox);
     }
 
-    if (setupClient) setupClient.classList.toggle('done', data.clients.length > 0);
-    if (setupAccount) setupAccount.classList.toggle('done', data.accounts.length > 0);
-    if (setupOutbox) setupOutbox.classList.toggle('done', data.outbox.length > 0);
-
-    const stepsDone = [data.clients.length > 0, data.accounts.length > 0, data.outbox.length > 0].filter(Boolean).length;
-    if (setupFill) setupFill.style.width = Math.round((stepsDone / 3) * 100) + '%';
-    if (setupLabel) setupLabel.textContent = stepsDone + ' of 3';
-    if (setupBar) {
-      setupBar.setAttribute('aria-valuenow', String(stepsDone));
-      setupBar.classList.toggle('is-complete', stepsDone === 3);
-    }
     renderConsole(true);
     renderNeedsYou();
     renderSidebar();
+    renderStart();
+    renderMorning();
+  }
+
+  // --------------------------------------------------
+  // Start here: three steps on Today until the first DM is out.
+  // What is done comes from the workspace itself, so it is right on every device.
+  // --------------------------------------------------
+  const START_KEY = 'posterix_start';
+  const startNextDm = () => {
+    for (const list of data.leadLists || []) {
+      const q = buildDailyQueue(data.leads, data.outbox, list.id, list.dailyTarget, todayISO());
+      if (q.queue.length) return { list, lead: q.queue[0], count: q.queue.length };
+    }
+    return null;
+  };
+  const START_STEPS = [
+    { id: 'client', name: 'Add your first client', done: () => data.clients.length > 0, note: () => (getActiveClient() || data.clients[0]).name },
+    { id: 'leads', name: 'Bring in your leads', done: () => data.leads.length > 0, note: () => `${data.leads.length} ${data.leads.length === 1 ? 'person' : 'people'}` },
+    { id: 'dm', name: 'Send your first DM', done: () => (data.outbox || []).some((m) => m.status === 'sent'), note: () => 'Sent' }
+  ];
+  let startHtml = '';
+  let startAddOne = false;
+
+  // Only what was skipped or put away is remembered, per workspace and on this device.
+  function startState(patch) {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(START_KEY)) || {}; } catch (_) { all = {}; }
+    const key = settings.workspaceKey || 'local';
+    const mine = Object.assign({ skipped: [], hidden: false, begun: false }, all[key], patch);
+    if (patch) { all[key] = mine; try { localStorage.setItem(START_KEY, JSON.stringify(all)); } catch (_) { /* ignore */ } }
+    return mine;
+  }
+  const startFinished = () => START_STEPS.every((x) => x.done());
+
+  function startShowing() {
+    const st = startState();
+    const next = START_STEPS.find((x) => !x.done() && !st.skipped.includes(x.id));
+    // Someone who was already up and running never sees the closing card.
+    const show = !st.hidden && (!!next || st.begun);
+    return { show, step: show ? next : undefined };
+  }
+
+  function startStepBody(id) {
+    if (id === 'client') {
+      return `<p>A client is anyone you post or send messages for. Working for yourself? Use your own name.</p>
+        <form class="start-row" data-start-form="client"><input class="input" name="name" type="text" maxlength="80" autocomplete="off" aria-label="Client name" placeholder="Client name" required><button class="btn btn-primary" type="submit">Add client</button></form>`;
+    }
+    const skip = '<button class="btn btn-ghost" type="button" data-start="skip">Skip for now</button>';
+    if (id === 'leads') {
+      return `<p>Leads are the people you want to reach. Have them in Google Sheets or Excel? Import them all at once. You check everything before it is saved.</p>
+        <div class="start-row"><button class="btn btn-primary" type="button" data-start="import">Import a sheet</button><button class="btn btn-secondary" type="button" data-start="one" aria-expanded="${startAddOne}">Add one person</button>${skip}</div>
+        ${startAddOne ? `<form class="start-form" data-start-form="lead">
+          <div class="form-grid">
+            <div class="field"><label for="startLeadName">Their name</label><input class="input" id="startLeadName" name="name" type="text" maxlength="80" autocomplete="off" required></div>
+            <div class="field"><label for="startLeadPlatform">Where to message them</label><select class="select" id="startLeadPlatform" name="platform"><option>X</option><option>Instagram</option><option>LinkedIn</option><option>TikTok</option></select></div>
+            <div class="field"><label for="startLeadHandle">Their handle</label><input class="input" id="startLeadHandle" name="handle" type="text" maxlength="80" autocomplete="off" placeholder="@name"></div>
+          </div>
+          <div class="field"><label for="startLeadDm">What you want to say</label><textarea class="textarea" id="startLeadDm" name="dm" rows="3" maxlength="2000" placeholder="You can change this before you send it"></textarea></div>
+          <div class="start-row"><button class="btn btn-primary" type="submit">Add person</button></div>
+        </form>` : ''}`;
+    }
+    const next = startNextDm();
+    if (!next) {
+      return `<p>Nobody is waiting for a DM yet. Import a sheet with a DM column, or open a lead and put them in a list.</p>
+        <div class="start-row"><button class="btn btn-primary" type="button" data-start="import">Import a sheet</button><button class="btn btn-secondary" type="button" data-start="outreach">Open Outreach</button>${skip}</div>`;
+    }
+    return `<p>${next.count === 1 ? `${escapeHtml(next.lead.name || 'Your first person')} is ready.` : `${next.count} people are ready today, starting with ${escapeHtml(next.lead.name || 'the first one')}.`} Copy the message, paste it in the app and send it yourself, then press Mark sent. Posterix never sends DMs for you.</p>
+      <div class="start-row"><button class="btn btn-primary" type="button" data-start="dms">Open today's DMs</button>${skip}</div>`;
+  }
+
+  function startDoneHtml() {
+    const client = getActiveClient() || data.clients[0];
+    const apps = document.getElementById('aiAppsCard');
+    const row = (act, title, text) => `<button class="guide-row" type="button" data-start="${act}"><span class="guide-row-t">${escapeHtml(title)}<small>${escapeHtml(text)}</small></span>${GUIDE_ICON.go}</button>`;
+    return `<div class="start-next">
+      ${client ? row('share', `Share a page with ${client.name}`, 'A private link where they approve posts and see results') : ''}
+      ${row('post', 'Write a post', 'Turn rough notes into drafts')}
+      ${row('clear', 'Clear your day', 'Everything that needs your yes, one card at a time')}
+      ${apps && !apps.hidden ? row('apps', 'Connect Claude or ChatGPT', 'Let it add leads and message drafts for you') : ''}
+    </div>`;
+  }
+
+  // An empty workspace may just be the wrong account: say which one this is.
+  function renderWhoLine() {
+    const el = document.getElementById('whoLine');
+    if (!el) return;
+    const empty = !(data.leads.length || data.drafts.length || data.outbox.length || data.campaigns.length);
+    el.hidden = !OLD_COPY && !connecting && !(account.user && empty);
+    const state = OLD_COPY ? 'old' : connecting ? 'connecting' : account.user ? account.user.email : '';
+    if (el.hidden || el.dataset.state === state) return;
+    el.dataset.state = state;
+    if (OLD_COPY) {
+      el.innerHTML = '<strong>This is an old copy of Posterix.</strong> It cannot sign in or reach your other devices. <button type="button" id="whoLiveBtn">Open the real Posterix</button>';
+      document.getElementById('whoLiveBtn').addEventListener('click', openLiveApp);
+      return;
+    }
+    if (connecting) {
+      el.innerHTML = '<strong>Not connected to your account.</strong> You may not see your latest work, and changes stay on this device until Posterix connects. <button type="button" id="whoRetryBtn">Try now</button>';
+      document.getElementById('whoRetryBtn').addEventListener('click', () => connectAgain());
+      return;
+    }
+    el.innerHTML = `Signed in as <strong>${escapeHtml(account.user.email)}</strong>. Work missing? Check that your other device shows this same email. <button type="button" id="whoSwitchBtn">Use another account</button>`;
+    document.getElementById('whoSwitchBtn').addEventListener('click', signOut);
+  }
+
+  function renderStart() {
+    renderWhoLine();
+    const card = document.getElementById('startCard');
+    if (!card) return;
+    const st = startState();
+    const { show, step: now } = startShowing();
+    const fresh = show && !!now && !['leads', 'drafts', 'outbox', 'campaigns', 'accounts', 'clientMessages'].some((k) => (data[k] || []).length);
+    document.documentElement.classList.toggle('is-fresh', fresh);
+    document.documentElement.classList.toggle('is-starting', show && !!now);
+    card.hidden = !show;
+    if (!show) { card.innerHTML = startHtml = ''; return; }
+    const html = `<div class="start-side"><h3>${now ? 'Start here' : "You're set up"}</h3><p>${now ? 'Three short steps. Do the one that is open and the next one follows.' : 'Pick what to do next. All of it is in the menu too.'}</p>
+        <div class="start-bar" aria-hidden="true">${START_STEPS.map((x) => `<i class="${x.done() ? 'is-done' : ''}"></i>`).join('')}</div>
+        ${now ? `<button class="how-btn start-tour" type="button" data-how="today">${HOW_ICON}Show me around first</button>` : ''}
+        <button class="start-hide" type="button" data-start="hide">${now ? 'Hide this' : 'Close'}</button></div>
+      ${now ? `<ol class="start-steps">${START_STEPS.map((x, i) => {
+        const done = x.done();
+        const skipped = !done && st.skipped.includes(x.id);
+        return `<li class="start-step ${done ? 'is-done' : x === now ? 'is-now' : ''}" ${x === now ? 'aria-current="step"' : ''}><span class="start-num" aria-hidden="true">${done ? GUIDE_ICON.tick : i + 1}</span><span class="start-name">${x.name}${done ? `<small>${escapeHtml(x.note())}</small>` : skipped ? '<small>Skipped</small>' : ''}</span>${x === now ? `<div class="start-body">${startStepBody(x.id)}</div>` : ''}</li>`;
+      }).join('')}</ol>` : startDoneHtml()}`;
+    if (html === startHtml) return; // keeps what is being typed when a sync redraws Today
+    startHtml = html;
+    card.innerHTML = html;
+  }
+
+  function startAddClient(name) {
+    const now = new Date().toISOString();
+    const client = { id: uid(), name, clientType: '', platform: '', goal: '', tone: '', voiceProfile: '', createdAt: now, updatedAt: now };
+    data.clients.push(client);
+    selectedClientId = client.id;
+    if (!data.activeClientId) data.activeClientId = client.id;
+    saveData();
+    renderClients();
+  }
+
+  function startAddLead(form) {
+    const now = new Date().toISOString();
+    const val = (k) => String(form.get(k) || '').trim();
+    let list = data.leadLists[0];
+    if (!list) {
+      list = normalizeLeadList({ id: uid(), name: 'My first list', createdAt: now, updatedAt: now });
+      data.leadLists.push(list);
+    }
+    const lead = normalizeLead({ id: uid(), name: val('name'), platform: val('platform'), handle: val('handle'), dmDraft: val('dm'), stage: 'new', listId: list.id, createdAt: now, updatedAt: now });
+    data.leads.push(lead);
+    selectedListId = list.id;
+    selectedLeadId = lead.id;
+    startAddOne = false;
+    saveData();
+    renderOutreach();
+  }
+
+  // Opens the start card again, from Ask Posty.
+  function reopenStart() {
+    startState({ hidden: false, skipped: [], begun: true });
+    renderToday();
+    guideGo('today', '#startCard');
+  }
+
+  // --------------------------------------------------
+  // "How this works": each page has a guided practice copy of itself. It runs in a frame
+  // with made-up people and its own empty storage and network (see the first script in
+  // <head>, and tour.js), so nothing done there can reach this workspace.
+  // --------------------------------------------------
+  const TOURS_KEY = 'posterix_tours';
+  const HOW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.8v6.4l5-3.2z"/></svg>';
+  let practiceBox = null;
+
+  function toursSeen(page) {
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(TOURS_KEY)) || {}; } catch (_) { seen = {}; }
+    if (page) { seen[page] = true; try { localStorage.setItem(TOURS_KEY, JSON.stringify(seen)); } catch (_) { /* ignore */ } }
+    return seen;
+  }
+  function markToured() {
+    const seen = toursSeen();
+    document.querySelectorAll('.how-btn[data-how]').forEach((b) => b.classList.toggle('is-new', !seen[b.dataset.how]));
+  }
+
+  function openPractice(page) {
+    if (window.PosterixPractice) { window.PosterixPractice.open(page); return; }
+    if (practiceBox) return;
+    const back = document.activeElement;
+    const box = document.createElement('dialog');
+    box.className = 'practice';
+    box.setAttribute('aria-label', 'Practice copy of Posterix');
+    box.innerHTML = `<div class="practice-bar"><p><strong>Practice.</strong> Made-up people. <span class="is-long">Nothing you do here is saved or sent.</span></p><button class="practice-x" type="button">Close</button></div>
+      <iframe title="Practice copy of Posterix" sandbox="allow-scripts allow-same-origin allow-forms" src="./posterix.html?practice=${encodeURIComponent(page)}"></iframe>`;
+    document.body.appendChild(box);
+    const frame = box.querySelector('iframe');
+    let ready = false;
+    let last = page;
+    const slow = window.setTimeout(() => {
+      if (ready) return;
+      close();
+      showToast('The practice page did not open. Check your connection and try again.', 'error');
+    }, 15000);
+    function close(goTo) {
+      if (practiceBox !== box) return;
+      practiceBox = null;
+      window.clearTimeout(slow);
+      window.removeEventListener('message', heard);
+      if (box.open) box.close();
+      box.remove();
+      markToured();
+      if (goTo) {
+        if (initTabs.activate) initTabs.activate(goTo);
+      } else if (back && back.isConnected) back.focus({ preventScroll: true });
+    }
+    function heard(e) {
+      if (e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.posterix !== 'tour') return;
+      const at = document.querySelector('.tab[data-tab="' + CSS.escape(String(e.data.page)) + '"]') ? e.data.page : last;
+      last = at;
+      if (e.data.type === 'ready') { ready = true; frame.focus(); }
+      if (e.data.type === 'done') toursSeen(at);
+      if (e.data.type === 'exit') close();
+      if (e.data.type === 'use') close(at);
+    }
+    window.addEventListener('message', heard);
+    box.querySelector('.practice-x').addEventListener('click', () => close());
+    box.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    practiceBox = box;
+    if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+  }
+
+  function initPractice() {
+    const button = (page, more) => `<button class="how-btn ${more || ''}" type="button" data-how="${page}">${HOW_ICON}How this works</button>`;
+    document.querySelectorAll('.panel[data-panel] > .panel-header').forEach((head) => {
+      const title = head.querySelector('h2');
+      const row = document.createElement('div');
+      row.className = 'panel-title-row';
+      title.before(row);
+      row.append(title);
+      row.insertAdjacentHTML('beforeend', button(head.parentElement.dataset.panel));
+    });
+    // Phones hide the page title on Today, so its button sits on the greeting.
+    document.getElementById('greetSub').insertAdjacentHTML('afterend', button('today', 'how-today'));
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-how]');
+      if (b) openPractice(b.dataset.how);
+    });
+    markToured();
+  }
+
+  function initStart() {
+    const card = document.getElementById('startCard');
+    if (!card) return;
+    card.addEventListener('submit', (e) => {
+      const kind = e.target.getAttribute('data-start-form');
+      if (!kind) return;
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const name = String(form.get('name') || '').trim();
+      if (!name) { showToast('Type a name first.', 'error'); return; }
+      startState({ begun: true });
+      if (kind === 'client') startAddClient(name); else startAddLead(form);
+      showToast(`${name} added.`, 'success');
+      renderToday();
+      const next = card.querySelector('.start-body .btn-primary');
+      if (next) next.focus({ preventScroll: true });
+    });
+    card.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-start]');
+      if (!btn) return;
+      const act = btn.getAttribute('data-start');
+      if (act === 'hide') { startState({ hidden: true }); renderToday(); showToast('Hidden. Ask Posty brings it back.'); return; }
+      startState({ begun: true });
+      if (act === 'skip') {
+        const step = START_STEPS.find((x) => !x.done() && !startState().skipped.includes(x.id));
+        // No leads means nobody to message, so that step goes with it.
+        startState({ skipped: startState().skipped.concat(step.id === 'leads' ? ['leads', 'dm'] : step.id) });
+        renderToday();
+      } else if (act === 'one') {
+        startAddOne = !startAddOne;
+        renderStart();
+        if (startAddOne) document.getElementById('startLeadName').focus();
+      } else if (act === 'import') { initTabs.activate('outreach', { scroll: false }); openLeadImport(''); }
+      else if (act === 'outreach') initTabs.activate('outreach');
+      else if (act === 'dms') {
+        const next = startNextDm();
+        if (next) { selectedListId = next.list.id; listEditorDirtyId = ''; renderLeadLists(true); }
+        guideGo('outreach', '#dmQueue .dm-row');
+      } else if (act === 'share') guideGo('clients', '#shareClientBtn, #clientsList');
+      else if (act === 'post') guideGo('drafts', '#promptNotes');
+      else if (act === 'clear') openClearDay();
+      else if (act === 'apps') guideGo('accounts', '#aiAppsCard');
+    });
   }
 
   function renderAll() {
@@ -14772,6 +15719,7 @@ button.guide-row { cursor: pointer; }
   // apart from the draft, so a teammate editing a draft can't lose an answer.
   // --------------------------------------------------
   let clientLinks = { ready: false, ok: false, key: '', links: {}, brand: { name: '', logo: '' } };
+  let outreachBusy = '';   // the client whose outreach choice is being saved
   let clientLinkBusy = false;
   let clientLinkConfirm = '';      // 'reset:<clientId>' or 'revoke:<clientId>' waiting for a second tap
   let clientLinkPanelFor = '';     // client whose results form is on screen
@@ -14900,6 +15848,8 @@ button.guide-row { cursor: pointer; }
   }
 
   // ----- what clients sent, at the top of Clients -----
+  // A larger photo shows its name instead, so redrawing the list doesn't use up the store's downloads.
+  const CLIENT_THUMB_MAX = 1.5 * 1024 * 1024;
   const clientReplyTyped = {};     // half-written replies, kept when the list redraws
   function clientReplyField(id, label) {
     return `<input class="input" type="text" maxlength="2000" data-client-reply="${escapeHtml(id)}" value="${escapeHtml(clientReplyTyped[id] || '')}" placeholder="Reply" aria-label="${escapeHtml(label)}">
@@ -14914,7 +15864,7 @@ button.guide-row { cursor: pointer; }
     const what = m.kind === 'comment' ? 'commented on a post' : m.kind === 'reply' ? 'added to a request' : 'sent a request';
     const file = (f) => {
       const href = escapeHtml(clientRoute('file') + '&id=' + encodeURIComponent(f.id));
-      return `<a href="${href}" target="_blank" rel="noopener" title="${escapeHtml(f.name)}">${/^image\/(jpeg|png|webp|gif)$/.test(f.type) ? `<img src="${href}" alt="${escapeHtml(f.name)}" loading="lazy">` : escapeHtml(f.name)}</a>`;
+      return `<a href="${href}" target="_blank" rel="noopener" title="${escapeHtml(f.name)}">${/^image\/(jpeg|png|webp|gif)$/.test(f.type) && f.size <= CLIENT_THUMB_MAX ? `<img src="${href}" alt="${escapeHtml(f.name)}" loading="lazy">` : escapeHtml(f.name)}</a>`;
     };
     const id = escapeHtml(m.id);
     return `<article class="inbox-item">
@@ -15027,11 +15977,11 @@ button.guide-row { cursor: pointer; }
   const clientRoute = (action) => '/api/client/' + action + '?key=' + encodeURIComponent(settings.workspaceKey);
 
   async function refreshClientLinks() {
-    if (!syncEnabled()) { clientLinks = { ready: true, ok: false, key: '', links: {}, brand: { name: '', logo: '' } }; renderClientLink(); return; }
+    if (!syncEnabled()) { clientLinks = { ready: true, ok: false, key: '', links: {}, outreach: {}, brand: { name: '', logo: '' } }; renderClientLink(); return; }
     const key = settings.workspaceKey;
     if (clientLinks.key !== key) {
       // Another workspace: forget the last one's links, brand and half-typed name.
-      clientLinks = { ready: false, ok: false, key, links: {}, brand: { name: '', logo: '' } };
+      clientLinks = { ready: false, ok: false, key, links: {}, outreach: {}, brand: { name: '', logo: '' } };
       agencyLogoDraft = null;
       delete document.getElementById('agencyNameInput').dataset.dirty;
     }
@@ -15039,7 +15989,7 @@ button.guide-row { cursor: pointer; }
     if (key !== settings.workspaceKey) return;
     const changed = JSON.stringify(Object.keys(clientLinks.links)) !== JSON.stringify(Object.keys(r.payload.links || {}));
     clientLinks = r.ok
-      ? { ready: true, ok: true, key, links: r.payload.links || {}, brand: r.payload.brand || { name: '', logo: '' } }
+      ? { ready: true, ok: true, key, links: r.payload.links || {}, outreach: r.payload.outreach || {}, brand: r.payload.brand || { name: '', logo: '' } }
       : { ...clientLinks, ready: true, ok: false };
     if (r.ok) fillAgency();
     renderClientLink();
@@ -15055,6 +16005,7 @@ button.guide-row { cursor: pointer; }
     if (!client) { clientLinkPanelFor = ''; return; }
     if (clientLinkPanelFor !== client.id) { clientLinkPanelFor = client.id; clientLinkConfirm = ''; resetResultForm(); }
     renderResultList();
+    renderClientOutreach(client);
     const share = document.getElementById('shareClientBtn');
     share.textContent = clientLinkIsOn(client.id) ? 'Copy client link' : 'Share client page';
     share.disabled = clientLinkBusy;
@@ -15072,7 +16023,7 @@ button.guide-row { cursor: pointer; }
     } else if (!clientLinks.ok) {
       html = '<p class="client-link-meta">The link could not be checked. Look at your connection, then try again.</p><button class="btn btn-secondary btn-sm" type="button" data-link-act="retry">Try again</button>';
     } else if (!link) {
-      html = `<p class="client-link-meta">They only see posts you send them, posts already published, their own accounts' results, and approved reports. Your outreach, competitors, other clients and unsent drafts stay private.</p>
+      html = `<p class="client-link-meta">They only see posts you send them, posts already published, their own accounts' results, and approved reports. Competitors, other clients and unsent drafts stay private, and so does your outreach unless you turn it on below.</p>
         <button class="btn btn-primary" type="button" data-link-act="create" ${off}>Create link</button>`;
     } else {
       const waiting = data.approvals.filter((a) => {
@@ -15094,6 +16045,65 @@ button.guide-row { cursor: pointer; }
             <button class="btn btn-ghost btn-sm" type="button" data-link-act="revoke">Turn off</button></div>`;
     }
     if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  }
+
+  // ----- the outreach switch: off, totals only, or the outreach itself -----
+  const OUTREACH_SHOW = {
+    off: ['Off', 'Nothing about outreach is on their page.'],
+    totals: ['Totals only', 'They see how many people were contacted, messages sent, replies and wins. No names and no messages.'],
+    full: ['The outreach itself', 'They see the totals, who was contacted with their company and stage, and the messages you sent. Emails, handles, notes, replies and unsent messages are never shown.']
+  };
+  const outreachChoice = (clientId) => (clientLinks.outreach || {})[clientId] || { show: 'off', lists: [] };
+
+  function renderClientOutreach(client) {
+    const panel = document.getElementById('clientOutreachPanel');
+    const body = document.getElementById('clientOutreachBody');
+    panel.hidden = !syncEnabled() || !clientLinks.ok;
+    if (panel.hidden) return;
+    const now = outreachChoice(client.id);
+    const busy = outreachBusy === client.id;
+    const lists = (data.leadLists || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const owner = (listId) => data.clients.find((c) => c.id !== client.id && outreachChoice(c.id).lists.includes(listId));
+    let html = `<div aria-busy="${busy}"><div class="seg outreach-show" role="group" aria-label="Outreach on ${escapeHtml(client.name)}'s page">${Object.keys(OUTREACH_SHOW).map((k) => `<button class="seg-btn" type="button" data-show="${k}" aria-pressed="${now.show === k}" ${busy ? 'disabled' : ''}>${OUTREACH_SHOW[k][0]}</button>`).join('')}</div>
+      <p class="client-link-meta">${OUTREACH_SHOW[now.show][1]}</p>`;
+    if (now.show !== 'off') {
+      const chosen = lists.filter((l) => now.lists.includes(l.id));
+      html += !lists.length
+        ? '<p class="client-link-meta">You have no lead lists yet. Make one in Outreach for this client, then tick it here.</p>'
+        : `<fieldset class="outreach-lists"><legend class="client-link-meta">${chosen.length ? 'Lists that are for ' + escapeHtml(client.name) + '. Everyone you move into a ticked list counts, with the messages already sent to them.' : 'Tick the lists that are for ' + escapeHtml(client.name) + '. Nothing shows until you do.'}</legend>${lists.map((l) => {
+          const other = owner(l.id);
+          const n = data.leads.filter((x) => x.listId === l.id).length;
+          return `<label class="${other ? 'is-taken' : ''}"><input type="checkbox" value="${escapeHtml(l.id)}" ${now.lists.includes(l.id) ? 'checked' : ''} ${other || busy ? 'disabled' : ''}><span>${escapeHtml(l.name)}<small>${other ? 'For ' + escapeHtml(other.name) : n + (n === 1 ? ' person' : ' people')}</small></span></label>`;
+        }).join('')}</fieldset>`;
+    }
+    html += '</div>';
+    if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  }
+
+  async function saveClientOutreach(client, show, lists) {
+    if (outreachBusy) return;
+    const before = outreachChoice(client.id);
+    const redraw = () => { delete document.getElementById('clientOutreachBody').dataset.html; renderClientLink(); };
+    if (show === 'full' && before.show !== 'full') {
+      const yes = await PosterixUI.ask({ title: 'Show the outreach itself to ' + client.name + '?', text: 'Anyone with their link will see the names and companies of the people you contacted, and the messages you sent them. You can switch it off at any time.', yes: 'Show it', no: 'Not now' });
+      if (!yes || outreachBusy) return;
+    }
+    outreachBusy = client.id;
+    redraw();
+    // The server checks the lists exist, so make sure new ones have arrived.
+    if (show !== 'off') await syncNow(true);
+    const key = settings.workspaceKey;
+    const r = await apiJson(clientRoute('outreach'), { body: { clientId: client.id, show, lists } });
+    outreachBusy = '';
+    if (key !== settings.workspaceKey) return;
+    if (r.ok) {
+      clientLinks.outreach = { ...clientLinks.outreach, [client.id]: r.payload.outreach };
+      if (show !== before.show) showToast(show === 'off' ? 'Outreach is off their page.' : 'Outreach is on: ' + OUTREACH_SHOW[show][0].toLowerCase() + '.', 'success');
+      else if (r.payload.outreach.lists.length !== lists.length) showToast('That list has not synced yet. Wait a moment and try again.', 'error');
+    } else {
+      showToast((r.payload.error || 'That did not save.') + (before.show !== 'off' ? ' Their page still shows what it did before.' : ''), 'error');
+    }
+    redraw();
   }
 
   async function onClientLinkAction(act) {
@@ -15130,6 +16140,51 @@ button.guide-row { cursor: pointer; }
     if (!syncEnabled()) showToast('Turn sync on in Accounts first. The client page is served from your workspace online.', 'error');
     else await onClientLinkAction('create');
     document.getElementById('clientLinkBody').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  // ----- the top bar: the active client's page, from any screen -----
+  function openClientInClients(client) {
+    data.activeClientId = data.activeClientId || client.id;
+    selectedClientId = client.id;
+    if (initTabs.activate) initTabs.activate('clients');
+    renderClients();
+    if (PosterixUI.usesSheets()) PosterixUI.sheet(document.querySelector('.client-detail-card'));
+    document.getElementById('clientLinkBody').scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+  async function shareActiveClientPage(client) {
+    if (clientLinkIsOn(client.id)) { copyText(clientLinks.links[client.id].url, 'Link copied. Send it to ' + client.name + '.'); return; }
+    if (!syncEnabled()) { showToast('Turn sync on in Accounts first. The client page is served from your workspace online.', 'error'); return; }
+    if (clientLinkBusy) return;
+    clientLinkBusy = true;
+    // The server checks the client exists, so make sure a new one has arrived.
+    await syncNow(true);
+    const r = await apiJson(clientRoute('create'), { body: { clientId: client.id } });
+    clientLinkBusy = false;
+    if (r.ok) clientLinks.links[client.id] = r.payload.link;
+    renderClientLink();
+    if (!r.ok) { showToast(r.payload.error || 'That did not work. Try again.', 'error'); return; }
+    // Browsers only allow copying right after a tap, so the new link asks for one.
+    const copy = await PosterixUI.ask({ title: client.name + "'s page is ready", text: 'Anyone with the link can open it. They see posts you send them, posts already published, their results and approved reports. ' + (outreachChoice(client.id).show === 'off' ? 'Your outreach, other' : 'The outreach you turned on for them shows too. Other') + ' clients and unsent drafts stay private.', yes: 'Copy link', no: 'Not now' });
+    if (copy) copyText(r.payload.link.url, 'Link copied. Send it to ' + client.name + '.');
+  }
+  function clientPageActions(client) {
+    const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const on = clientLinkIsOn(client.id), seen = on && clientLinks.links[client.id].lastSeenAt;
+    return [
+      { label: on ? 'Copy link for ' + client.name : 'Share a page with ' + client.name, hint: !on ? 'A private link where they approve posts and see results' : seen ? 'They last opened it ' + agoText(Date.now() - Date.parse(seen)) : 'They have not opened it yet', icon: icon('<path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.3 6"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.3-1.3"/>'), run: () => shareActiveClientPage(client) },
+      { label: 'See what ' + client.name + ' sees', hint: 'Opens their page. You can look but not answer for them', icon: icon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), run: () => window.open('client.html#preview=' + encodeURIComponent(client.id), '_blank', 'noopener') }
+    ];
+  }
+  function openClientPageMenu(anchor) {
+    const client = getActiveClient();
+    if (client) {
+      PosterixUI.menu({ anchor, title: client.name + "'s page", items: [...clientPageActions(client), { label: 'Link settings', hint: 'Replace it, turn it off or add results', icon: document.querySelector('.tab[data-tab="clients"] svg').outerHTML, run: () => openClientInClients(client) }] });
+      return;
+    }
+    const icon = document.querySelector('.tab[data-tab="clients"] svg').outerHTML;
+    PosterixUI.menu({ anchor, title: 'Whose page?', items: data.clients.length
+      ? data.clients.map((c) => ({ label: c.name || 'Untitled client', icon, run: () => { const s = document.getElementById('globalClientSelect'); s.value = c.id; s.dispatchEvent(new Event('change', { bubbles: true })); openClientPageMenu(anchor); } }))
+      : [{ label: 'Add your first client', hint: 'Then you can share a private page with them', icon, run: () => { if (initTabs.activate) initTabs.activate('clients'); addClient(); } }] });
   }
 
   // ----- results typed in or pasted -----
@@ -15275,7 +16330,16 @@ button.guide-row { cursor: pointer; }
     document.addEventListener('input', (e) => { const id = e.target.dataset && e.target.dataset.clientReply; if (id) clientReplyTyped[id] = e.target.value; });
     document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.clientReply) e.target.parentElement.querySelector('[data-inbox="reply"]').click(); });
     on('shareClientBtn', 'click', shareClientPage);
+    on('clientPageBtn', 'click', (e) => openClientPageMenu(e.currentTarget));
     on('clientLinkBody', 'click', (e) => { const b = e.target.closest('[data-link-act]'); if (b) onClientLinkAction(b.dataset.linkAct); });
+    on('clientOutreachBody', 'click', (e) => {
+      const b = e.target.closest('[data-show]'), client = getSelectedClient();
+      if (b && client && b.dataset.show !== outreachChoice(client.id).show) saveClientOutreach(client, b.dataset.show, outreachChoice(client.id).lists);
+    });
+    on('clientOutreachBody', 'change', () => {
+      const client = getSelectedClient();
+      if (client) saveClientOutreach(client, outreachChoice(client.id).show, Array.from(document.querySelectorAll('#clientOutreachBody input:checked'), (i) => i.value));
+    });
     on('clientLinkBody', 'focusin', (e) => { if (e.target.id === 'clientLinkUrl') e.target.select(); });
     on('addResultRowBtn', 'click', () => { const row = addResultRow(); if (row) row.querySelector('input').focus(); });
     on('resultRows', 'click', (e) => { const b = e.target.closest('[data-r="remove"]'); if (b) b.closest('.result-row').remove(); });
@@ -15381,13 +16445,13 @@ button.guide-row { cursor: pointer; }
         const light = document.documentElement.getAttribute('data-theme') === 'light';
         const install = document.getElementById('installAppBtn');
         const h = PosterixUI.haptics;
+        const client = getActiveClient();
         PosterixUI.menu({ anchor: more, title: 'More', items: [
+          ...(client ? clientPageActions(client) : [{ label: 'Client page', hint: 'Share a private page with a client', icon: iconOf('clientPageBtn'), run: () => openClientPageMenu(more) }]),
           { label: light ? 'Dark mode' : 'Light mode', icon: iconOf('themeToggleBtn'), run: press('themeToggleBtn') },
           h.supported && { label: 'Touch feedback: ' + (h.on() ? 'on' : 'off'), hint: 'The small taps you feel under your finger', icon: PosterixUI.ICON.alert, run: () => { h.set(!h.on()); showToast(h.on() ? 'Touch feedback is on.' : 'Touch feedback is off.'); } },
           install && install.style.display !== 'none' && { label: 'Install app', icon: iconOf('installAppBtn'), run: press('installAppBtn') },
-          { label: 'Accounts and team', icon: iconOf('openAccountsBtn'), run: press('openAccountsBtn') },
-          { label: 'Import data', icon: iconOf('importBtn'), run: press('importBtn') },
-          { label: 'Export data', icon: iconOf('exportBtn'), run: press('exportBtn') }
+          { label: 'Accounts and team', icon: iconOf('openAccountsBtn'), run: press('openAccountsBtn') }
         ] });
       });
     }
@@ -15601,7 +16665,7 @@ button.guide-row { cursor: pointer; }
     'send-now': { tab: 'sender', sel: '#senderQueueList', label: 'Ready to send', how: 'Approved messages are here. Open each one, send it yourself, then mark it sent.', words: /\b(send|sending|sender)\b/i },
     'connect-gmail': { tab: 'accounts', sel: '#connectGmailBtn, #gmailCard', label: 'Gmail', how: 'Press Connect Gmail and sign in. Emails can then go out from Posterix after you confirm each one.', words: /\bgmail\b/i },
     'connect-social': { tab: 'accounts', sel: '#postingConnect, #postingCard', label: 'Posting accounts', how: 'Choose the network and connect it here, so approved posts can go out from Posterix.', words: /\b(connect|bluesky|threads|facebook|linkedin|instagram|accounts?)\b/i },
-    'x-numbers': { tab: 'accounts', sel: '#postingCard', label: 'Upload X analytics', how: 'Download the CSV file from X analytics, then upload it here or in this guide.', words: /\b(analytics|numbers|stats|results|views)\b/i },
+    'x-numbers': { tab: 'accounts', sel: '#postingCard', label: 'Upload X analytics', how: 'Download the CSV file from X analytics, then upload it here or give it to me.', words: /\b(analytics|numbers|stats|results|views)\b/i },
     'team': { tab: 'accounts', sel: '#membersBlock, #newTeamWorkspaceBtn, #accountBar', label: 'Workspace and team', how: 'Invite people to this workspace from here.', words: /\b(team|invite|teammate|member|workspace|sync)\b/i }
   };
   var GUIDE_HERE = { today: 'needs-you', drafts: 'write-posts', outreach: 'new-lead', campaigns: 'new-campaign', clients: 'new-client', outbox: 'outbox', sender: 'send-now', accounts: 'connect-social' };
@@ -15615,9 +16679,32 @@ button.guide-row { cursor: pointer; }
     return /\?\s*$/.test(t) || /^(what|how|where|why|when|who|which|is|are|am|do|does|did|can|could|should|will|would|help|explain|show me|tell me|i'?m (stuck|lost|confused)|i (don'?t|do not) (know|understand|get))\b/i.test(t);
   }
 
+  // Is this name in the question? A first name is enough when only one person has it.
+  function namesIn(text, people) {
+    var t = ' ' + String(text || '').toLowerCase().replace(/[^\p{L}\p{N}@]+/gu, ' ') + ' ';
+    var clean = function (n) { return String(n || '').toLowerCase().replace(/[^\p{L}\p{N}@]+/gu, ' ').trim(); };
+    var firsts = {};
+    people.forEach(function (p) { var f = clean(p.name).split(' ')[0]; firsts[f] = (firsts[f] || 0) + 1; });
+    return people.filter(function (p) {
+      var full = clean(p.name), first = full.split(' ')[0];
+      return full.length > 1 && (t.indexOf(' ' + full + ' ') >= 0 || (first.length > 2 && firsts[first] === 1 && t.indexOf(' ' + first + ' ') >= 0));
+    });
+  }
+
   // The built-in answer, for when AI is off, busy or makes no sense.
+  // here.people, here.clients: [{ name, line }]. here.counts: { clients, drafts, leads, replies }.
   function guideLocalAnswer(text, here) {
     var t = String(text || '');
+    if (/\b(who is|who's|what about|how (is|are)|how's|status|happen\w*|update|tell me about|heard|repl\w*|answered|last)\b/i.test(t) && !(here.stage && GUIDE_WAITING.indexOf(here.stage) >= 0)) {
+      var named = namesIn(t, (here.people || []).concat(here.clients || [])).slice(0, 3);
+      if (named.length) return { reply: named.map(function (p) { return p.line; }).join('\n'), go: '', goal: '' };
+    }
+    var many = t.match(/\bhow many\b.*?\b(clients?|drafts?|posts?|leads?|people|repl(?:y|ies))\b/i);
+    if (many && here.counts) {
+      var what = /^client/i.test(many[1]) ? ['clients', 'client', 'clients', 'new-client'] : /^(draft|post)/i.test(many[1]) ? ['drafts', 'draft', 'drafts', 'saved-drafts'] : /^repl/i.test(many[1]) ? ['replies', 'reply', 'replies', 'outbox'] : ['leads', 'person in outreach', 'people in outreach', 'todays-dms'];
+      var n = here.counts[what[0]] || 0;
+      return { reply: 'You have ' + n + ' ' + (n === 1 ? what[1] : what[2]) + '.', go: what[3], goal: '' };
+    }
     if (here.stage && /\b(repl(y|ied)|answered|responded|wrote back|got back|(she|he|they)('ve| has| have)? said)\b/i.test(t) && GUIDE_WAITING.indexOf(here.stage) >= 0) {
       return { reply: 'If they answered, tap They replied. The next step then helps you write back.', go: 'they-replied', goal: '' };
     }
@@ -15666,7 +16753,8 @@ button.guide-row { cursor: pointer; }
   // END POSTERIX GUIDE LOGIC
 
   const GUIDE_ICON = {
-    guide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.1 4.9-4.9 2.1 2.1-4.9Z"/></svg>',
+    send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4L14.5 7.3"/></svg>',
     tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
     go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>'
@@ -15678,7 +16766,7 @@ button.guide-row { cursor: pointer; }
     ['Message a list of people', 'I want to message my list of people'],
     ['Add my X numbers', 'I want to upload my X analytics']
   ];
-  const guide = { open: false, goalId: '', busy: '', html: '', note: '', keep: {}, pickKind: '', chat: [] };
+  const guide = { open: false, goalId: '', busy: '', html: '', note: '', keep: {}, pickKind: '', chat: [], mood: '', moodUntil: 0 };
   let guideTimer = 0;
 
   const guideEl = (id) => document.getElementById(id);
@@ -15762,8 +16850,8 @@ button.guide-row { cursor: pointer; }
         if (msg.status === 'sending') {
           return `<p>Did you send it? Once you say yes, I'll remind you if ${escapeHtml(name)} goes quiet.</p>${row(guideButton('sent', "Yes, it's sent"), guideButton('send', email ? 'Open it again' : 'Copy and open again', 'btn-ghost'))}`;
         }
-        if (email && gmailState.connected) return `${err}<p>It goes from ${escapeHtml(gmailState.email)}, and you confirm it first.</p>${row(guideButton('gmail', 'Send with Gmail'), guideButton('send', 'Use my mail app', 'btn-ghost'))}`;
-        if (email) return `${err}<p>This opens your mail app with everything filled in. Attach any file there, then press send.</p>${row(guideButton('send', 'Open the email'))}`;
+        if (email && gmailState.connected) return `${err}<p>It goes from ${escapeHtml(gmailState.email)}, and you confirm it first.</p>${row(guideButton('gmail', 'Send with Gmail'), guideButton('send', emailOpensGmail() ? 'Open it in Gmail myself' : 'Use my mail app', 'btn-ghost'))}`;
+        if (email) return `${err}<p>This opens ${emailOpensGmail() ? 'Gmail' : 'your mail app'} with everything filled in. Attach any file there, then press send.</p>${row(guideButton('send', 'Open the email'))}`;
         return `${err}<p>I'll copy the message and open ${escapeHtml(app)}. Paste it, add any photo or file there, and send it yourself.</p>${row(guideButton('send', channel === 'Other' ? 'Copy the message' : 'Copy and open ' + app))}`;
       }
       case 'wait':
@@ -15829,6 +16917,59 @@ button.guide-row { cursor: pointer; }
     }
   }
 
+  // What Posty knows about one person or client. No emails, handles or notes: the AI never needs them.
+  const sinceText = (v) => agoText(Date.now() - Date.parse(v || ''));
+  function personLine(l) {
+    const last = lastMessageToLead(l.id);
+    const drafted = data.outbox.some((m) => m.leadId === l.id && ['draft', 'approved'].includes(m.status));
+    const about = [l.role, l.company === l.name ? '' : l.company].filter(Boolean).join(' at ');
+    const said = !last ? (drafted ? 'message written, not sent yet' : l.dmDraft ? 'first DM written, not sent yet' : 'no message sent yet')
+      : last.bouncedAt ? 'the last email bounced' : last.repliedAt ? `replied ${sinceText(last.repliedAt)}` : `last message sent ${sinceText(last.sentAt || last.updatedAt)}, no reply marked`;
+    return `${l.name}${about ? ` (${about})` : ''}${l.platform ? `, ${l.platform}` : ''}, stage ${l.stage}: ${said}.`;
+  }
+  function clientLine(c) {
+    const mine = data.drafts.filter((d) => d.clientId === c.id);
+    const n = (status) => mine.filter((d) => d.status === status && !d.publishedAt).length;
+    const waiting = (data.approvals || []).filter((a) => a.clientId === c.id && a.state === 'waiting').length;
+    return `${c.name}${c.platform ? ` (${c.platform})` : ''}: ${n('review')} to review, ${n('keep')} ready to post, ${mine.filter((d) => d.publishedAt).length} published${waiting ? `, ${waiting} waiting for their yes` : ''}.${c.goal ? ` Goal: ${c.goal.slice(0, 120)}.` : ''}`;
+  }
+  // Clients who have sat on a post for three days or more.
+  function quietClients() {
+    return data.clients.map((client) => {
+      const asked = (data.approvals || []).filter((a) => a.clientId === client.id && a.state === 'waiting').map((a) => Date.parse(a.sentAt || a.createdAt || '')).filter(Boolean);
+      return { client, count: asked.length, since: Math.min(...asked) };
+    }).filter((x) => x.count && Date.now() - x.since >= 3 * GUIDE_DAY).sort((a, b) => a.since - b.since);
+  }
+  // The rest of the workspace, for a question. Whoever the question names comes first.
+  function workspaceFacts(text) {
+    const upTo = (rows, max) => { let out = ''; rows.some((x) => { if ((out + x).length > max) return true; out += (out ? '\n' : '') + x; return false; }); return out; };
+    const first = (all) => { const named = namesIn(text, all); return named.concat(all.filter((x) => !named.includes(x))); };
+    const rank = { replied: 0, warm: 1, new: 3 };
+    const people = first(data.leads.filter((l) => l.name).slice().sort((a, b) => ((rank[a.stage] ?? 2) - (rank[b.stage] ?? 2)) || String(b.updatedAt).localeCompare(String(a.updatedAt))));
+    const drafts = data.drafts.filter((d) => !d.publishedAt && d.status !== 'skip').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const clientName = (id) => { const c = data.clients.find((x) => x.id === id); return c ? c.name : 'no client'; };
+    return {
+      clients: upTo(first(data.clients).slice(0, 20).map(clientLine), 3000),
+      drafts: upTo(drafts.slice(0, 12).map((d) => `${d.status === 'keep' ? 'Ready' : 'To review'}, for ${clientName(d.clientId)}${d.scheduledDate ? `, planned for ${d.scheduledDate}` : ''}: ${String(d.content || '').replace(/\s+/g, ' ').slice(0, 110)}`), 2500),
+      outreach: upTo((data.leadLists || []).map((l) => { const q = buildDailyQueue(data.leads, data.outbox, l.id, l.dailyTarget, todayISO()); return `List ${l.name}: ${q.waiting} not messaged yet, ${q.sentToday} of ${l.dailyTarget} sent today.`; }).concat(people.slice(0, 25).map(personLine)), 3800)
+    };
+  }
+
+  // Posty's mood: what the AI is doing right now, or how the goal stands.
+  function postyMood(goal, plan) {
+    if (guide.busy) return 'thinking';
+    if (guide.mood && Date.now() < guide.moodUntil) return guide.mood;
+    if (plan && (plan.finished || plan.stage === 'posted' || plan.stage === 'alldone')) return 'thumbs';
+    if (plan && plan.stage === 'answer') return 'cheer';
+    if (plan && plan.stage === 'publish') return 'megaphone';
+    return plan && plan.waiting ? 'phone' : 'wave';
+  }
+  function setMood(pose) {
+    guide.mood = pose;
+    guide.moodUntil = Date.now() + 2600;
+    window.setTimeout(() => renderGuide(), 2700);
+  }
+
   // --- Talking to the guide ---
   // What the guide knows when it answers: this screen, this step, what is waiting.
   function guideHere(goal) {
@@ -15842,6 +16983,9 @@ button.guide-row { cursor: pointer; }
       step: plan && !plan.finished ? (plan.steps[plan.index] || '') : '',
       line: plan ? guideLine(goal, plan) : '',
       quiet,
+      people: data.leads.filter((l) => l.name).map((l) => ({ name: l.name, line: personLine(l) })),
+      clients: data.clients.map((c) => ({ name: c.name, line: clientLine(c) })),
+      counts: { clients: data.clients.length, drafts: data.drafts.length, leads: data.leads.length, replies: data.outbox.filter((m) => m.repliedAt).length },
       late: data.outbox.filter((m) => goalDueAt(m) && goalDueAt(m) <= now).length
     };
   }
@@ -15875,7 +17019,7 @@ button.guide-row { cursor: pointer; }
     const goal = guideGoal();
     const goalId = goal ? goal.id : '';
     const here = guideHere(goal);
-    const facts = guideFacts(goal, here);
+    const facts = { ...guideFacts(goal, here), ...workspaceFacts(text) };
     const earlier = guide.chat.filter((c) => c.goalId === goalId && c.a).slice(-4).map((c) => `Person: ${c.q}\nYou: ${c.a.reply}`).join('\n').slice(-2500);
     const turn = { id: uid(), goalId, q: text, a: null, note: '' };
     guide.chat = guide.chat.concat(turn).slice(-20);
@@ -15891,15 +17035,16 @@ button.guide-row { cursor: pointer; }
         const r = await gmailPost('/api/ai/run', { task: 'guide_chat', input: { question: text, earlier, ...facts } });
         if (r.ok) {
           aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday;
-          turn.a = readGuideAnswer(r.payload.text, text, here, [earlier, facts.goal, facts.person, facts.sent, facts.state].join('\n'));
+          turn.a = readGuideAnswer(r.payload.text, text, here, [earlier, facts.goal, facts.person, facts.sent, facts.state, facts.clients, facts.drafts, facts.outreach].join('\n'));
         }
       }
     } catch (e) { /* the built-in answer below */ }
     if (!turn.a) {
       turn.a = guideLocalAnswer(text, here);
-      if (aiState.configured) turn.note = 'The AI is busy, so this is the built-in help.';
+      if (aiState.configured) turn.note = "I can't reach my AI right now, so this is the built-in help.";
     }
     guide.busy = '';
+    setMood('thumbs');
     renderGuide();
     showTurn(turn.id);
   }
@@ -15909,6 +17054,7 @@ button.guide-row { cursor: pointer; }
     if (el) el.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 
+  const postySays = (html, cls) => `<div class="guide-says">${posty(cls ? 'thinking' : 'wave', 'posty-s' + (cls ? ' is-live' : ''))}<div class="guide-a ${cls || ''}">${html}</div></div>`;
   function guideChatHtml(goal) {
     const turns = guide.chat.filter((c) => c.goalId === (goal ? goal.id : ''));
     if (!turns.length) return '';
@@ -15921,8 +17067,8 @@ button.guide-row { cursor: pointer; }
         canReply && guideButton('replied', 'They replied', 'btn-secondary')
       ].filter(Boolean).join('');
       return `<div class="guide-turn" data-turn="${escapeHtml(c.id)}"><div class="guide-q">${escapeHtml(c.q)}</div>${c.a
-        ? `<div class="guide-a">${c.note ? `<small>${escapeHtml(c.note)}</small>` : ''}${escapeHtml(c.a.reply)}</div>${buttons ? `<div class="guide-actions">${buttons}</div>` : ''}`
-        : '<div class="guide-a is-thinking">Thinking...</div>'}</div>`;
+        ? `${postySays(`${c.note ? `<small>${escapeHtml(c.note)}</small>` : ''}${escapeHtml(c.a.reply)}`)}${buttons ? `<div class="guide-actions">${buttons}</div>` : ''}`
+        : postySays('Thinking...', 'is-thinking')}</div>`;
     }).join('')}</div>`;
   }
 
@@ -15935,12 +17081,15 @@ button.guide-row { cursor: pointer; }
     const quiet = data.outbox.filter((m) => goalDueAt(m) > now && !mine.has(m.leadId))
       .sort((a, b) => goalDueAt(a) - goalDueAt(b));
     const who = (m) => { const l = data.leads.find((x) => x.id === m.leadId); return (l && l.name) || m.recipient || 'someone'; };
-    const kinds = guide.pickKind ? `<p>I didn't catch what kind of thing this is. Which is closest?</p><div class="guide-chips">${[['meeting', 'Book a call or meeting'], ['contact', 'Get in touch with someone'], ['post', 'Write a post'], ['list', 'Message a list of people'], ['stats', 'Add my X numbers']].map(([k, t]) => `<button class="guide-chip" type="button" data-g="kind" data-id="${k}">${t}</button>`).join('')}</div>` : '';
-    return `${guideChatHtml(null)}
-      ${guideArea('goal', '', guide.chat.some((c) => !c.goalId) ? 'Ask something else, or say what you need to do' : 'e.g. Book a call with Dana Okafor on Instagram. Or ask: what do I do on this screen?', 3).replace('<textarea', '<textarea aria-label="Say what you need to do, or ask a question"')}
-      <div class="guide-actions">${guideButton('start', 'Guide me')}${guideButton('file', 'Upload a file', 'btn-ghost')}</div>
-      ${kinds || `<div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>`}
-      ${aiState.checked && !aiState.configured ? '<p style="margin-top:14px">AI is off, so you get the built-in steps and ready-made messages.</p>' : ''}
+    const kinds = guide.pickKind ? `<p style="margin-top:18px">I didn't catch what kind of thing this is. Which is closest?</p><div class="guide-chips">${[['meeting', 'Book a call or meeting'], ['contact', 'Get in touch with someone'], ['post', 'Write a post'], ['list', 'Message a list of people'], ['stats', 'Add my X numbers']].map(([k, t]) => `<button class="guide-chip" type="button" data-g="kind" data-id="${k}">${t}</button>`).join('')}</div>` : '';
+    const gone = quietClients();
+    const small = !aiState.checked ? '' : aiState.configured
+      ? `Posty is AI and can get things wrong. To answer, it sends your question with a short summary of your clients, drafts and leads to ${aiState.provider === 'anthropic' ? 'Anthropic' : 'Google Gemini'}.${aiState.provider === 'anthropic' ? '' : ' On the free plan, Google may use that to improve its products.'}`
+      : 'AI is off, so Posty uses built-in steps and ready-made messages.';
+    return `${postySays("Hi, I'm Posty. Ask me about your clients, your drafts or your outreach. Or tell me what you need to get done and I'll take you through it.")}
+      <div class="guide-chips">${GUIDE_STARTS.map(([t], i) => `<button class="guide-chip" type="button" data-g="chip" data-id="${i}">${escapeHtml(t)}</button>`).join('')}</div>
+      <button class="guide-row" type="button" data-g="show"><span class="guide-row-t">Show me how this page works<small>Try it with made-up people first</small></span>${GUIDE_ICON.go}</button>
+      ${startFinished() ? '' : `<button class="guide-row" type="button" data-g="begin"><span class="guide-row-t">New here? Start with the basics<small>Add a client, bring in leads, send your first DM</small></span>${GUIDE_ICON.go}</button>`}
       ${active.length ? `<h4>What you're working on</h4>${active.map(({ g, p }) => `
         <button class="guide-row" type="button" data-g="open" data-id="${escapeHtml(g.id)}"><span class="guide-pie ${p.waiting ? 'is-waiting' : ''}" style="--p:${Math.round(100 * Math.min(p.index, p.steps.length) / Math.max(1, p.steps.length))}" aria-hidden="true"></span>
         <span class="guide-row-t">${escapeHtml(g.title)}<small>${escapeHtml(guideLine(g, p))}</small></span>${GUIDE_ICON.go}</button>`).join('')}` : ''}
@@ -15949,7 +17098,14 @@ button.guide-row { cursor: pointer; }
         ${needs.length > 3 ? `<button class="guide-link" type="button" data-g="needs-all">See all ${needs.length}</button>` : ''}` : ''}
       ${quiet.length ? `<h4>No word yet</h4>${quiet.slice(0, 4).map((m) => `
         <div class="guide-row"><span class="guide-row-t">${escapeHtml(who(m))}<small>${escapeHtml(m.channel)}, sent ${escapeHtml(agoText(now - Date.parse(m.sentAt || m.updatedAt)))}. Follow up ${escapeHtml(guideDay(goalDueAt(m)))}</small></span>${guideButton('quiet-replied', 'Replied', 'btn-ghost', `data-id="${escapeHtml(m.id)}"`)}</div>`).join('')}
-        ${quiet.length > 4 ? `<button class="guide-link" type="button" data-g="go-followsent">See all ${quiet.length}</button>` : ''}` : ''}`;
+        ${quiet.length > 4 ? `<button class="guide-link" type="button" data-g="go-followsent">See all ${quiet.length}</button>` : ''}` : ''}
+      ${gone.length ? `<h4>Gone quiet</h4>${gone.slice(0, 3).map((x) => `
+        <button class="guide-row" type="button" data-g="quiet-client" data-id="${escapeHtml(x.client.id)}"><span class="guide-row-t">${escapeHtml(x.client.name)} hasn't answered<small>${x.count === 1 ? '1 post' : x.count + ' posts'} waiting for their yes, oldest sent ${escapeHtml(agoText(now - x.since))}</small></span>${GUIDE_ICON.go}</button>`).join('')}` : ''}
+      ${guideChatHtml(null)}${kinds}
+      <div class="guide-compose"><div class="guide-compose-box"><button class="guide-round" type="button" data-g="file" aria-label="Upload a file" ${guide.busy ? 'disabled' : ''}>${GUIDE_ICON.file}</button>
+        ${guideArea('goal', '', 'Ask Posty anything', 1).replace('<textarea', '<textarea aria-label="Ask Posty a question, or say what you need to do"')}
+        <button class="guide-round is-send" type="button" data-g="start" aria-label="Send" ${guide.busy ? 'disabled' : ''}>${GUIDE_ICON.send}</button></div>
+        ${small ? `<p class="guide-small">${small}</p>` : ''}</div>`;
   }
 
   // One line saying where a goal stands.
@@ -15972,7 +17128,7 @@ button.guide-row { cursor: pointer; }
     return `<ol class="guide-steps">${plan.steps.map((s, i) => {
       const state = i < plan.index ? 'is-done' : i === plan.index ? 'is-now' : '';
       return `<li class="guide-step ${state}" ${i === plan.index ? 'aria-current="step"' : ''}><span class="guide-dot" aria-hidden="true">${i < plan.index ? GUIDE_ICON.tick : i + 1}</span><span class="guide-step-name">${escapeHtml(s)}</span>${i === plan.index ? `<div class="guide-now">${guideStageHtml(goal, plan)}</div>` : ''}</li>`;
-    }).join('')}</ol><div class="guide-sub">${guideChatHtml(goal)}${guideField('Stuck? Ask me', guideArea('ask', '', "e.g. She said she's busy, what now?", 2))}<div class="guide-actions">${guideButton('ask', 'Ask', 'btn-secondary')}</div></div><div class="guide-foot"><button class="guide-link" type="button" data-g="drop">Stop this goal</button></div>`;
+    }).join('')}</ol><div class="guide-sub">${guideChatHtml(goal)}${guideField('Stuck? Ask Posty', guideArea('ask', '', "e.g. She said she's busy, what now?", 2))}<div class="guide-actions">${guideButton('ask', 'Ask', 'btn-secondary')}</div></div><div class="guide-foot"><button class="guide-link" type="button" data-g="drop">Stop this goal</button></div>`;
   }
 
   function renderGuide(reset) {
@@ -15982,11 +17138,14 @@ button.guide-row { cursor: pointer; }
     const badge = guideEl('guideCount');
     badge.textContent = String(todo);
     badge.hidden = !todo;
-    guideEl('guideFab').setAttribute('aria-label', 'Guide me' + (todo ? `, ${todo} ${todo === 1 ? 'goal needs' : 'goals need'} you` : ''));
+    guideEl('guideFab').setAttribute('aria-label', 'Ask Posty' + (todo ? `, ${todo} ${todo === 1 ? 'goal needs' : 'goals need'} you` : ''));
     if (!guide.open) return;
     if (reset) guide.keep = {};
     const goal = guideGoal();
-    guideEl('guideTitle').textContent = goal ? goal.title : 'What do you need to do?';
+    guideEl('guideTitle').textContent = goal ? goal.title : 'Ask Posty';
+    const pose = postyMood(goal, goal ? planOf(goal) : null);
+    const face = guideEl('guidePosty');
+    if (face.dataset.pose !== pose) { face.dataset.pose = pose; face.innerHTML = posty(pose, 'is-live'); }
     guideEl('guideBack').hidden = !goal;
     const html = goal ? guideGoalHtml(goal) : guideHomeHtml();
     if (html === guide.html && !reset) return;
@@ -16001,7 +17160,7 @@ button.guide-row { cursor: pointer; }
   }
   function scheduleGuide() {
     clearTimeout(guideTimer);
-    guideTimer = window.setTimeout(() => renderGuide(), 60);
+    guideTimer = window.setTimeout(() => { renderGuide(); watchReplies(); }, 60);
   }
 
   function openGuide(goalId) {
@@ -16031,7 +17190,10 @@ button.guide-row { cursor: pointer; }
     if (initTabs.activate) initTabs.activate(tab);
     if (!selector) return;
     window.setTimeout(() => {
-      const el = [...document.querySelectorAll(selector)].find((x) => x.offsetParent !== null) || null;
+      const all = [...document.querySelectorAll(selector)];
+      const folded = all[0] && all[0].closest('details:not([open])');
+      if (folded && folded.offsetParent !== null) folded.open = true;
+      const el = all.find((x) => x.offsetParent !== null) || null;
       if (!el) return;
       el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       el.classList.add('guide-spot');
@@ -16188,9 +17350,9 @@ button.guide-row { cursor: pointer; }
       if (aiState.configured && !kind) {
         const r = await gmailPost('/api/ai/run', { task: 'guide', input: { goal: text } });
         if (r.ok) { info = readGuideReply(r.payload.text, text); aiState.usedToday = Number(r.payload.usedToday) || aiState.usedToday; }
-        else showToast('The AI is busy, so these are the built-in steps.');
+        else showToast("Posty's AI is busy, so these are the built-in steps.");
       }
-    } catch (e) { showToast('The AI could not be reached, so these are the built-in steps.'); }
+    } catch (e) { showToast("Posty's AI could not be reached, so these are the built-in steps."); }
     guide.busy = '';
     info = info || readGoalText(text);
     if (kind) info.kind = kind;
@@ -16239,15 +17401,18 @@ button.guide-row { cursor: pointer; }
       await askGuide(text);
       return;
     }
+    if (act === 'show') { closeGuide(); openPractice(document.documentElement.dataset.tab || 'today'); return; }
     if (act === 'chat-go') { const p = GUIDE_PLACES[id]; if (p) guideGo(p.tab, p.sel); return; }
     if (act === 'chat-goal') { const c = guide.chat.find((x) => x.id === id); if (c && c.a) await startGuide(c.a.goal); return; }
     if (act === 'kind') { await startGuide(guide.pickKind, id); return; }
     if (act === 'file') { guideEl('guideFile').click(); return; }
+    if (act === 'quiet-client') { selectedClientId = id; renderClients(); guideGo('clients', '#clientLinkPanel, #clientsList'); return; }
     if (act === 'quiet-replied') {
       const m = data.outbox.find((x) => x.id === id);
       if (m) { markGoalReply(m); showToast('Good. The follow-up is off.', 'success'); redraw(); }
       return;
     }
+    if (act === 'begin') { if (guideEl('guidePanel').classList.contains('px-sheet')) PosterixUI.closeSheet(); reopenStart(); return; }
     if (act === 'needs-all') { guideGo('today', '#needsYou'); return; }
     if (act === 'need') {
       const n = needsYouItems().find((x) => x.key === id);
@@ -16437,13 +17602,13 @@ button.guide-row { cursor: pointer; }
     fab.id = 'guideFab';
     fab.className = 'guide-fab';
     fab.type = 'button';
-    fab.innerHTML = `${GUIDE_ICON.guide}<span>Guide me</span><span class="guide-fab-n" id="guideCount" hidden></span>`;
+    fab.innerHTML = `${posty('wave', 'posty-s')}<span>Ask Posty</span><span class="guide-fab-n" id="guideCount" hidden></span>`;
     const panel = document.createElement('section');
     panel.id = 'guidePanel';
     panel.className = 'guide';
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-labelledby', 'guideTitle');
-    panel.innerHTML = `<div class="card-header"><div><button class="guide-back" id="guideBack" type="button" data-g="home" hidden>${GUIDE_ICON.back}All goals</button><h3 id="guideTitle"></h3></div><button class="guide-x" type="button" data-g="close" aria-label="Close guide">${SB_ICON.close}</button></div>
+    panel.innerHTML = `<div class="card-header"><div class="guide-head"><span id="guidePosty"></span><div><button class="guide-back" id="guideBack" type="button" data-g="home" hidden>${GUIDE_ICON.back}All goals</button><h3 id="guideTitle"></h3></div></div><button class="guide-x" type="button" data-g="close" aria-label="Close Posty">${SB_ICON.close}</button></div>
       <div class="card-body" id="guideBody"></div><input type="file" id="guideFile" accept=".csv,.tsv,.txt,.md,text/csv,text/plain" hidden>`;
     document.body.append(fab, panel);
     let lastY = window.scrollY;
@@ -16544,6 +17709,7 @@ button.guide-row { cursor: pointer; }
   // Init
   // --------------------------------------------------
   function init() {
+    if (/[?&]practice=/.test(location.search) && !(window.PosterixPractice && window.PosterixPractice.ready)) return;
     try {
       loadData();
       initTabs();
@@ -16559,12 +17725,15 @@ button.guide-row { cursor: pointer; }
       initSender();
       initWorkspaces();
       initSyncUI();
+      initSyncMoments();
       initPWA();
       initSidebar();
       initNeedsYou();
+      initPractice();
       const seal = document.getElementById('cdSealMark');
       if (seal) seal.innerHTML = posterixMarkSvg();
       initTouchMenus();
+      initPosty();
       initGuide();
       renderAll();
       initInterfaceChrome();
@@ -16588,6 +17757,7 @@ button.guide-row { cursor: pointer; }
   window.Posterix = {
     getData: () => JSON.parse(JSON.stringify(data)),
     version: DATA_VERSION,
+    posty,
     // What results.js needs from the app.
     app: {
       canSync: () => syncEnabled() && backendAvailable === true,
@@ -16622,7 +17792,7 @@ button.guide-row { cursor: pointer; }
 </script>
   <script src="./results.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.PosterixPractice) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js').catch(function () { /* local file mode may block SW */ });
       });
